@@ -19,3 +19,20 @@ def test_missing_section_and_duplicate_section():
     assert result.startswith("Original description\n\n## Changed-file manifest")
     with pytest.raises(ValueError, match="duplicate"):
         replace_section(result + "\n## Changed-file manifest\n", "Changed-file manifest", "")
+
+
+def test_unicode_name_matches_covenant_display(tmp_path, monkeypatch):
+    import subprocess
+    from refresh_pr_review import file_manifest
+
+    monkeypatch.chdir(tmp_path)
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    git("init", "-q")
+    git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "--allow-empty", "-qm", "base")
+    Path("café.md").write_text("value")
+    git("add", ".")
+    git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "head")
+    display = git("diff", "--name-only", "HEAD^", "HEAD")
+    assert file_manifest("HEAD^", "HEAD") == (f"- `{display}`", 1)

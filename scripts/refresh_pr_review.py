@@ -25,6 +25,15 @@ def replace_section(body, title, content):
     return body[:after] + "\n\n" + content + "\n\n" + body[end:]
 
 
+def file_manifest(base, head):
+    raw = run("git", "diff", "--name-only", "-z", base, head).split("\0")[:-1]
+    if not raw or any(any(c in name for c in "\n\r`") for name in raw):
+        raise ValueError("The PR must have a diff representable by the governance manifest")
+    # The covenant parses Git's display names, including quoted Unicode paths.
+    names = run("git", "-c", "core.quotePath=true", "diff", "--name-only", base, head).splitlines()
+    return "\n".join(f"- `{name}`" for name in sorted(names)), len(names)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pr", type=int)
@@ -47,10 +56,7 @@ def main():
     base = pr["baseRefOid"]
     run("git", "fetch", "--quiet", "--no-tags", args.remote, base, args.head)
     run("git", "merge-base", "--is-ancestor", base, args.head)
-    names = run("git", "diff", "--name-only", "-z", base, args.head).split("\0")[:-1]
-    if not names or any(any(c in name for c in "\n\r`") for name in names):
-        raise ValueError("The PR must have a diff representable by the governance manifest")
-    manifest = "\n".join(f"- `{name}`" for name in sorted(names))
+    manifest, count = file_manifest(base, args.head)
     body = replace_section(pr["body"], "Changed-file manifest", manifest)
     if args.review:
         fields = args.review.read_text().strip()
@@ -67,7 +73,7 @@ def main():
     current = live()
     if current["headRefOid"] != args.head or current["baseRefOid"] != base or current["body"].strip() != body.strip():
         raise ValueError("PR changed during publication; reconcile the live record")
-    print(f"{repo}#{args.pr}: {len(names)} files; base {base}; head {args.head}")
+    print(f"{repo}#{args.pr}: {count} files; base {base}; head {args.head}")
     print("Verify hosted checks." if args.review else "Dispatch an independent reviewer for this exact base and head now.")
 
 
