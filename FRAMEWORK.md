@@ -577,6 +577,16 @@ existing Build organization, not a new department or permanent agent role.
 | **Launch** | Product coordinates; designated release owner makes the operational go/no-go decision | Required release gates passed, rollout and rollback plans, and named monitoring owners |
 | **Iterate** | Lead follows the problem: Product for priorities, Design for usability, Engineering for reliability or performance | Observed results against success criteria and a recorded decision to improve, investigate, expand, or stop |
 
+#### First interface for a new application
+
+At kickoff, establish what the owner wants to see next. Research, a sketch, a clickable walkthrough and working software answer different questions. Read the request, mission and existing design files first. Carry forward an explicit choice or delegation with its source. Ask only about unresolved decisions that could change the user's journey, the look of the product, the build destination or what the prototype can prove.
+
+Before invoking a design or site-building skill, name the proposed artifact, tool or model, where its output will live, and why it fits this decision. Identify any host-imposed workflow as such. The framework prescribes this conversation and leaves the tool selection open. If the owner has yet to choose or delegate the route, present the recommendation and wait for their choice before using it. A request for a web app alone leaves the design tool and publishing destination open.
+
+For the first design review, use one representative task on the intended device. Ask for an existing design or an example the owner likes or dislikes and what to take from it. If the owner is undecided, offer two materially different sketches of that same task within the agreed medium. Show what the user sees, does and learns. Identify simulated behavior and assumptions that affect the result. Let the owner pick, revise, or delegate the direction before extending it across the app. An existing approved design or explicit delegation can satisfy this step immediately.
+
+In the mission or current context, record each consequential choice in a line: **decision · source · status · evidence**. Cite the framework section for a requirement, the owner's message or design for a preference, the host for a tool constraint, or the agent's reasoning for a recommendation. Distinguish proposed, accepted and delegated choices. Carry the accepted reference and open questions into the build handoff. Routine implementation details stay with the builder.
+
 **Lead means accountable for moving the phase forward within approved scope.**
 Product, Design, Engineering, and independent Assurance contribute throughout;
 the table does not create exclusive work silos. The phase lead coordinates

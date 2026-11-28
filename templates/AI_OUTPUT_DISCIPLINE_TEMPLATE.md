@@ -54,6 +54,8 @@ told to.
 
 ## Stage 1 — Push off the default (before the first draft)
 
+For a new application, apply “First interface for a new application” in `FRAMEWORK.md` §III.12 before choosing a technique. Use the owner's approved reference first. Use creative seeding only within a direction the owner has delegated or as an agreed exploration for review.
+
 Pick one of two techniques, applied *before* work starts, not as a later
 correction:
 
