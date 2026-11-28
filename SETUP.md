@@ -44,6 +44,8 @@ Ask, briefly:
 - Is this a brand-new idea, an existing design, or an existing codebase already being worked on? (`FRAMEWORK.md` §I.4 has different entry notes for each — read that section now if you haven't.)
 - Roughly what scale — solo/prototype, small team, or an existing team adopting this mid-flight? (Part II's numbers should scale accordingly; don't propose enterprise-sized circuit breakers for a solo prototype.)
 
+For a new app with an interface, also ask what the owner wants back first and whether a design, tool, or workspace has already been chosen. Reflect their answer in the first mission. If the immediate request is research, keep the design decision open until design work starts. Use [First interface for a new application](FRAMEWORK.md#first-interface-for-a-new-application) when that point arrives.
+
 Don't write anything yet — this just sets context for how hard to push on later questions.
 
 ---

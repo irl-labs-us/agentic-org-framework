@@ -234,6 +234,11 @@ Before substantive work, read:
 - `docs/CONTROL_MATRIX.md`
 - `docs/coordination/AGENT_STARTUP.md`
 
+For a new app's first interface, follow “First interface for a new application”
+in `FRAMEWORK.md` §III.12. Carry forward the owner's design and tool choices.
+Confirm or obtain delegation for open choices before invoking a prototyping
+skill, and record the source of each consequential decision in the mission.
+
 Use `{mission}` for assignments. Follow the configured Git governance checks
 for repository work. Treat human approval and evidence quality as human
 decisions even when a record is mechanically validated.
