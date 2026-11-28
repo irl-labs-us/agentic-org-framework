@@ -39,6 +39,7 @@ def main():
     parser.add_argument("pr", type=int)
     parser.add_argument("--head", required=True, help="Exact pushed commit")
     parser.add_argument("--review", type=Path, help="Independent review section fields in Markdown")
+    parser.add_argument("--base", help="Expected trusted base SHA; required when publishing a review")
     parser.add_argument("--remote", default="origin")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.head):
@@ -54,6 +55,8 @@ def main():
     if pr["state"] != "OPEN" or pr["isCrossRepository"] or pr["headRefOid"] != args.head:
         raise ValueError("Expected an open same-repository PR at the supplied head")
     base = pr["baseRefOid"]
+    if (args.base or args.review) and args.base != base:
+        raise ValueError("Review must use the current PR base SHA")
     run("git", "fetch", "--quiet", "--no-tags", args.remote, base, args.head)
     run("git", "merge-base", "--is-ancestor", base, args.head)
     manifest, count = file_manifest(base, args.head)
