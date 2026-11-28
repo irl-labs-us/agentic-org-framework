@@ -36,3 +36,46 @@ def test_unicode_name_matches_covenant_display(tmp_path, monkeypatch):
     git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "head")
     display = git("diff", "--name-only", "HEAD^", "HEAD")
     assert file_manifest("HEAD^", "HEAD") == (f"- `{display}`", 1)
+
+
+def test_approved_governance_retries_sequentially(monkeypatch):
+    import refresh_pr_review as mod
+    import json
+
+    base, head = "b" * 40, "a" * 40
+    approved = dict(number=9, state="OPEN", body="approved", baseRefOid=base, headRefOid=head)
+    jobs = {1: [101, "FAILURE"], 2: [102, "FAILURE"], 3: [103, "SUCCESS"], 4: [104, "SUCCESS"]}
+    calls = []
+
+    def live():
+        checks = [dict(workflowName="Git governance", name="Git operations covenant",
+                       status="COMPLETED", conclusion=result,
+                       detailsUrl=f"https://github.com/org/app/actions/runs/{rid}/job/{job}")
+                  for rid, (job, result) in jobs.items()]
+        return dict(approved, statusCheckRollup=checks)
+
+    def fake(*args):
+        if args[1] == "api":
+            return json.dumps(dict(head_sha=head, event="pull_request_target",
+                                   path=".github/workflows/git-governance.yml",
+                                   status="completed", conclusion="failure"))
+        if args[2] == "view":
+            return ("Git operations covenant\tPrepare trusted policy and candidate history\ttime   BASE_SHA: " + base +
+                    "\nGit operations covenant\tCollect live pull-request metadata and branch history\ttime   PR_NUMBER: " + ("10" if args[3] == "4" else "9") + "\n")
+        assert args[2] == "rerun" and args[-1] == "--failed"
+        rid = int(args[3])
+        calls.append(rid)
+        jobs[rid] = [jobs[rid][0] + 100, "SUCCESS"]
+        return ""
+
+    monkeypatch.setattr(mod, "run", fake)
+    mod.settle_governance("org/app", approved, live, {1, 2}, pause=lambda _: None)
+    assert calls == [1, 2]
+    mod.settle_governance("org/app", approved, live, None, pause=lambda _: None)
+    assert calls == [1, 2]
+    jobs[3][1] = "FAILURE"
+    with pytest.raises(ValueError, match="Latest governance run"):
+        mod.settle_governance("org/app", approved, live, None, pause=lambda _: None)
+    with pytest.raises(ValueError, match="PR changed"):
+        mod.settle_governance("org/app", dict(approved, body="stale"), live, None)
+    assert calls == [1, 2]
