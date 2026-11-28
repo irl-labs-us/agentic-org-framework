@@ -53,10 +53,32 @@ def covenant_runs(snapshot, repo):
     return runs
 
 
+def belongs_to_review(repo, rid, approved):
+    detail = json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{rid}"))
+    if (detail["head_sha"] != approved["headRefOid"] or detail["event"] != "pull_request_target"
+            or detail["path"] != ".github/workflows/git-governance.yml"):
+        return False
+    # GitHub's pull_requests array may be empty for pull_request_target. The
+    # trusted workflow emits event bindings before enforcement in named steps.
+    logs = run("gh", "run", "view", str(rid), "--repo", repo, "--log")
+    for step, key, value in (
+        ("Collect live pull-request metadata and branch history", "PR_NUMBER", str(approved["number"])),
+        ("Prepare trusted policy and candidate history", "BASE_SHA", approved["baseRefOid"]),
+    ):
+        pattern = r"^Git operations covenant\t" + re.escape(step) + r"\t\S+[ \t]+" + key + r": (\S+)[ \t]*$"
+        found = set(re.findall(pattern, logs, re.M))
+        if not found:
+            raise ValueError(f"Cannot verify {key} for governance run {rid}; inspect the run")
+        if found != {value}:
+            return False
+    return True
+
+
 def settle_governance(repo, approved, live, before_edit, *, timeout=600, pause=time.sleep):
     """Wait for current approval validation, then clear earlier same-head failures."""
     deadline = time.monotonic() + timeout
     retried = {}
+    bindings = {}
     while time.monotonic() < deadline:
         snapshot = live()
         if any(snapshot[key] != approved[key] for key in ("state", "body", "headRefOid", "baseRefOid")):
@@ -67,13 +89,26 @@ def settle_governance(repo, approved, live, before_edit, *, timeout=600, pause=t
         if not runs or (before_edit is not None and not runs.keys() - before_edit):
             pause(4)
             continue
-        latest = max(runs)
         if any(result == "PENDING" for _, result in runs.values()):
             pause(4)
             continue
-        if runs[latest][1] == "SKIPPED" and all(result == "SKIPPED" for _, result in runs.values()):
-            print("GitHub skipped the covenant for this repository.")
+        if repo.casefold() == "irl-labs-us/agentic-org-framework" and all(
+                result == "SKIPPED" for _, result in runs.values()):
+            print("GitHub skipped the covenant for the framework source repository.")
             return
+        relevant = {}
+        for rid, (job, result) in runs.items():
+            if result in {"CANCELLED", "SKIPPED"}:
+                continue
+            if (rid, job) not in bindings:
+                bindings[rid, job] = belongs_to_review(repo, rid, approved)
+            if bindings[rid, job]:
+                relevant[rid] = (job, result)
+        runs = relevant
+        if not runs or (before_edit is not None and not runs.keys() - before_edit):
+            pause(4)
+            continue
+        latest = max(runs)
         if runs[latest][1] != "SUCCESS":
             raise ValueError(f"Latest governance run {latest} concluded {runs[latest][1]}; inspect its findings")
         # Observe a fresh job id before accepting a requested retry. Otherwise
@@ -92,25 +127,9 @@ def settle_governance(repo, approved, live, before_edit, *, timeout=600, pause=t
         rid = failures[0]
         if rid in retried:
             raise ValueError(f"Governance run {rid} still fails after retry; inspect its findings")
-        detail = json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{rid}"))
-        if (detail["head_sha"] != approved["headRefOid"] or detail["event"] != "pull_request_target"
-                or detail["path"] != ".github/workflows/git-governance.yml"):
-            raise ValueError(f"Run {rid} does not match the trusted covenant for the reviewed head")
-        if detail["status"] == "completed" and detail["conclusion"] == "failure":
-            # PR rollups can contain checks from another PR using the same SHA.
-            # pull_request_target often has an empty pull_requests array in REST.
-            logs = run("gh", "run", "view", str(rid), "--repo", repo, "--log")
-            bindings = (
-                ("Collect live pull-request metadata and branch history", "PR_NUMBER", str(approved["number"])),
-                ("Prepare trusted policy and candidate history", "BASE_SHA", approved["baseRefOid"]),
-            )
-            for step, key, value in bindings:
-                if not re.search(r"^Git operations covenant\t" + re.escape(step) +
-                                 r"\t\S+\s+" + key + ": " + re.escape(value) + r"\s*$", logs, re.M):
-                    raise ValueError(f"Cannot bind failed run {rid} to the reviewed PR and base")
-            print(f"Rerunning superseded governance failure {rid}.", flush=True)
-            run("gh", "run", "rerun", str(rid), "--repo", repo, "--failed")
-            retried[rid] = runs[rid][0]
+        print(f"Rerunning superseded governance failure {rid}.", flush=True)
+        run("gh", "run", "rerun", str(rid), "--repo", repo, "--failed")
+        retried[rid] = runs[rid][0]
         pause(4)
     raise ValueError("Timed out waiting for GitHub governance; inspect runs and resume with the same review")
 

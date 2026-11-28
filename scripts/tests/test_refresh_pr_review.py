@@ -44,7 +44,7 @@ def test_approved_governance_retries_sequentially(monkeypatch):
 
     base, head = "b" * 40, "a" * 40
     approved = dict(number=9, state="OPEN", body="approved", baseRefOid=base, headRefOid=head)
-    jobs = {1: [101, "FAILURE"], 2: [102, "FAILURE"], 3: [103, "SUCCESS"]}
+    jobs = {1: [101, "FAILURE"], 2: [102, "FAILURE"], 3: [103, "SUCCESS"], 4: [104, "SUCCESS"]}
     calls = []
 
     def live():
@@ -61,7 +61,7 @@ def test_approved_governance_retries_sequentially(monkeypatch):
                                    status="completed", conclusion="failure"))
         if args[2] == "view":
             return ("Git operations covenant\tPrepare trusted policy and candidate history\ttime   BASE_SHA: " + base +
-                    "\nGit operations covenant\tCollect live pull-request metadata and branch history\ttime   PR_NUMBER: 9\n")
+                    "\nGit operations covenant\tCollect live pull-request metadata and branch history\ttime   PR_NUMBER: " + ("10" if args[3] == "4" else "9") + "\n")
         assert args[2] == "rerun" and args[-1] == "--failed"
         rid = int(args[3])
         calls.append(rid)
