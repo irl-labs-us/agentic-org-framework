@@ -244,6 +244,15 @@ Use `{mission}` for assignments. Follow the configured Git governance checks
 for repository work. Treat human approval and evidence quality as human
 decisions even when a record is mechanically validated.
 
+## Before every push to a feature PR
+
+Each push resets review. The covenant passes only when an `approve` decision is bound to the exact head SHA, so every new head needs a fresh review.
+
+1. Finish the work locally first. Run the project's tests and `python3 scripts/check_pr_readiness.py --target-ref <remote>/<integration branch> --recorded-base <full fetched base SHA>`, and fix every problem you already know about before pushing. Push once per review round, not once per fix.
+2. When a reviewer returns `needs-work` or `block`, address all of the findings in local commits and re-verify. Then push once and request one fresh review of that head.
+3. Before acting on a covenant failure, compare the PR's recorded `Reviewed head SHA` with the current head. If no review is recorded, or the SHAs differ, review is pending. That holds even when the error names a `needs-work` or `block` decision, because the checker reports the decision before the SHA mismatch. A pending review is not a defect. Do not push again, reuse an earlier approval, or manually rerun checks before an approval is published. Follow the steps below. Only a `needs-work` or `block` recorded for the current head is a real finding; handle it as in item 2.
+4. Do not change governance scripts, workflows, `.agentic-org.json` or the covenant to make a failing check pass. If the gate itself seems wrong, report the exact failure and your proposed change to the owner and wait for approval. Policy changes go in their own PR.
+
 ## After every agent push to a feature PR
 
 The pushing agent owns the following steps on PR creation and every subsequent push, including rebases, amendments and pushes to drafts. Finish them in the same task without waiting for the owner to ask.
