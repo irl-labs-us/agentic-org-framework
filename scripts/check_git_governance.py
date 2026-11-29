@@ -133,6 +133,10 @@ def _field_lines(body: str, heading: str) -> dict[str, list[str]]:
     for raw in section.splitlines():
         match = re.fullmatch(r"\s*-\s+([^:]+):\s*(.*?)\s*", raw)
         if not match:
+            # A scope rationale is descriptive. Only the explicit approved-path
+            # fields below participate in path authorization.
+            if heading == "Authorized scope" and raw.lstrip()[:1].isalpha():
+                continue
             if raw.strip() and not raw.lstrip().startswith("<!--"):
                 raise GovernanceError(
                     f"section '## {heading}' has malformed line {raw!r}; use '- Field: value'"
