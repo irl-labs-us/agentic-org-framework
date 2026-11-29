@@ -44,9 +44,16 @@ def covenant_runs(snapshot, repo):
             continue
         path = urlsplit(check["detailsUrl"]).path
         match = re.fullmatch(r"/" + re.escape(repo) + r"/actions/runs/(\d+)/job/(\d+)/?", path, re.I)
-        if not match:
-            raise ValueError("Unrecognized covenant check URL: " + check["detailsUrl"])
-        run_id, job_id = map(int, match.groups())
+        if match:
+            run_id, job_id = map(int, match.groups())
+        else:
+            # GitHub sometimes links a new check run as /<repo>/runs/<job id>
+            # before the Actions job URL is available. Resolve its run id.
+            short = re.fullmatch(r"/" + re.escape(repo) + r"/runs/(\d+)/?", path, re.I)
+            if not short:
+                raise ValueError("Unrecognized covenant check URL: " + check["detailsUrl"])
+            job_id = int(short.group(1))
+            run_id = int(json.loads(run("gh", "api", f"repos/{repo}/actions/jobs/{job_id}"))["run_id"])
         # GitHub may briefly return jobs from two attempts of the same run.
         if run_id not in runs or runs[run_id][0] < job_id:
             runs[run_id] = (job_id, check["conclusion"] if check["status"] == "COMPLETED" else "PENDING")

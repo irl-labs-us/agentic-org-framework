@@ -79,3 +79,28 @@ def test_approved_governance_retries_sequentially(monkeypatch):
     with pytest.raises(ValueError, match="PR changed"):
         mod.settle_governance("org/app", dict(approved, body="stale"), live, None)
     assert calls == [1, 2]
+
+
+def test_covenant_runs_resolves_short_check_run_url(monkeypatch):
+    import refresh_pr_review as mod
+    import json
+
+    calls = []
+
+    def fake(*args):
+        calls.append(args)
+        assert args[:3] == ("gh", "api", "repos/org/app/actions/jobs/555")
+        return json.dumps(dict(id=555, run_id=77))
+
+    monkeypatch.setattr(mod, "run", fake)
+    snapshot = dict(statusCheckRollup=[
+        dict(workflowName="Git governance", name="Git operations covenant", status="IN_PROGRESS",
+             conclusion="", detailsUrl="https://github.com/org/app/runs/555?check_suite_focus=true"),
+        dict(workflowName="Git governance", name="Git operations covenant", status="COMPLETED",
+             conclusion="FAILURE", detailsUrl="https://github.com/org/app/actions/runs/70/job/500"),
+    ])
+    assert mod.covenant_runs(snapshot, "org/app") == {77: (555, "PENDING"), 70: (500, "FAILURE")}
+    assert len(calls) == 1
+    snapshot["statusCheckRollup"][0]["detailsUrl"] = "https://github.com/other/app/runs/555"
+    with pytest.raises(ValueError, match="Unrecognized covenant check URL"):
+        mod.covenant_runs(snapshot, "org/app")

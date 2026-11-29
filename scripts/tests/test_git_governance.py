@@ -160,6 +160,18 @@ def test_governance_rejects_review_for_old_head(tmp_path):
         governance.validate(args_for(repo, base_sha, head_sha, body))
 
 
+@pytest.mark.parametrize("decision", ["block", "needs-work"])
+def test_stale_non_approving_decision_reports_pending_review(tmp_path, decision):
+    repo, base_sha, head_sha, body = governed_feature_repo(tmp_path)
+    text = body.read_text().replace(head_sha, "0" * 40).replace("Decision: approve", f"Decision: {decision}")
+    body.write_text(text)
+
+    with pytest.raises(governance.GovernanceError, match="not current head") as exc:
+        governance.validate(args_for(repo, base_sha, head_sha, body))
+    assert "Review is pending for the new head" in str(exc.value)
+    assert "review decision is" not in str(exc.value)
+
+
 def test_governance_reports_files_outside_authorized_scope_separately(tmp_path):
     repo, base_sha, head_sha, body = governed_feature_repo(tmp_path)
     body.write_text(body.read_text().replace("Approved path: `app.py`", "Approved path: `docs/**`"))
