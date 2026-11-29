@@ -248,9 +248,9 @@ decisions even when a record is mechanically validated.
 
 Each push resets review. The covenant passes only when an `approve` decision is bound to the exact head SHA, so every new head needs a fresh review.
 
-1. Finish the work locally first. Run the project's tests and `scripts/check_pr_readiness.py`, and fix every problem you already know about before pushing. Push once per review round, not once per fix.
+1. Finish the work locally first. Run the project's tests and `python3 scripts/check_pr_readiness.py --target-ref <remote>/<integration branch> --recorded-base <full fetched base SHA>`, and fix every problem you already know about before pushing. Push once per review round, not once per fix.
 2. When a reviewer returns `needs-work` or `block`, address all of the findings in local commits and re-verify. Then push once and request one fresh review of that head.
-3. A covenant failure that says the decision is not `approve`, or that review evidence is bound to a different SHA, means review is pending. It is not a defect. Do not push again, rerun checks, or reuse an earlier approval to clear it. Follow the steps below.
+3. A covenant failure because the current head has no recorded review yet, or because review evidence is bound to a different SHA, means review is pending. It is not a defect. Do not push again, reuse an earlier approval, or manually rerun checks before an approval is published. Follow the steps below. A recorded `needs-work` or `block` decision is different: it is a real finding, so handle it as in item 2.
 4. Do not change governance scripts, workflows, `.agentic-org.json` or the covenant to make a failing check pass. If the gate itself seems wrong, report the exact failure and your proposed change to the owner and wait for approval. Policy changes go in their own PR.
 
 ## After every agent push to a feature PR
