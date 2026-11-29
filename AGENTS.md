@@ -4,6 +4,15 @@ If the user asks to set up, adopt, or configure the Agentic Organization Framewo
 
 For everything else (questions about the framework itself, editing `FRAMEWORK.md`, reviewing the governance scripts), `README.md` is the map of what's in this repo.
 
+## Before every push to a feature PR
+
+Each push resets review. The covenant passes only when an `approve` decision is bound to the exact head SHA, so every new head needs a fresh review.
+
+1. Finish the work locally first. Run the project's tests and `scripts/check_pr_readiness.py`, and fix every problem you already know about before pushing. Push once per review round, not once per fix.
+2. When a reviewer returns `needs-work` or `block`, address all of the findings in local commits and re-verify. Then push once and request one fresh review of that head.
+3. A covenant failure that says the decision is not `approve`, or that review evidence is bound to a different SHA, means review is pending. It is not a defect. Do not push again, rerun checks, or reuse an earlier approval to clear it. Follow the steps below.
+4. Do not change governance scripts, workflows, `.agentic-org.json` or the covenant to make a failing check pass. If the gate itself seems wrong, report the exact failure and your proposed change to the owner and wait for approval. Policy changes go in their own PR.
+
 ## After every agent push to a feature PR
 
 The pushing agent owns the following steps on PR creation and every subsequent push, including rebases, amendments and pushes to drafts. Finish them in the same task without waiting for the owner to ask.
