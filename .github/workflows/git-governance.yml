@@ -37,7 +37,7 @@ jobs:
     # check runs normally there.
     if: github.repository != 'irl-labs-us/agentic-org-framework'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
       - name: Check out trusted base policy
@@ -81,13 +81,28 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          live_metadata="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body,headRefOid)"
-          live_head_sha="$(jq -r '.headRefOid' <<< "$live_metadata")"
-          if [[ "$live_head_sha" != "$EVENT_HEAD_SHA" ]]; then
-            echo "superseded=true" >> "$GITHUB_OUTPUT"
-            echo "Skipping superseded event head $EVENT_HEAD_SHA; current PR head is $live_head_sha."
-            exit 0
-          fi
+          # Agents publish the independent review after pushing the reviewed commit.
+          # Keep the check pending while its body still names the previous commit.
+          deadline=$((SECONDS + 300))
+          while true; do
+            live_metadata="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body,headRefOid)"
+            live_head_sha="$(jq -r '.headRefOid' <<< "$live_metadata")"
+            if [[ "$live_head_sha" != "$EVENT_HEAD_SHA" ]]; then
+              echo "superseded=true" >> "$GITHUB_OUTPUT"
+              echo "Skipping superseded event head $EVENT_HEAD_SHA; current PR head is $live_head_sha."
+              exit 0
+            fi
+            reviewed_head="$(jq -r '.body // ""' <<< "$live_metadata" | tr -d '\r' | awk '
+              /^## / {review = (tolower($0) == "## risk and review evidence")}
+              review && tolower($0) ~ /^- reviewed head sha: / {print $NF}
+            ')"
+            if [[ ! "$reviewed_head" =~ ^[0-9a-f]{40}$ ||
+                  "$reviewed_head" == "$EVENT_HEAD_SHA" || SECONDS -ge deadline ]]; then
+              break
+            fi
+            echo "Waiting for the review for $EVENT_HEAD_SHA."
+            sleep 10
+          done
           echo "superseded=false" >> "$GITHUB_OUTPUT"
           jq -r '.body // ""' <<< "$live_metadata" > "$RUNNER_TEMP/git-governance-pr-body.md"
           prior_pr_count="$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --head "$HEAD_REF" --limit 100 --json number --jq "[.[] | select(.number != $PR_NUMBER)] | length")"
