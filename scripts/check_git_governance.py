@@ -226,6 +226,16 @@ def validate_review_evidence(
         raise GovernanceError("Reviewer independence must be independent or not-required")
     if decision not in REVIEW_DECISIONS:
         raise GovernanceError("Decision must be approve, block, or needs-work")
+    # Check the binding first: a decision recorded for an earlier head says
+    # nothing about this one, so report review as pending rather than echoing
+    # the stale decision as if it applied to the current head.
+    if reviewed_head != head_sha:
+        raise GovernanceError(
+            f"review evidence is bound to {reviewed_head}, not current head {head_sha}. "
+            "Review is pending for the new head; this is not a code or test failure. "
+            f"A qualified reviewer must review exact head {head_sha} and the PR's "
+            "'Risk and review evidence' section must be updated."
+        )
     if decision != "approve":
         raise GovernanceError(
             f"review decision is {decision}; merge validation requires approve. "
@@ -233,10 +243,6 @@ def validate_review_evidence(
             f"reviewer must review exact head {head_sha}, then update Reviewer, Decision, "
             "Reviewed head SHA, Evidence references, and Decision timestamp in the PR's "
             "'Risk and review evidence' section. Editing the PR body reruns this check."
-        )
-    if reviewed_head != head_sha:
-        raise GovernanceError(
-            f"review evidence is bound to {reviewed_head}, not current head {head_sha}"
         )
     expected_policy = policy_revision(config)
     if policy_version != expected_policy:
