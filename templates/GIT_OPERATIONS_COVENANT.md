@@ -190,7 +190,7 @@ The governance workflow cannot securely bootstrap itself. On first adoption, no 
 
 1. Independently review the exact scaffold-adoption head and land the workflow, checker, configuration, and covenant under the repository's pre-existing protections on the default branch and every protected pull-request base that will use the control. Do not configure `Git operations covenant` as required yet, because the trusted branches cannot emit that check before these files land.
 2. Open a test pull request after those files are present on its base. Confirm that `Git operations covenant` runs from the base-controlled `pull_request_target` workflow, fails on a deliberate policy violation, and passes only after the violation is corrected.
-3. Configure the repository ruleset or branch protection to require the verified governance workflow/check, then enable routine multi-human operation.
+3. Configure the repository ruleset or branch protection to require both the verified `Git operations covenant` check and the `Independent review` status (pinned to GitHub Actions as the source), then enable routine multi-human operation. The covenant check passes while review is pending; only the `Independent review` status shows that the current head is approved.
 
 After activation, policy changes are evaluated by the previous trusted-base policy and take effect only after merge. Removing or weakening the workflow in a candidate does not alter the base-controlled run evaluating that candidate. If a repository requires fail-closed enforcement on the adoption change itself, use an organization-required workflow or pinned external action that already exists outside the candidate repository; this bundle does not claim to provide that external bootstrap anchor.
 

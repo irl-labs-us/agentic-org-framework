@@ -269,12 +269,18 @@ def diagnose_github(config: FrameworkConfig) -> tuple[list[str], list[str]]:
         checks = protection.get("required_status_checks") or {}
         contexts = set(checks.get("contexts") or [])
         contexts.update(item.get("context") for item in checks.get("checks") or [] if item.get("context"))
-        if "Git operations covenant" not in contexts:
-            errors.append(f"{branch} does not require the Git operations covenant status check")
+        # The covenant check passes while review is pending; the separate
+        # "Independent review" status carries the current-head approval.
+        missing = [name for name in ("Git operations covenant", "Independent review") if name not in contexts]
+        if missing:
+            errors.append(f"{branch} does not require status check(s): {', '.join(missing)}")
         elif not checks.get("strict"):
             errors.append(f"{branch} does not require branches to be up to date before merge")
         else:
-            notes.append(f"[enforced] GitHub protection: {branch} requires current Git operations covenant")
+            notes.append(
+                f"[enforced] GitHub protection: {branch} requires current Git operations covenant "
+                "and Independent review"
+            )
     if config.multi_human_mode and config.git_governance.ledger_url:
         match = re.fullmatch(
             r"https://github\.com/([^/]+/[^/]+)/issues/(\d+)",

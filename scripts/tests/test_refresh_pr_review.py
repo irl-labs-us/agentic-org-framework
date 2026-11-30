@@ -52,6 +52,8 @@ def test_approved_governance_retries_sequentially(monkeypatch):
                        status="COMPLETED", conclusion=result,
                        detailsUrl=f"https://github.com/org/app/actions/runs/{rid}/job/{job}")
                   for rid, (job, result) in jobs.items()]
+        # The covenant passes while review is pending; approval is the status.
+        checks.append(dict(context="Independent review", state="SUCCESS"))
         return dict(approved, statusCheckRollup=checks)
 
     def fake(*args):
