@@ -97,8 +97,18 @@ def normalized_branch(ref: str) -> str:
     return ref
 
 
+ATTRIBUTION_FOOTER = re.compile(r"\U0001F916 Generated with \[[^\]\n]+\]\([^)\s]+\)")
+
+
+def _lines(text: str) -> list[str]:
+    # Split only on real newlines. str.splitlines() also splits on U+2028,
+    # form feed and similar characters that GitHub renders inline, so a field
+    # hidden behind one would be parsed but never shown to a reader.
+    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
 def body_section(body: str, heading: str) -> list[str]:
-    lines = body.splitlines()
+    lines = _lines(body)
     start = None
     for index, line in enumerate(lines):
         if line.strip().casefold() == f"## {heading}".casefold():
@@ -121,8 +131,11 @@ def _meaningful(value: str) -> bool:
 
 def require_meaningful_section(body: str, heading: str) -> list[str]:
     lines = body_section(body, heading)
-    cleaned = re.sub(r"<!--.*?-->", "", "\n".join(lines), flags=re.DOTALL).splitlines()
+    cleaned = _lines(re.sub(r"<!--.*?-->", "", "\n".join(lines), flags=re.DOTALL))
     for raw in cleaned:
+        # The agent attribution footer is not content.
+        if ATTRIBUTION_FOOTER.fullmatch(raw.strip()):
+            continue
         value = re.sub(r"^\s*(?:[-*]|\d+\.)\s*", "", raw).strip()
         value = re.sub(r"^\[[ xX]\]\s*", "", value)
         if ":" in value:
@@ -130,9 +143,6 @@ def require_meaningful_section(body: str, heading: str) -> list[str]:
         if _meaningful(value):
             return lines
     raise GovernanceError(f"pull-request body section '## {heading}' is empty or placeholder-only")
-
-
-ATTRIBUTION_FOOTER = re.compile(r"\U0001F916 Generated with \[[^\]\n]+\]\([^)\s]+\)")
 
 
 def _field_lines(body: str, heading: str) -> dict[str, list[str]]:
@@ -143,7 +153,7 @@ def _field_lines(body: str, heading: str) -> dict[str, list[str]]:
         "\n".join(body_section(body, heading)),
         flags=re.DOTALL,
     )
-    for raw in section.splitlines():
+    for raw in _lines(section):
         match = re.fullmatch(r"\s*-\s+([^:]+):\s*(.*?)\s*", raw)
         if not match:
             # Coding agents append an attribution footer to the PR body, which

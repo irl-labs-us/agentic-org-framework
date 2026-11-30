@@ -202,6 +202,31 @@ def test_other_stray_text_in_review_section_still_fails(repo, tmp_path):
     assert "malformed line" in result.stderr
 
 
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\x0c", "\x85"])
+def test_field_hidden_behind_unicode_line_separator_is_not_parsed(repo, tmp_path, separator):
+    repo, base = repo
+    head = commit(repo, "docs/note.md")
+    text = body("docs/note.md", reviewer="R", decision="approve", reviewed=head)
+    # GitHub renders these separators inline, so a reader sees the SHA as part
+    # of the evidence text, not as a Reviewed head SHA field.
+    text = text.replace(f"- Reviewed head SHA: {head}\n", "")
+    text = text.replace("- Evidence references: checked",
+                        f"- Evidence references: checked{separator}- Reviewed head SHA: {head}")
+    result = check(repo, base, head, text, tmp_path)
+    assert result.returncode == 78, result.stderr
+    assert "no independent review is recorded yet" in result.stderr
+
+
+def test_footer_alone_does_not_fill_a_required_section(repo, tmp_path):
+    repo, base = repo
+    head = commit(repo, "docs/note.md")
+    text = body("docs/note.md", reviewer="R", decision="approve", reviewed=head)
+    text = text.replace("Tests pass.", "\U0001F916 Generated with [Claude Code](https://claude.com/claude-code)")
+    result = check(repo, base, head, text, tmp_path)
+    assert result.returncode == 1
+    assert "'## Evidence' is empty or placeholder-only" in result.stderr
+
+
 def test_merge_commit_list_is_capped(repo, tmp_path):
     repo, base = repo
     commit(repo, "docs/note.md")
