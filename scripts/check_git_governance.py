@@ -47,6 +47,16 @@ class GovernanceError(RuntimeError):
     """A pull request violates the Git operations covenant."""
 
 
+class ReviewPending(GovernanceError):
+    """The PR is well formed but no review is recorded for its current head."""
+
+
+# Exit status for a structurally valid PR that is waiting for review. The hosted
+# workflow turns it into a pending "Independent review" status rather than a
+# failed check, so waiting for review is not reported as a defect.
+EXIT_REVIEW_PENDING = 78
+
+
 PLACEHOLDER_VALUES = {
     "",
     "tbd",
@@ -203,9 +213,45 @@ def validate_review_evidence(
     head_sha: str,
     high_risk: bool,
     config: FrameworkConfig,
+    high_risk_reason: str = "",
 ) -> None:
+    risk_detail = f" ({high_risk_reason})" if high_risk_reason else ""
     heading = "Risk and review evidence"
     fields = _field_lines(body, heading)
+    # A review is bound to one exact head. When none is recorded for this head
+    # (no SHA yet, a placeholder, or an earlier commit), the review is pending:
+    # report that separately from real defects. Any decision recorded for an
+    # earlier head says nothing about this one, so it is deliberately ignored.
+    reviewed_values = fields.get("reviewed head sha", [])
+    if len(reviewed_values) <= 1:
+        recorded = reviewed_values[0] if reviewed_values else ""
+        if _meaningful(recorded) and not re.fullmatch(r"[0-9a-f]{40}", recorded):
+            raise GovernanceError(
+                "Reviewed head SHA must be the full 40-character lowercase commit SHA, "
+                f"without backticks; got {recorded!r}"
+            )
+        if recorded != head_sha:
+            # The author declares the risk class before review, so check it now.
+            risk_values = fields.get("risk class", [])
+            if len(risk_values) > 1:
+                raise GovernanceError("Risk and review evidence permits exactly one Risk class")
+            declared_risk = risk_values[0].casefold() if risk_values else ""
+            if _meaningful(declared_risk) and declared_risk not in RISK_CLASSES:
+                raise GovernanceError("Risk class must be ordinary or high")
+            if high_risk and declared_risk != "high":
+                raise GovernanceError(f"actual high-risk scope{risk_detail} requires Risk class: high")
+            if _meaningful(recorded):
+                raise ReviewPending(
+                    f"review evidence is bound to {recorded}, not current head {head_sha}. "
+                    "Review is pending for the new head; this is not a code or test failure. "
+                    f"A qualified reviewer must review exact head {head_sha} and the PR's "
+                    "'Risk and review evidence' section must be updated."
+                )
+            raise ReviewPending(
+                f"no independent review is recorded yet for head {head_sha}. "
+                "This is not a code or test failure. A qualified reviewer must review "
+                "that exact head and the PR's 'Risk and review evidence' section must be updated."
+            )
     risk_class = _one(fields, "Risk class", heading=heading).casefold()
     reviewer = _one(fields, "Reviewer", heading=heading)
     independence = _one(fields, "Reviewer independence", heading=heading).casefold()
@@ -226,9 +272,7 @@ def validate_review_evidence(
         raise GovernanceError("Reviewer independence must be independent or not-required")
     if decision not in REVIEW_DECISIONS:
         raise GovernanceError("Decision must be approve, block, or needs-work")
-    # Check the binding first: a decision recorded for an earlier head says
-    # nothing about this one, so report review as pending rather than echoing
-    # the stale decision as if it applied to the current head.
+    # Defensive: the pending check above already handled any other head.
     if reviewed_head != head_sha:
         raise GovernanceError(
             f"review evidence is bound to {reviewed_head}, not current head {head_sha}. "
@@ -248,7 +292,7 @@ def validate_review_evidence(
     if policy_version != expected_policy:
         raise GovernanceError(f"Policy/config version must be {expected_policy}")
     if high_risk and risk_class != "high":
-        raise GovernanceError("actual high-risk scope requires Risk class: high")
+        raise GovernanceError(f"actual high-risk scope{risk_detail} requires Risk class: high")
     if high_risk and independence != "independent":
         raise GovernanceError("high-risk scope requires an independent reviewer declaration")
     # In small-team mode the principal is one of several peer operators and may
@@ -444,8 +488,12 @@ def validate(args: argparse.Namespace) -> tuple[list[str], int, bool]:
     if not release_path:
         merges = git(repo, "rev-list", "--merges", f"{args.base_sha}..{args.head_sha}")
         if merges:
+            shas = ", ".join(line[:12] for line in merges.split())
             raise GovernanceError(
-                "feature range contains merge commits; rebase/recreate or obtain a recorded exceptional recovery"
+                f"feature range contains merge commits ({shas}). Feature branches must be "
+                f"linear: do not merge {base_ref} into the branch to update it. Run "
+                f"`git fetch && git rebase origin/{base_ref}`, re-run the tests, then "
+                "`git push --force-with-lease`, or obtain a recorded exceptional recovery"
             )
 
     files = changed_files(repo, args.base_sha, args.head_sha, release_path=release_path)
@@ -486,20 +534,26 @@ def validate(args: argparse.Namespace) -> tuple[list[str], int, bool]:
         )
 
     lines = changed_lines(repo, args.base_sha, args.head_sha, release_path=release_path)
-    high_risk = (
-        release_path
-        or len(files) > 20
-        or lines > 1000
-        or any(
-            is_high_risk(path, config.git_governance.high_risk_paths)
-            for path in files
-        )
-    )
+    risky_paths = [
+        path for path in files if is_high_risk(path, config.git_governance.high_risk_paths)
+    ]
+    reasons = []
+    if release_path:
+        reasons.append("release path")
+    if len(files) > 20:
+        reasons.append(f"{len(files)} files changed, over 20")
+    if lines > 1000:
+        reasons.append(f"{lines} lines changed, over 1000")
+    if risky_paths:
+        shown = ", ".join(risky_paths[:5]) + (", ..." if len(risky_paths) > 5 else "")
+        reasons.append(f"high-risk paths: {shown}")
+    high_risk = bool(reasons)
     validate_review_evidence(
         body,
         head_sha=args.head_sha,
         high_risk=high_risk,
         config=config,
+        high_risk_reason="; ".join(reasons),
     )
     return files, lines, high_risk
 
@@ -534,6 +588,10 @@ def main() -> None:
         config = _config_for(args)
         solo = _solo_mode(args, config)
         files, lines, high_risk = validate(args)
+    except ReviewPending as exc:
+        print("PASS: structure and scope checks passed", file=sys.stderr)
+        print(f"PENDING: {exc}", file=sys.stderr)
+        raise SystemExit(EXIT_REVIEW_PENDING) from exc
     except (GovernanceError, FrameworkConfigError, OSError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc

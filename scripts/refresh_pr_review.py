@@ -128,6 +128,15 @@ def settle_governance(repo, approved, live, before_edit, *, timeout=600, pause=t
         if unexpected:
             raise ValueError(f"Governance needs investigation: {unexpected}")
         failures = sorted(rid for rid, (_, result) in runs.items() if result == "FAILURE")
+        # A covenant run also passes while review is pending; the separate
+        # "Independent review" status says whether this head is approved.
+        review = [check.get("state") for check in snapshot["statusCheckRollup"]
+                  if check.get("context") == "Independent review"]
+        if not failures and (not review or review[-1] != "SUCCESS"):
+            if review and review[-1] in {"FAILURE", "ERROR"}:
+                raise ValueError(f"Independent review status is {review[-1]}; inspect the covenant run")
+            pause(4)
+            continue
         if not failures:
             print(f"Governance passed for {approved['headRefOid']}; verified {len(runs)} run(s).")
             return

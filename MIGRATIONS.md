@@ -47,3 +47,15 @@ backup/version control. Preserve newer owner decisions and review evidence as a
 separate archive. Do not reuse an old approval for a changed candidate or policy.
 Production approval remains outside the portable record checker: it cannot
 verify an approver's identity or deployed execution boundaries.
+
+## Pending review is no longer a failed check
+
+The `Git operations covenant` check now fails only on real defects. When a PR is
+well formed but has no approval recorded for its current head, the checker exits
+78 and the workflow publishes a pending `Independent review` commit status instead
+of failing; the status turns green once an approval for that exact head is
+published. The workflow therefore needs `statuses: write`. Adopters that require
+the covenant in branch protection must also require the `Independent review`
+status, or an unreviewed PR will look green; `framework_doctor.py` reports the
+missing context. Covenant failures for merge commits and for undeclared high-risk
+scope now name the offending commits or the reason the scope is high risk.

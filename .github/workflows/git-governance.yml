@@ -10,6 +10,8 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  # Only to publish the "Independent review" commit status on the PR head.
+  statuses: write
 
 concurrency:
   # SHA-scoped, not just per-PR: if you adopt scripts/sync_pr_manifest.py or
@@ -116,11 +118,16 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PRIOR_PR_COUNT: ${{ steps.metadata.outputs.prior_pr_count }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           config_args=()
           if [[ -n "${GOVERNANCE_CONFIG:-}" ]]; then
             config_args+=(--config "$GOVERNANCE_CONFIG")
           fi
+          # Exit 78 means the PR is well formed and only waiting for review of this
+          # exact head. That is reported as a pending "Independent review" status,
+          # not as a failed covenant check. Every other non-zero exit is a defect.
+          rc=0
           python "$GOVERNANCE_POLICY_DIR/check_git_governance.py" \
             --repo "$CANDIDATE_REPO" \
             --base-ref "$BASE_REF" \
@@ -129,4 +136,26 @@ jobs:
             --head-sha "$HEAD_SHA" \
             --body-file "$RUNNER_TEMP/git-governance-pr-body.md" \
             --prior-pr-count "$PRIOR_PR_COUNT" \
-            "${config_args[@]}"
+            "${config_args[@]}" || rc=$?
+          case "$rc" in
+            0) state=success; description="Independent approval recorded for this commit" ;;
+            78) state=pending; description="Waiting for independent review of ${HEAD_SHA:0:7}" ;;
+            *) state=failure; description="Covenant failed; see the Git operations covenant check" ;;
+          esac
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state="$state" \
+            -f context="Independent review" \
+            -f description="$description" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            > /dev/null || status_failed=1
+          if [[ -n "${status_failed:-}" ]]; then
+            if [[ "$rc" -eq 78 ]]; then
+              # Without the pending status an unreviewed PR would look fully green.
+              echo "::error::Review is pending but the Independent review status could not be published."
+              exit 1
+            fi
+            echo "::warning::Could not publish the Independent review status."
+          fi
+          if [[ "$rc" -ne 0 && "$rc" -ne 78 ]]; then
+            exit "$rc"
+          fi
