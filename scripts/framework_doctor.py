@@ -145,6 +145,19 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
     else:
         notes.append("[unconfigured] Git remote branches: target is not a Git repository")
 
+    if git_root.returncode == 0 and (root / ".githooks/pre-push").is_file():
+        hooks_path = subprocess.run(
+            ["git", "-C", str(root), "config", "--get", "core.hooksPath"],
+            check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        ).stdout.strip()
+        if hooks_path == ".githooks":
+            notes.append("[checked] local governance preflight hook is active (core.hooksPath)")
+        else:
+            notes.append(
+                "[unconfigured] local governance preflight hook: run "
+                "python3 scripts/governance_preflight.py install"
+            )
+
     optional_workflows = {
         ".github/workflows/git-governance.yml",
         ".github/workflows/release-pr-sync.yml",
