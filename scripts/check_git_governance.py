@@ -132,6 +132,9 @@ def require_meaningful_section(body: str, heading: str) -> list[str]:
     raise GovernanceError(f"pull-request body section '## {heading}' is empty or placeholder-only")
 
 
+ATTRIBUTION_FOOTER = re.compile(r"\U0001F916 Generated with \[[^\]\n]+\]\([^)\s]+\)")
+
+
 def _field_lines(body: str, heading: str) -> dict[str, list[str]]:
     fields: dict[str, list[str]] = {}
     section = re.sub(
@@ -143,6 +146,10 @@ def _field_lines(body: str, heading: str) -> dict[str, list[str]]:
     for raw in section.splitlines():
         match = re.fullmatch(r"\s*-\s+([^:]+):\s*(.*?)\s*", raw)
         if not match:
+            # Coding agents append an attribution footer to the PR body, which
+            # lands in the last section. It carries no field, so skip it.
+            if ATTRIBUTION_FOOTER.fullmatch(raw.strip()):
+                continue
             # A scope rationale is descriptive. Only the explicit approved-path
             # fields below participate in path authorization.
             if heading == "Authorized scope" and raw.lstrip()[:1].isalpha():

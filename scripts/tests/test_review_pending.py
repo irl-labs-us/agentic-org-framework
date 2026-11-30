@@ -84,11 +84,11 @@ def body(path, *, risk="ordinary", reviewer="pending", decision="pending",
         """)
 
 
-def check(repo, base, head, text, tmp_path):
+def check(repo, base, head, text, tmp_path, config=CONFIG):
     body_file = tmp_path / "body.md"
     body_file.write_text(text)
     return subprocess.run(
-        [sys.executable, str(CHECKER), "--repo", str(repo), "--config", str(CONFIG),
+        [sys.executable, str(CHECKER), "--repo", str(repo), "--config", str(config),
          "--base-ref", "staging", "--head-ref", "feature", "--base-sha", base,
          "--head-sha", head, "--body-file", str(body_file)],
         capture_output=True, text=True,
@@ -163,6 +163,43 @@ def test_merge_commit_failure_explains_how_to_rebase(repo, tmp_path):
     assert "feature range contains merge commits (" in result.stderr
     assert "git rebase origin/staging" in result.stderr
     assert "--force-with-lease" in result.stderr
+
+
+def test_merge_commit_advice_uses_configured_remote(repo, tmp_path):
+    import json
+    repo, base = repo
+    commit(repo, "docs/note.md")
+    git(repo, "checkout", "-qb", "side", base)
+    commit(repo, "docs/side.md")
+    git(repo, "checkout", "-q", "feature")
+    git(repo, "merge", "-q", "--no-ff", "--no-edit", "side")
+    head = git(repo, "rev-parse", "HEAD")
+    raw = json.loads(CONFIG.read_text())
+    raw["repository"]["remote"] = "upstream"
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps(raw))
+    result = check(repo, base, head, body("docs/note.md"), tmp_path, config=config)
+    assert result.returncode == 1
+    assert "git fetch upstream && git rebase upstream/staging" in result.stderr
+
+
+def test_attribution_footer_after_review_section_is_ignored(repo, tmp_path):
+    repo, base = repo
+    head = commit(repo, "docs/note.md")
+    text = body("docs/note.md", reviewer="R", decision="approve", reviewed=head)
+    text += "\n\U0001F916 Generated with [Claude Code](https://claude.com/claude-code)\n"
+    result = check(repo, base, head, text, tmp_path)
+    assert result.returncode == 0, result.stderr
+
+
+def test_other_stray_text_in_review_section_still_fails(repo, tmp_path):
+    repo, base = repo
+    head = commit(repo, "docs/note.md")
+    text = body("docs/note.md", reviewer="R", decision="approve", reviewed=head)
+    text += "\nGenerated with care\n"
+    result = check(repo, base, head, text, tmp_path)
+    assert result.returncode == 1
+    assert "malformed line" in result.stderr
 
 
 def test_merge_commit_list_is_capped(repo, tmp_path):
