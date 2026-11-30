@@ -488,11 +488,15 @@ def validate(args: argparse.Namespace) -> tuple[list[str], int, bool]:
     if not release_path:
         merges = git(repo, "rev-list", "--merges", f"{args.base_sha}..{args.head_sha}")
         if merges:
-            shas = ", ".join(line[:12] for line in merges.split())
+            merge_shas = merges.split()
+            shas = ", ".join(sha[:12] for sha in merge_shas[:5])
+            if len(merge_shas) > 5:
+                shas += f", and {len(merge_shas) - 5} more"
+            remote = config.repository.remote
             raise GovernanceError(
                 f"feature range contains merge commits ({shas}). Feature branches must be "
                 f"linear: do not merge {base_ref} into the branch to update it. Run "
-                f"`git fetch && git rebase origin/{base_ref}`, re-run the tests, then "
+                f"`git fetch {remote} && git rebase {remote}/{base_ref}`, re-run the tests, then "
                 "`git push --force-with-lease`, or obtain a recorded exceptional recovery"
             )
 

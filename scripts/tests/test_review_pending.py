@@ -165,6 +165,64 @@ def test_merge_commit_failure_explains_how_to_rebase(repo, tmp_path):
     assert "--force-with-lease" in result.stderr
 
 
+def test_merge_commit_list_is_capped(repo, tmp_path):
+    repo, base = repo
+    commit(repo, "docs/note.md")
+    for n in range(7):
+        git(repo, "checkout", "-qb", f"side{n}", base)
+        commit(repo, f"docs/side{n}.md")
+        git(repo, "checkout", "-q", "feature")
+        git(repo, "merge", "-q", "--no-ff", "--no-edit", f"side{n}")
+    head = git(repo, "rev-parse", "HEAD")
+    result = check(repo, base, head, body("docs/note.md"), tmp_path)
+    assert result.returncode == 1
+    assert ", and 2 more)" in result.stderr
+
+
+def multi_file_body(paths, **kwargs):
+    text = body(paths[0], **kwargs)
+    text = text.replace(f"- Approved path: `{paths[0]}`",
+                        "\n".join(f"- Approved path: `{p}`" for p in paths))
+    manifest = "\n".join(f"- `{p}`" for p in sorted(paths))
+    return text.replace(f"- `{paths[0]}`\n", manifest + "\n", 1)
+
+
+def test_high_risk_reason_names_file_count(repo, tmp_path):
+    repo, base = repo
+    paths = [f"docs/n{i:02}.md" for i in range(21)]
+    for path in paths:
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text("x\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "many files")
+    head = git(repo, "rev-parse", "HEAD")
+    result = check(repo, base, head, multi_file_body(paths), tmp_path)
+    assert result.returncode == 1, result.stderr
+    assert "(21 files changed, over 20)" in result.stderr
+
+
+def test_high_risk_reason_names_line_count(repo, tmp_path):
+    repo, base = repo
+    head = commit(repo, "docs/big.md", "line\n" * 1001)
+    result = check(repo, base, head, body("docs/big.md"), tmp_path)
+    assert result.returncode == 1, result.stderr
+    assert "(1001 lines changed, over 1000)" in result.stderr
+
+
+def test_high_risk_reason_names_substring_rule_paths_and_truncates(repo, tmp_path):
+    repo, base = repo
+    paths = [f"docs/auth{i}.md" for i in range(6)]
+    for path in paths:
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text("x\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "auth docs")
+    head = git(repo, "rev-parse", "HEAD")
+    result = check(repo, base, head, multi_file_body(paths), tmp_path)
+    assert result.returncode == 1, result.stderr
+    assert "high-risk paths: docs/auth0.md, docs/auth1.md, docs/auth2.md, docs/auth3.md, docs/auth4.md, ...)" in result.stderr
+
+
 @pytest.mark.parametrize("rc,state,gh_rc,fails", [
     (0, "success", 0, False),
     (78, "pending", 0, False),
