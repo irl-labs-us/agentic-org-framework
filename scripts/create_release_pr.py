@@ -331,6 +331,14 @@ Release the exact verified `{integration_branch}` state to production through `{
     return body
 
 
+
+def _lines(text: str) -> list[str]:
+    # Duplicated from check_git_governance.py: split the PR body only on real
+    # newlines, as the covenant does. str.splitlines() also splits on U+2028
+    # and similar characters that GitHub renders inline.
+    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
 def body_section(body: str, heading: str) -> str:
     """
     Return the raw text of a '## <heading>' section (everything up to the
@@ -339,7 +347,7 @@ def body_section(body: str, heading: str) -> str:
     so this script stays independently runnable regardless of invocation
     directory (matches how check_git_governance.py itself is invoked).
     """
-    lines = body.splitlines()
+    lines = _lines(body)
     start = None
     for index, line in enumerate(lines):
         if line.strip().casefold() == f"## {heading}".casefold():
@@ -356,7 +364,7 @@ def body_section(body: str, heading: str) -> str:
 
 
 def replace_body_section(body: str, heading: str, content: str) -> str:
-    lines = body.splitlines()
+    lines = _lines(body)
     start = None
     for index, line in enumerate(lines):
         if line.strip().casefold() == f"## {heading}".casefold():
@@ -390,7 +398,7 @@ def infer_release_sync_solo_mode(body: str) -> bool:
 
     headings = {
         line.strip().casefold()
-        for line in body.splitlines()
+        for line in _lines(body)
         if line.startswith("## ")
     }
     if "## git-work lease" in headings:
