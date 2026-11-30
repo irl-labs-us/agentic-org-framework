@@ -184,3 +184,13 @@ def test_manifest_sync_recomputes_once_when_live_head_changes(monkeypatch, tmp_p
     )
 
     assert "bbbbbbbb" in result
+
+
+def test_inline_unicode_separator_does_not_end_a_section():
+    # GitHub renders U+2028 inline, so the covenant does not treat text after
+    # it as a new heading. The sync helper must agree.
+    body = "## Changed-file manifest\n\n- `a.py` ## Evidence\n\n## Evidence\n\nok\n"
+    assert "## Evidence" in manifest_sync.body_section(body, "Changed-file manifest")
+    rewritten = manifest_sync.replace_section(body, "Changed-file manifest", "- `b.py`")
+    assert " " not in rewritten
+    assert rewritten.count("## Evidence") == 1

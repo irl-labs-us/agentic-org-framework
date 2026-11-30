@@ -193,3 +193,13 @@ def test_release_sync_refuses_ambiguous_operator_mode():
         release.infer_release_sync_solo_mode(
             "## Branch integration\n\n- Operator mode was not recorded.\n"
         )
+
+
+def test_inline_unicode_separator_does_not_end_a_section():
+    # GitHub renders U+2028 inline; match the covenant's section boundaries.
+    body = "## Branch integration\n\nsolo-operator mode ## Git-work lease\n\n## Evidence\n\nok\n"
+    assert "## Git-work lease" in release.body_section(body, "Branch integration")
+    assert release.infer_release_sync_solo_mode(body) is True
+    rewritten = release.replace_body_section(body, "Branch integration", "solo-operator mode")
+    assert " " not in rewritten
+    assert rewritten.count("## Evidence") == 1
