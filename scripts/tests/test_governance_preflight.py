@@ -484,10 +484,11 @@ def test_git_c_and_rename_settings_do_not_cause_a_false_block(env):
     assert pre_push(repo, environ).returncode == 0
     del environ["GIT_CONFIG_PARAMETERS"]
     git(repo, "config", "diff.renames", "false")
-    git(repo, "mv", "docs/café.md", "docs/renamed.md")
+    git(repo, "mv", "README.md", "docs/readme.md")  # a file that exists on the base
     git(repo, "commit", "-qm", "rename")
     git(repo, "push", "-q", "origin", "feature")
-    (repo / "pr.md").write_text(body(["docs/renamed.md"]))
+    # The hosted runner quotes non-ASCII paths; the manifest lists them that way.
+    (repo / "pr.md").write_text(body(['"docs/caf\\303\\251.md"', "docs/readme.md"]))
     result = claude(repo, environ, "gh pr create --title T --body-file pr.md")
     assert result.returncode == 0, result.stderr
 
@@ -497,3 +498,37 @@ def test_unresolvable_cd_and_exported_gh_repo_are_skipped():
     assert gp.gh_pr_invocations("cd - ; gh pr create --fill") == []
     assert gp.gh_pr_invocations("export GH_REPO=o/x; gh pr create --fill") == []
     assert gp.gh_pr_invocations("cd sub && gh pr create --fill")[0][2] == "create"
+
+
+def test_safe_directory_from_global_config_is_kept(env, tmp_path):
+    repo, environ, _ = env
+    commit(repo, "docs/note.md")
+    git(repo, "push", "-q", "origin", "feature")
+    home_config = tmp_path / "gitconfig"
+    home_config.write_text("[safe]\n\tdirectory = *\n")
+    environ["GIT_CONFIG_GLOBAL"] = str(home_config)
+    environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1"
+    (repo / "pr.md").write_text(body(["docs/note.md"]))
+    result = claude(repo, environ, "gh pr create --title T --body-file pr.md")
+    assert result.returncode == 0, result.stderr
+    assert pre_push(repo, environ).returncode == 0
+
+
+def test_runner_env_uses_the_portable_parameter_format(monkeypatch):
+    monkeypatch.setenv("GIT_CONFIG_PARAMETERS", "'core.quotepath'='false'")
+    env = gp.runner_git_env()
+    assert "'core.quotepath=true'" in env["GIT_CONFIG_PARAMETERS"]
+    assert "false'" not in env["GIT_CONFIG_PARAMETERS"].split("diff.relative")[0]
+
+
+def test_a_checker_fail_that_is_only_a_git_error_does_not_block(env):
+    repo, environ, _ = env
+    git(repo, "checkout", "-q", "staging")
+    (repo / "scripts/check_git_governance.py").write_text(
+        "import sys\nprint('FAIL: git rev-parse --verify x failed: fatal: detected dubious ownership')\nsys.exit(1)\n")
+    git(repo, "commit", "-qam", "checker that hits a git error")
+    git(repo, "push", "-q", "origin", "staging")
+    git(repo, "checkout", "-q", "feature")
+    git(repo, "rebase", "-q", "staging")
+    commit(repo, "docs/note.md")
+    assert pre_push(repo, environ).returncode == 0

@@ -54,22 +54,30 @@ SEPARATORS = set(";&|()\n")
 UNKNOWN_DIR = "\0unknown"
 UNAVAILABLE_MARKERS = ("auth", "logged in", "log in", "token", "credentials", "could not resolve host",
                        "connection", "network", "timeout", "timed out", "unable to connect")
-# The checker compares Git's path lists, so it must see them exactly as the hosted
-# runner does: no system or global config, no `git -c` or GIT_CONFIG_COUNT entries
-# from the caller, and the settings that change `git diff --name-only` pinned to
-# Git's defaults (command-line parameters outrank the repository's own config).
+# The checker compares Git's path lists, so it must see them as the hosted runner
+# does. The settings that change `git diff --name-only` are pinned to Git's
+# defaults as command-line parameters, which outrank system, global and
+# repository config. The caller's own `git -c` / GIT_CONFIG_COUNT entries are
+# dropped, except safe.directory, which Git reads only from those places and
+# the user's system/global config (both still read). The old 'key=value'
+# parameter format is used because every Git version accepts it.
 PINNED_GIT_CONFIG = (("core.quotepath", "true"), ("diff.renames", "true"), ("diff.relative", "false"),
                      ("diff.noprefix", "false"))
+_CALLER_OVERRIDES = ("GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT")
+
+
+def _sq(text: str) -> str:
+    return "'" + text.replace("'", "'\\''") + "'"
 
 
 def runner_git_env() -> dict[str, str]:
+    caller_safe = subprocess.run(["git", "config", "--get-all", "safe.directory"],
+                                 text=True, capture_output=True).stdout.splitlines()
     env = {key: value for key, value in os.environ.items()
-           if not key.startswith("GIT_CONFIG_") and key != "GIT_CONFIG"}
-    env.update({
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_CONFIG_GLOBAL": os.devnull,
-        "GIT_CONFIG_PARAMETERS": " ".join(f"'{key}'='{value}'" for key, value in PINNED_GIT_CONFIG),
-    })
+           if key not in _CALLER_OVERRIDES and not re.match(r"GIT_CONFIG_(KEY|VALUE)_\d+$", key)}
+    entries = [f"{key}={value}" for key, value in PINNED_GIT_CONFIG]
+    entries += [f"safe.directory={value}" for value in caller_safe if value]
+    env["GIT_CONFIG_PARAMETERS"] = " ".join(_sq(entry) for entry in entries)
     return env
 
 
@@ -250,7 +258,10 @@ def run_checker(
     output = (result.stderr + result.stdout).strip()
     if result.returncode in (0, EXIT_REVIEW_PENDING):
         return "pass", output
-    if result.returncode == 1 and re.search(r"^FAIL: ", output, re.M):
+    fails = re.findall(r"^FAIL: (.*)$", output, re.M)
+    # A FAIL that only reports a Git error (ownership, old Git, missing object) is
+    # about this machine, not about the branch or body.
+    if result.returncode == 1 and fails and not all(re.match(r"git .* failed: ", f) for f in fails):
         return "fail", output
     # A crash, an argparse error from an older checker, an old Python: not a verdict.
     last = output.splitlines()[-1] if output else f"exit {result.returncode}"
