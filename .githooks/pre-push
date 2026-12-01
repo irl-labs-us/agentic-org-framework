@@ -1,0 +1,11 @@
+#!/bin/sh
+# Agentic Org Framework: stop a push that the hosted Git operations covenant
+# would reject (merge commits, stale base, forbidden files, a PR body whose
+# scope, manifest or risk class no longer matches the branch).
+# Installed by `python3 scripts/governance_preflight.py install`, which points
+# core.hooksPath at this tracked directory. See AGENTS.md.
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+script="$root/scripts/governance_preflight.py"
+[ -f "$script" ] || exit 0
+command -v python3 >/dev/null 2>&1 || { echo "governance preflight: python3 not found; skipped" >&2; exit 0; }
+exec python3 "$script" pre-push "$@"

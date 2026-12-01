@@ -43,6 +43,8 @@ Quote the exact error line in your report.
 | `review evidence is bound to <sha>, not current head <sha>` | Commits were pushed after the recorded review | Get an independent review of the current head and publish it with the trusted publisher. Never copy the old approval forward. If this keeps recurring, have agents batch fixes into one push per review round ("Before every push to a feature PR" in `AGENTS.md`) |
 | `Internal server error`, `cancelled`, runner never started | A hosting outage, or a newer push cancelled the run | Nothing to fix in the code. Re-run with `gh run rerun <run-id>` and say that's all it was |
 
+After fixing, make sure the local preflight is installed (`python3 scripts/governance_preflight.py install`) so the next push or PR edit with the same problem is stopped before it reaches GitHub.
+
 If none of these fit, read `scripts/check_git_governance.py` near the error message to see what it
 checks, and diagnose from there.
 
