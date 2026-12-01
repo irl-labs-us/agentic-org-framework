@@ -51,25 +51,41 @@ WORKFLOW = ".github/workflows/git-governance.yml"
 HOOKS_DIR = ".githooks"
 ZERO = "0" * 40
 SEPARATORS = set(";&|()\n")
+UNKNOWN_DIR = "\0unknown"
 UNAVAILABLE_MARKERS = ("auth", "logged in", "log in", "token", "credentials", "could not resolve host",
                        "connection", "network", "timeout", "timed out", "unable to connect")
-# The checker parses Git's display names; pin the same quoting the hosted runner uses.
-CHECKER_GIT_ENV = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.quotePath", "GIT_CONFIG_VALUE_0": "true"}
+# The checker compares Git's path lists, so it must see them exactly as the hosted
+# runner does: no system or global config, no `git -c` or GIT_CONFIG_COUNT entries
+# from the caller, and the settings that change `git diff --name-only` pinned to
+# Git's defaults (command-line parameters outrank the repository's own config).
+PINNED_GIT_CONFIG = (("core.quotepath", "true"), ("diff.renames", "true"), ("diff.relative", "false"),
+                     ("diff.noprefix", "false"))
+
+
+def runner_git_env() -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith("GIT_CONFIG_") and key != "GIT_CONFIG"}
+    env.update({
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_PARAMETERS": " ".join(f"'{key}'='{value}'" for key, value in PINNED_GIT_CONFIG),
+    })
+    return env
 
 
 class Skip(Exception):
     """The preflight cannot reach a verdict here; the hosted check stays authoritative."""
 
 
-def run(*args: str, cwd: Path | None = None, check: bool = True) -> str:
-    result = subprocess.run(args, cwd=cwd, text=True, capture_output=True)
+def run(*args: str, cwd: Path | None = None, check: bool = True, env: dict[str, str] | None = None) -> str:
+    result = subprocess.run(args, cwd=cwd, text=True, capture_output=True, env=env)
     if check and result.returncode:
         raise subprocess.CalledProcessError(result.returncode, args, result.stdout, result.stderr)
     return result.stdout
 
 
-def git(repo: Path, *args: str, check: bool = True) -> str:
-    return run("git", "-C", str(repo), *args, check=check).strip()
+def git(repo: Path, *args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
+    return run("git", "-C", str(repo), *args, check=check, env=env).strip()
 
 
 def warn(message: str) -> None:
@@ -137,7 +153,7 @@ def trusted_policy(repo: Path, base_sha: str, workdir: Path) -> Path:
 
 
 def diff_files(repo: Path, base_sha: str, head_sha: str) -> list[str]:
-    output = git(repo, "-c", "core.quotePath=true", "diff", "--name-only", f"{base_sha}..{head_sha}")
+    output = git(repo, "diff", "--name-only", f"{base_sha}..{head_sha}", env=runner_git_env())
     return sorted(line for line in output.splitlines() if line)
 
 
@@ -188,6 +204,8 @@ class GitHub:
             # "no pull requests found" or an unknown PR number is an answer. Only an
             # authentication or connection problem means gh cannot help at all.
             message = (result.stderr + result.stdout).casefold()
+            if "no pull requests found" in message or "could not resolve to a pullrequest" in message:
+                return None
             if any(marker in message for marker in UNAVAILABLE_MARKERS):
                 self.available = False
             return None
@@ -228,7 +246,7 @@ def run_checker(
             command.append("--solo-mode" if solo_mode else "--no-solo-mode")
         # The script's own directory (the trusted extraction) supplies framework_config.
         result = subprocess.run(command, cwd=tmp, text=True, capture_output=True,
-                                env={**os.environ, **CHECKER_GIT_ENV})
+                                env=runner_git_env())
     output = (result.stderr + result.stdout).strip()
     if result.returncode in (0, EXIT_REVIEW_PENDING):
         return "pass", output
@@ -428,7 +446,7 @@ def gh_pr_invocations_with_cwd(command: str) -> list[tuple[list[str], str | None
         tokens = list(lexer)
     except ValueError:
         return []
-    found, current, directory = [], [], None
+    found, current, directory, exported_other_repo = [], [], None, False
     for token in tokens + [";"]:
         if token and set(token) <= SEPARATORS:
             words = list(current)
@@ -436,10 +454,17 @@ def gh_pr_invocations_with_cwd(command: str) -> list[tuple[list[str], str | None
             while words and (words[0] in PREFIXES or ASSIGNMENT.match(words[0])):
                 other_repo = other_repo or words[0].startswith(("GH_REPO=", "GH_HOST="))
                 words.pop(0)
-            if len(words) == 2 and words[0] == "cd":
-                directory = words[1] if os.path.isabs(words[1]) or directory is None else os.path.join(directory, words[1])
+            if words[:1] == ["export"] and any(w.startswith(("GH_REPO=", "GH_HOST=")) for w in words[1:]):
+                exported_other_repo = True
+            if words[:1] == ["cd"]:
+                target = words[1] if len(words) == 2 else None
+                if target is None or target == "-" or target.startswith("~"):
+                    directory = UNKNOWN_DIR  # cannot resolve; skip later invocations
+                elif directory != UNKNOWN_DIR:
+                    directory = target if os.path.isabs(target) or directory is None else os.path.join(directory, target)
             elif (len(words) >= 3 and Path(words[0]).name == "gh" and words[1] == "pr"
-                    and words[2] in {"create", "edit"} and not other_repo):
+                    and words[2] in {"create", "edit"} and not other_repo and not exported_other_repo
+                    and directory != UNKNOWN_DIR):
                 found.append((words, directory))
             current = []
         else:

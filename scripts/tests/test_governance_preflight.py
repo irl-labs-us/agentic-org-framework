@@ -475,3 +475,25 @@ def test_user_quotepath_setting_does_not_cause_a_false_block(env):
     commit(repo, "docs/café.md")
     result = pre_push(repo, environ)
     assert result.returncode == 0, result.stderr
+
+
+def test_git_c_and_rename_settings_do_not_cause_a_false_block(env):
+    repo, environ, _ = env
+    commit(repo, "docs/café.md")
+    environ["GIT_CONFIG_PARAMETERS"] = "'core.quotepath'='false'"
+    assert pre_push(repo, environ).returncode == 0
+    del environ["GIT_CONFIG_PARAMETERS"]
+    git(repo, "config", "diff.renames", "false")
+    git(repo, "mv", "docs/café.md", "docs/renamed.md")
+    git(repo, "commit", "-qm", "rename")
+    git(repo, "push", "-q", "origin", "feature")
+    (repo / "pr.md").write_text(body(["docs/renamed.md"]))
+    result = claude(repo, environ, "gh pr create --title T --body-file pr.md")
+    assert result.returncode == 0, result.stderr
+
+
+def test_unresolvable_cd_and_exported_gh_repo_are_skipped():
+    assert gp.gh_pr_invocations("cd && gh pr create --fill") == []
+    assert gp.gh_pr_invocations("cd - ; gh pr create --fill") == []
+    assert gp.gh_pr_invocations("export GH_REPO=o/x; gh pr create --fill") == []
+    assert gp.gh_pr_invocations("cd sub && gh pr create --fill")[0][2] == "create"
