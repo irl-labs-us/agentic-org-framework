@@ -18,9 +18,13 @@ import governance_preflight as gp  # noqa: E402
 FAKE_GH = """#!/usr/bin/env python3
 import json, os, sys
 args = sys.argv[1:]
+if os.environ.get("FAKE_GH_SIGNED_OUT"):
+    print("You are not logged into any GitHub hosts.", file=sys.stderr); sys.exit(4)
 view = os.environ.get("FAKE_GH_PR_VIEW")
 if args[:2] == ["pr", "view"] and view:
     print(open(view).read()); sys.exit(0)
+if args[:2] == ["pr", "view"]:
+    print("no pull requests found for branch", file=sys.stderr); sys.exit(1)
 if args[:2] == ["pr", "list"]:
     print("[]"); sys.exit(0)
 sys.exit(1)
@@ -327,3 +331,110 @@ def test_tracked_hook_and_claude_settings_call_the_preflight():
     command = pre_tool["hooks"][0]["command"]
     # The block exit code (2) must reach Claude Code, so nothing may mask it.
     assert "claude-hook" in command and "|| true" not in command
+
+
+def test_a_checker_that_crashes_or_rejects_a_flag_warns_and_allows(env):
+    repo, environ, _ = env
+    git(repo, "checkout", "-q", "staging")
+    (repo / "scripts/check_git_governance.py").write_text("import sys\nsys.exit(2)\n")
+    git(repo, "commit", "-qam", "old checker")
+    git(repo, "push", "-q", "origin", "staging")
+    git(repo, "checkout", "-q", "feature")
+    git(repo, "rebase", "-q", "staging")
+    commit(repo, "docs/note.md")
+    result = pre_push(repo, environ)
+    assert result.returncode == 0, result.stderr
+    assert "did not run cleanly" in result.stderr
+
+
+def pr_view(tmp, repo, *, number=7, branch="feature", head=None, body_text=""):
+    view = tmp / "view.json"
+    view.write_text(json.dumps({"number": number, "state": "OPEN", "baseRefName": "staging",
+                                "headRefName": branch, "headRefOid": head or git(repo, "rev-parse", "HEAD"),
+                                "body": body_text}))
+    return str(view)
+
+
+def test_editing_the_body_before_pushing_is_checked_against_the_pushed_head(env):
+    repo, environ, tmp = env
+    commit(repo, "docs/note.md")
+    git(repo, "push", "-q", "origin", "feature")
+    pushed = git(repo, "rev-parse", "HEAD")
+    commit(repo, "docs/extra.md")  # local, not yet pushed
+    environ["FAKE_GH_PR_VIEW"] = pr_view(tmp, repo, head=pushed)
+    # Widen scope first, keeping the manifest for the head GitHub has: allowed.
+    (repo / "pr.md").write_text(body(["docs/note.md"], scope=["docs/note.md", "docs/extra.md"]))
+    assert claude(repo, environ, "gh pr edit --body-file pr.md").returncode == 0
+    # A manifest for the unpushed head would turn the hosted check red: blocked.
+    (repo / "pr.md").write_text(body(["docs/note.md", "docs/extra.md"]))
+    result = claude(repo, environ, "gh pr edit --body-file pr.md")
+    assert result.returncode == 2
+    assert "not in diff: docs/extra.md" in result.stderr
+
+
+def test_editing_another_branchs_pr_uses_that_prs_head(env):
+    repo, environ, tmp = env
+    commit(repo, "docs/note.md")
+    git(repo, "push", "-q", "origin", "feature")
+    environ["FAKE_GH_PR_VIEW"] = pr_view(tmp, repo, number=42)
+    git(repo, "checkout", "-qb", "other", "staging")
+    commit(repo, "docs/unrelated.md")
+    (repo / "pr.md").write_text(body(["docs/note.md"]))
+    result = claude(repo, environ, "gh pr edit 42 --body-file pr.md")
+    assert result.returncode == 0, result.stderr
+
+
+def test_pushes_to_other_remotes_and_archive_branches_are_not_checked(env):
+    repo, environ, _ = env
+    commit(repo, ".env", "SECRET=1\n")
+    head = git(repo, "rev-parse", "HEAD")
+    backup = subprocess.run([sys.executable, str(PREFLIGHT), "pre-push", "backup", "url"], cwd=repo,
+                            input=f"refs/heads/feature {head} refs/heads/feature {'0' * 40}\n",
+                            env=environ, capture_output=True, text=True)
+    assert backup.returncode == 0, backup.stderr
+    archive = pre_push(repo, environ, branch="archive/old")
+    assert archive.returncode == 0, archive.stderr
+
+
+def test_signed_out_gh_still_runs_branch_checks_and_says_so(env):
+    repo, environ, _ = env
+    environ["FAKE_GH_SIGNED_OUT"] = "1"
+    commit(repo, "docs/note.md")
+    result = pre_push(repo, environ)
+    assert result.returncode == 0, result.stderr
+    assert "not signed in" in result.stderr
+
+
+def test_install_never_replaces_another_hooks_path(env):
+    repo, environ, _ = env
+    (repo / ".githooks").mkdir()
+    shutil.copy(ROOT / ".githooks/pre-push", repo / ".githooks/pre-push")
+    git(repo, "config", "core.hooksPath", ".husky")
+    result = subprocess.run([sys.executable, str(PREFLIGHT), "install"], cwd=repo, env=environ,
+                            capture_output=True, text=True)
+    assert result.returncode == 0
+    assert git(repo, "config", "core.hooksPath") == ".husky"
+    assert "not replacing" in result.stderr
+
+
+def test_non_utf8_body_file_does_not_block(env):
+    repo, environ, _ = env
+    commit(repo, "docs/note.md")
+    (repo / "pr.md").write_bytes(b"\xff\xfe bad")
+    result = claude(repo, environ, "gh pr create --title T --body-file pr.md")
+    assert result.returncode == 0
+
+
+def test_hook_parser_sees_newlines_and_command_prefixes():
+    assert gp.gh_pr_invocations("echo hi\ngh pr create --fill")[0][2] == "create"
+    assert gp.gh_pr_invocations("GH_REPO=x gh pr create --fill")[0][2] == "create"
+    assert gp.gh_pr_invocations("command gh pr edit 3 --body x")[0][2] == "edit"
+    assert gp.edit_target(["gh", "pr", "edit", "--add-label", "x", "42", "--body-file", "b"]) == "42"
+
+
+def test_scaffold_keeps_an_existing_claude_settings_file(tmp_path):
+    import scaffold_framework as scaffold
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude/settings.json").write_text('{"permissions": {}}\n')
+    changes, _hashes = scaffold.plan_changes(tmp_path, {".claude/settings.json": b"{}\n"})
+    assert [(c.action, c.path) for c in changes] == [("preserve", ".claude/settings.json")]

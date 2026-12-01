@@ -24,6 +24,10 @@ SEED_ONCE = {
     "docs/operations/review-config.json",
 }
 
+# Files an adopter commonly has already. An existing copy is kept, not a conflict;
+# framework_doctor reports when it lacks the framework's entries.
+ADOPTER_MERGED = {".claude/settings.json"}
+
 BUNDLE_SOURCES = (
     "MIGRATIONS.md",
     "examples/operations/README.md",
@@ -256,7 +260,7 @@ Each push resets review. An `approve` decision counts only for the exact head SH
 2. Get the independent review before you push when you can. Commit the work, then have the reviewer review that exact local commit against the fetched base. If it returns `needs-work` or `block`, address all of the findings in local commits, re-verify, and request one fresh review of the new commit. Push only a head the reviewer has approved, then publish that approval right away ("After every agent push" below). A `needs-work` or `block` recorded on the PR shows as a red check; one fixed locally never does.
 3. A pending `Independent review` status is not a failure; wait for review as described below. Before acting on a covenant failure, compare the PR's recorded `Reviewed head SHA` with the current head. If no review is recorded, or the SHAs differ, review is pending. (Older checkers reported a stale `needs-work` or `block` decision before the SHA mismatch; that is still pending.) A pending review is not a defect. Do not push again, reuse an earlier approval, or manually rerun checks before an approval is published. Follow the steps below. Only a `needs-work` or `block` recorded for the current head is a real finding; handle it as in item 2.
 4. Do not change governance scripts, workflows, `.agentic-org.json` or the covenant to make a failing check pass. If the gate itself seems wrong, report the exact failure and your proposed change to the owner and wait for approval. Policy changes go in their own PR.
-5. The local governance preflight runs the trusted base's covenant checker before GitHub does. Run `python3 scripts/governance_preflight.py install` once per clone (Claude Code does this at session start); after that, `git push` is blocked when the covenant would fail: merge commits, a branch behind its base, forbidden files, a reused branch, or an open PR whose scope or risk class no longer matches the branch. Write every PR body to a file and check it with `python3 scripts/governance_preflight.py check-body --body-file <file>` before `gh pr create` or `gh pr edit` (Claude Code's hook does this automatically and rejects `--fill` or shell-substituted bodies). When the preflight blocks you, fix the branch or update the PR body first, then push. Never bypass it with `--no-verify`.
+5. The local governance preflight runs the trusted base's covenant checker before GitHub does. Run `python3 scripts/governance_preflight.py install` once per clone (Claude Code does this at session start); after that, `git push` is blocked when the covenant would fail: merge commits, a branch behind its base, forbidden files, a reused branch, or an open PR whose scope or risk class no longer matches the branch. Write every PR body to a file and check it with `python3 scripts/governance_preflight.py check-body --body-file <file>` before `gh pr create` or `gh pr edit` (Claude Code's hook does this automatically and rejects `--fill` or shell-substituted bodies). When the preflight blocks you, fix the branch, or fix the PR body's scope or risk class with `gh pr edit` (keep its manifest for the head GitHub already has; the publisher refreshes it after the push), then push. Never bypass it with `--no-verify`.
 
 ## After every agent push to a feature PR
 
@@ -520,6 +524,9 @@ def plan_changes(
             changes.append(PlannedChange("create", relative, content))
         elif relative in preserve_existing or relative in SEED_ONCE:
             changes.append(PlannedChange("preserve", relative))
+        elif relative in ADOPTER_MERGED and path.read_bytes() != content and owned.get(relative) != _hash(path.read_bytes()):
+            # The adopter's own file: keep it; MIGRATIONS.md explains the entries to merge.
+            changes.append(PlannedChange("preserve", relative))
         else:
             current = path.read_bytes()
             if current == content:
@@ -554,14 +561,24 @@ def install_hooks(target: Path) -> None:
     """Point the target clone at its tracked governance hooks, when it has them."""
     if not (target / ".githooks/pre-push").exists():
         return
-    result = subprocess.run(
-        ["git", "-C", str(target), "config", "core.hooksPath", ".githooks"],
-        capture_output=True, text=True,
-    )
-    if result.returncode == 0:
-        print("HOOKS     core.hooksPath set to .githooks (governance preflight)")
-    else:
+
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["git", "-C", str(target), *args], capture_output=True, text=True)
+
+    top = git("rev-parse", "--show-toplevel")
+    # Only configure the target's own repository, never a parent repository.
+    if top.returncode or Path(top.stdout.strip()).resolve() != target.resolve():
         print("HOOKS     not a Git clone yet; run python3 scripts/governance_preflight.py install")
+        return
+    current = git("config", "--get", "core.hooksPath").stdout.strip()
+    if current == ".githooks":
+        return
+    if current:
+        print(f"HOOKS     core.hooksPath is already {current!r}; call "
+              "scripts/governance_preflight.py pre-push from that hook")
+        return
+    git("config", "core.hooksPath", ".githooks")
+    print("HOOKS     core.hooksPath set to .githooks (governance preflight)")
 
 
 def apply_changes(target: Path, changes: list[PlannedChange], hashes: dict[str, str]) -> None:

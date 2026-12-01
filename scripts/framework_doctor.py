@@ -157,6 +157,12 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
                 "[unconfigured] local governance preflight hook: run "
                 "python3 scripts/governance_preflight.py install"
             )
+        settings = root / ".claude/settings.json"
+        if not settings.is_file() or "governance_preflight.py" not in settings.read_text(encoding="utf-8"):
+            notes.append(
+                "[unconfigured] Claude Code governance hooks: merge the SessionStart and PreToolUse "
+                "entries from the framework's .claude/settings.json (see MIGRATIONS.md)"
+            )
 
     optional_workflows = {
         ".github/workflows/git-governance.yml",

@@ -70,6 +70,13 @@ the hooks at Claude Code session start and checks `gh pr create`/`gh pr edit`
 bodies before they reach GitHub. After upgrading, run
 `python3 scripts/governance_preflight.py install` in each clone (scaffold
 `--apply` does this for the target). If the project already has
-`.claude/settings.json`, merge the two hook entries into it. A pending review is
+`.claude/settings.json`, the scaffold keeps it; merge the two hook entries into it
+(`framework_doctor.py` reports when they are missing). `install` never replaces a
+different `core.hooksPath` (husky, lefthook, ...); call
+`python3 scripts/governance_preflight.py pre-push "$@"` from that hook instead.
+The scaffold installs the preflight only for governed operator modes; a
+single-human project that keeps the covenant workflow by choice copies
+`scripts/governance_preflight.py`, `.githooks/pre-push` and `.claude/settings.json`
+by hand. A pending review is
 never blocked; tool or network problems warn and allow, so the hosted check stays
 the enforcement point.
