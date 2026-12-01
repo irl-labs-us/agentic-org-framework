@@ -51,6 +51,10 @@ WORKFLOW = ".github/workflows/git-governance.yml"
 HOOKS_DIR = ".githooks"
 ZERO = "0" * 40
 SEPARATORS = set(";&|()\n")
+UNAVAILABLE_MARKERS = ("auth", "logged in", "log in", "token", "credentials", "could not resolve host",
+                       "connection", "network", "timeout", "timed out", "unable to connect")
+# The checker parses Git's display names; pin the same quoting the hosted runner uses.
+CHECKER_GIT_ENV = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.quotePath", "GIT_CONFIG_VALUE_0": "true"}
 
 
 class Skip(Exception):
@@ -181,10 +185,11 @@ class GitHub:
             return None
         result = subprocess.run(["gh", *args], cwd=self.repo, text=True, capture_output=True)
         if result.returncode:
-            # "no pull requests found" is an answer; anything else means gh cannot help.
-            if "no pull requests found" in (result.stderr + result.stdout).casefold():
-                return None
-            self.available = False
+            # "no pull requests found" or an unknown PR number is an answer. Only an
+            # authentication or connection problem means gh cannot help at all.
+            message = (result.stderr + result.stdout).casefold()
+            if any(marker in message for marker in UNAVAILABLE_MARKERS):
+                self.available = False
             return None
         try:
             return json.loads(result.stdout)
@@ -222,7 +227,8 @@ def run_checker(
         if solo_mode is not None:
             command.append("--solo-mode" if solo_mode else "--no-solo-mode")
         # The script's own directory (the trusted extraction) supplies framework_config.
-        result = subprocess.run(command, cwd=tmp, text=True, capture_output=True)
+        result = subprocess.run(command, cwd=tmp, text=True, capture_output=True,
+                                env={**os.environ, **CHECKER_GIT_ENV})
     output = (result.stderr + result.stdout).strip()
     if result.returncode in (0, EXIT_REVIEW_PENDING):
         return "pass", output
@@ -298,6 +304,9 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
         except Skip as exc:
             warn(f"{branch}: {exc}")
             continue
+        except Exception as exc:  # noqa: BLE001 - keep other refs' verdicts
+            warn(f"{branch}: skipped after an unexpected error: {type(exc).__name__}: {exc}")
+            continue
         if failure:
             failures.append(failure)
         elif branch not in {integration, release} and not is_archive_branch(branch):
@@ -338,7 +347,9 @@ def check_body_text(
         if not github.available:
             github.note_unavailable("the PR named in the command")
         return None  # cannot identify the PR; the hosted check decides
-    if pr and pr.get("state") == "OPEN":
+    if pr and pr.get("state") != "OPEN":
+        return None  # the hosted check never runs on a closed or merged PR
+    if pr:
         branch = pr["headRefName"]
         base_ref = base_ref or pr["baseRefName"]
         head_sha = pr["headRefOid"]
@@ -349,9 +360,14 @@ def check_body_text(
     else:
         if not branch or branch in {integration, release}:
             return None
+        # A new PR's head is the pushed branch tip; fall back to the local HEAD only
+        # for the current branch (gh pushes it when creating the PR).
+        git(repo, "fetch", "--quiet", "--no-tags", remote, branch, check=False)
         try:
             head_sha = git(repo, "rev-parse", "--verify", f"refs/remotes/{remote}/{branch}^{{commit}}")
         except subprocess.CalledProcessError:
+            if branch != git(repo, "branch", "--show-current"):
+                raise Skip(f"{remote}/{branch} is not available locally") from None
             head_sha = git(repo, "rev-parse", "HEAD")
         exclude = None
     base_ref = base_ref or integration
@@ -397,6 +413,14 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 def gh_pr_invocations(command: str) -> list[list[str]]:
     """Split a shell command into `gh pr create|edit ...` argument lists."""
+    return [words for words, _cwd in gh_pr_invocations_with_cwd(command)]
+
+
+def gh_pr_invocations_with_cwd(command: str) -> list[tuple[list[str], str | None]]:
+    """Like gh_pr_invocations, also returning the directory of a preceding `cd`.
+
+    Invocations aimed at another repository (GH_REPO=...) are left out.
+    """
     try:
         lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()\n")
         lexer.whitespace = " \t\r"
@@ -404,14 +428,19 @@ def gh_pr_invocations(command: str) -> list[list[str]]:
         tokens = list(lexer)
     except ValueError:
         return []
-    found, current = [], []
+    found, current, directory = [], [], None
     for token in tokens + [";"]:
         if token and set(token) <= SEPARATORS:
             words = list(current)
+            other_repo = False
             while words and (words[0] in PREFIXES or ASSIGNMENT.match(words[0])):
+                other_repo = other_repo or words[0].startswith(("GH_REPO=", "GH_HOST="))
                 words.pop(0)
-            if len(words) >= 3 and Path(words[0]).name == "gh" and words[1] == "pr" and words[2] in {"create", "edit"}:
-                found.append(words)
+            if len(words) == 2 and words[0] == "cd":
+                directory = words[1] if os.path.isabs(words[1]) or directory is None else os.path.join(directory, words[1])
+            elif (len(words) >= 3 and Path(words[0]).name == "gh" and words[1] == "pr"
+                    and words[2] in {"create", "edit"} and not other_repo):
+                found.append((words, directory))
             current = []
         else:
             current.append(token)
@@ -458,16 +487,17 @@ def cmd_claude_hook(_args: argparse.Namespace) -> int:
     command = (event.get("tool_input") or {}).get("command") or ""
     if "gh" not in command or "pr" not in command:
         return 0
-    invocations = gh_pr_invocations(command)
+    invocations = gh_pr_invocations_with_cwd(command)
     if not invocations:
         return 0
-    cwd = Path(event.get("cwd") or os.getcwd())
-    try:
-        repo = repo_root(cwd)
-        config = load_config(repo)
-    except Skip:
-        return 0
-    for args in invocations:
+    event_cwd = Path(event.get("cwd") or os.getcwd())
+    for args, directory in invocations:
+        cwd = event_cwd / directory if directory else event_cwd
+        try:
+            repo = repo_root(cwd)
+            config = load_config(repo)
+        except Skip:
+            continue
         if option(args, "--repo", "-R"):
             continue  # another repository; its own hooks apply
         body_file = option(args, "--body-file", "-F")

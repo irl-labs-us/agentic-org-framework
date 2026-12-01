@@ -427,7 +427,7 @@ def test_non_utf8_body_file_does_not_block(env):
 
 def test_hook_parser_sees_newlines_and_command_prefixes():
     assert gp.gh_pr_invocations("echo hi\ngh pr create --fill")[0][2] == "create"
-    assert gp.gh_pr_invocations("GH_REPO=x gh pr create --fill")[0][2] == "create"
+    assert gp.gh_pr_invocations("GH_DEBUG=1 gh pr create --fill")[0][2] == "create"
     assert gp.gh_pr_invocations("command gh pr edit 3 --body x")[0][2] == "edit"
     assert gp.edit_target(["gh", "pr", "edit", "--add-label", "x", "42", "--body-file", "b"]) == "42"
 
@@ -438,3 +438,40 @@ def test_scaffold_keeps_an_existing_claude_settings_file(tmp_path):
     (tmp_path / ".claude/settings.json").write_text('{"permissions": {}}\n')
     changes, _hashes = scaffold.plan_changes(tmp_path, {".claude/settings.json": b"{}\n"})
     assert [(c.action, c.path) for c in changes] == [("preserve", ".claude/settings.json")]
+
+
+def test_editing_a_merged_pr_body_is_not_blocked(env):
+    repo, environ, tmp = env
+    commit(repo, "docs/note.md")
+    git(repo, "push", "-q", "origin", "feature")
+    view = tmp / "merged.json"
+    view.write_text(json.dumps({"number": 5, "state": "MERGED", "baseRefName": "staging",
+                                "headRefName": "feature", "headRefOid": git(repo, "rev-parse", "HEAD"),
+                                "body": ""}))
+    environ["FAKE_GH_PR_VIEW"] = str(view)
+    (repo / "pr.md").write_text("not a covenant body")
+    assert claude(repo, environ, "gh pr edit --body-file pr.md").returncode == 0
+    assert claude(repo, environ, "gh pr edit 5 --body-file pr.md").returncode == 0
+
+
+def test_create_for_an_unfetched_head_branch_does_not_use_the_current_head(env):
+    repo, environ, _ = env
+    commit(repo, "docs/note.md")
+    (repo / "pr.md").write_text(body(["docs/other.md"]))
+    result = claude(repo, environ, "gh pr create --head other --title T --body-file pr.md")
+    assert result.returncode == 0, result.stderr
+
+
+def test_gh_repo_prefix_targets_another_repository(env):
+    repo, environ, _ = env
+    commit(repo, "docs/note.md")
+    assert claude(repo, environ, "GH_REPO=o/x gh pr create --fill").returncode == 0
+    assert claude(repo, environ, "gh pr create --fill").returncode == 2
+
+
+def test_user_quotepath_setting_does_not_cause_a_false_block(env):
+    repo, environ, _ = env
+    git(repo, "config", "core.quotePath", "false")
+    commit(repo, "docs/café.md")
+    result = pre_push(repo, environ)
+    assert result.returncode == 0, result.stderr

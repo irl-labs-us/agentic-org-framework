@@ -152,13 +152,20 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         ).stdout.strip()
         if hooks_path == ".githooks":
             notes.append("[checked] local governance preflight hook is active (core.hooksPath)")
+        elif hooks_path:
+            notes.append(
+                f"[manual] core.hooksPath is {hooks_path!r}: call "
+                "`python3 scripts/governance_preflight.py pre-push \"$@\"` from that pre-push hook"
+            )
         else:
             notes.append(
                 "[unconfigured] local governance preflight hook: run "
                 "python3 scripts/governance_preflight.py install"
             )
         settings = root / ".claude/settings.json"
-        if not settings.is_file() or "governance_preflight.py" not in settings.read_text(encoding="utf-8"):
+        if not settings.is_file() or "governance_preflight.py" not in settings.read_text(
+            encoding="utf-8", errors="replace"
+        ):
             notes.append(
                 "[unconfigured] Claude Code governance hooks: merge the SessionStart and PreToolUse "
                 "entries from the framework's .claude/settings.json (see MIGRATIONS.md)"
