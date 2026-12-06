@@ -297,3 +297,55 @@ ownership rules, existing documentation and remote history. No unrelated local
 working files or earlier unpushed commits are included. The original dirty
 checkout and its existing commit remain intact. Final current-base test and
 independent-review evidence is recorded in the pull request.
+
+## Governance startup investigation — 2026-12-06
+
+The run-page annotation identified GitHub's default event policy for public
+repositories as the startup blocker. It rejects `pull_request_target` before
+job conditions run, including this source repository's intentional job skip.
+The historical run could not be retried through the Actions API. See
+[GitHub's event-policy guidance](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)
+and [repository policy API](https://docs.github.com/en/rest/actions/policies#create-a-repository-actions-policy).
+
+The user authorized fixing this condition. An independent read-only reviewer
+approved a repository-only policy targeting exactly
+`.github/workflows/git-governance.yml`, with only `pull_request_target` allowed.
+Policy `24967` was created and read back with that scope and active enforcement.
+No token permissions, secrets, organization settings, workflow code, checker or
+source-repository job skip changed. A fresh PR metadata event verifies the
+corrected policy; the old startup-failed runs remain historical evidence.
+
+The fresh [governance run 47687724496](https://github.com/irl-labs-us/agentic-org-framework/actions/runs/47687724496)
+started successfully and completed as `skipped`, preserving the explicit source
+repository exclusion. The startup restriction is resolved; this skip does not
+claim that adopter governance enforcement executed in the template source.
+
+## CodeRabbit follow-up — 2026-12-06
+
+CodeRabbit published one architectural finding: new malformed extension metadata
+on unrelated historical/advisory records could block mission readiness and
+suppress selected freshness checks. Failed reviews also scheduled a future
+deadline that prevented immediate rechecking after correction. Four regression
+scenarios reproduced those failures before the fix.
+
+Whole-bundle validation stays strict. Readiness now validates extensions only
+within each existing current mission/approval dependency closure; selected
+supersession chains retain cycle checks. Base record validation remains global.
+Operating Review preserves unrelated extension errors in `diagnostics`, evaluates
+other selected freshness evidence even when selected extension metadata is
+invalid, and makes failed reviews immediately due for the next bounded host
+invocation. Older failed state with a future deadline is also retried. Successful
+cadence/deduplication and authorization/approval rules remain unchanged.
+
+The remediation scope adds `scripts/operating_review.py` to the original PR scope
+under the user's explicit request to address the finding. No unrelated working
+files are included. Final checks and fresh exact-head independent review are
+recorded in the PR evidence.
+
+Remediation validation: **301 full-suite tests passed**, including **74 focused
+operating tests**. The four pre-fix reproductions now pass, with a fifth test
+preserving global base-contract rejection. Template quality passed JSON,
+workflow syntax, Markdown links and the current 18 profile/operator/branch
+scaffold combinations. Python compilation and whitespace checks passed. The
+original dirty checkout remains unchanged; all remediation edits are confined
+to this isolated publication worktree.

@@ -127,6 +127,19 @@ otherwise an open finding and historical failed run remain advisory. A passing
 regression alone cannot promote a finding to verified or approve constitutional
 edits. Production approval remains unauthenticated in this portable layer.
 
+Whole-bundle `validate` remains strict about every extension. Readiness checks
+extension metadata only for the current mission and each candidate approval's
+existing dependency closure; unrelated malformed advisory/history extensions do
+not become gates. Base record structure and identity/reference checks remain
+global and fail closed. Supersession cycles reachable from selected evidence
+are still rejected, without treating predecessor expiry as a current dependency.
+Operating Review checks its selected sources and current mission while keeping
+unrelated extension errors visible in `diagnostics`. Selected malformed metadata
+is reported alongside other current freshness findings, rather than suppressing
+them. Failed reviews remain immediately due on the next host invocation, including
+older failed state with a future deadline; normal successful cadence/deduplication
+continues unchanged. Hosts must still bound retries and execution cost.
+
 See [learning-records.json](examples/operations/learning-records.json) for a
 synthetic open finding, knowledge metadata, proposed decision and illustrative
 regression declaration. Its passing regression does not close the open learning.

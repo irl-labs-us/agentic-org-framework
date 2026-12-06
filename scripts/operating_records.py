@@ -38,11 +38,17 @@ def load(path):
     return json.loads(Path(path).read_text(), parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f'non-finite JSON number: {value}')))
 
 
-def validate_extensions(rows):
+def validate_extensions(rows, *, selected_ids=None):
     """Validate opt-in evidence/learning declarations, without creating authority."""
     errors = []
     index = {r['id']: r for r in rows if isinstance(r, dict) and isinstance(r.get('id'), str)}
     predecessors = {}
+    for rid, row in index.items():
+        data = row.get('data')
+        knowledge = data.get('knowledge') if isinstance(data, dict) else None
+        predecessor = knowledge.get('supersedes') if isinstance(knowledge, dict) else None
+        if row.get('type') == 'evidence' and isinstance(predecessor, str) and index.get(predecessor, {}).get('type') == 'evidence':
+            predecessors[rid] = predecessor
 
     def text_fields(rid, payload, fields):
         for field in fields:
@@ -59,6 +65,7 @@ def validate_extensions(rows):
     for row in rows:
         if not isinstance(row, dict) or not isinstance(row.get('data'), dict): continue
         rid, data = row.get('id', '?'), row['data']
+        if selected_ids is not None and (not isinstance(rid, str) or rid not in selected_ids): continue
         if 'knowledge' in data:
             knowledge = data['knowledge']
             if row.get('type') != 'evidence' or not isinstance(knowledge, dict):
@@ -108,6 +115,7 @@ def validate_extensions(rows):
     # long chains. History is not traversed as a current readiness dependency.
     visited = set()
     for start in predecessors:
+        if selected_ids is not None and start not in selected_ids: continue
         path = set()
         current = start
         while current in predecessors and current not in visited:
@@ -119,7 +127,7 @@ def validate_extensions(rows):
     return errors
 
 
-def validate(bundle):
+def validate(bundle, *, extension_ids=None):
     errors = []
     if not isinstance(bundle, dict) or bundle.get('schema_version') != 1:
         return ['root schema_version must be 1']
@@ -189,7 +197,7 @@ def validate(bundle):
             if not isinstance(ref, str) or ref not in ids: errors.append(f'{row.get("id")}: unresolved link {ref}')
     if bundle.get('current_mission') is not None and (not isinstance(bundle['current_mission'], str) or not any(isinstance(r, dict) and r.get('id') == bundle['current_mission'] and r.get('type') == 'mission' for r in rows)): errors.append('current_mission must reference a mission')
     if any(not isinstance(k, str) or not isinstance(v, str) or not v for k, v in bundle['versions'].items()): errors.append('versions must contain nonempty string values')
-    errors.extend(validate_extensions(rows))
+    errors.extend(validate_extensions(rows, selected_ids=extension_ids))
     return errors
 
 
@@ -208,11 +216,18 @@ def freshness(bundle, now):
         if expiry and instant(expiry) <= now: issues.append(f'{row["id"]}: expired')
         if row['type'] == 'evidence' and data.get('kind') == 'unknown': issues.append(f'{row["id"]}: evidence unknown')
         if data.get('max_age_seconds') is not None and (now - instant(row['updated_at'])).total_seconds() > data['max_age_seconds']: issues.append(f'{row["id"]}: stale telemetry')
-        knowledge = data.get('knowledge')
-        if knowledge is not None:
-            if instant(knowledge['effective_from']) > now: issues.append(f'{row["id"]}: knowledge not yet effective')
-            if knowledge.get('effective_until') and instant(knowledge['effective_until']) <= now: issues.append(f'{row["id"]}: knowledge no longer effective')
-            if knowledge.get('review_at') and instant(knowledge['review_at']) <= now: issues.append(f'{row["id"]}: knowledge review overdue')
+        if 'knowledge' in data:
+            knowledge = data['knowledge']
+            if not isinstance(knowledge, dict):
+                issues.append(f'{row["id"]}: knowledge requires an evidence record and object')
+                continue
+            for field, description in [('effective_from', 'not yet effective'), ('effective_until', 'no longer effective'), ('review_at', 'review overdue')]:
+                if field != 'effective_from' and field not in knowledge: continue
+                try: value = instant(knowledge.get(field))
+                except (ValueError, TypeError, AttributeError, OverflowError):
+                    issues.append(f'{row["id"]}: invalid {field}'); continue
+                if (value > now if field == 'effective_from' else value <= now):
+                    issues.append(f'{row["id"]}: knowledge {description}')
     return issues
 
 
@@ -221,7 +236,9 @@ def record_digest(record):
 
 
 def readiness(bundle, now):
-    errors = validate(bundle)
+    # Base structure remains globally validated; opt-in extensions apply only
+    # to current dependencies, not unrelated advisory or historical records.
+    errors = validate(bundle, extension_ids=set())
     if errors: return {'complete': False, 'approved': False, 'errors': errors, 'issues': []}
     index = {r['id']: r for r in bundle['records']}
     mission = index.get(bundle.get('current_mission'))
@@ -252,7 +269,7 @@ def readiness(bundle, now):
     approvals = [r for r in bundle['records'] if r['type'] == 'approval' and r['data']['scope'] == mission['id'] and r['status'] == 'approved']
     def evidence_issues(selected):
         scoped = dict(bundle, records=[index[rid] for rid in selected])
-        found = freshness(scoped, now)
+        found = validate_extensions(bundle['records'], selected_ids=selected) + freshness(scoped, now)
         for rid in selected:
             row = index[rid]
             if row['type'] == 'evaluation':
@@ -288,7 +305,7 @@ def readiness(bundle, now):
 
 def startup(bundle, now):
     result = readiness(bundle, now)
-    if validate(bundle): return result
+    if validate(bundle, extension_ids=set()): return result
     result['current_mission'] = next((r for r in bundle['records'] if r['id'] == bundle.get('current_mission')), None)
     result['strategy_and_objectives'] = [r for r in bundle['records'] if r['type'] in {'strategy', 'objective'} and r['status'] not in {'superseded', 'rejected'}]
     result['pending_decisions'] = [r['id'] for r in bundle['records'] if r['type'] == 'decision' and r['status'] == 'proposed']

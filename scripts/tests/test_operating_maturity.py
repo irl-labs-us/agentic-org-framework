@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from operating_records import clock, freshness, load, readiness, record_digest, validate
+from operating_records import clock, freshness, load, readiness, record_digest, startup, validate
 from operating_review import run_review
 
 NOW = clock('2026-11-14T13:00:00Z')
@@ -102,6 +102,8 @@ def test_malformed_extension_input_cli_fails_without_traceback(tmp_path, script,
     result = subprocess.run(command + ['--records', str(records), '--now', NOW.isoformat()],
                             capture_output=True, text=True)
     assert result.returncode == 1
+    if script == 'operating_review.py' and defect == 'malformed_type':
+        expected = 'evidence-1: unknown type'  # invalid base structure fails before scoped extension checks
     assert expected in json.loads(result.stdout)['errors' if script == 'operating_records.py' else 'issues']
     assert 'Traceback' not in result.stderr
 
@@ -237,3 +239,89 @@ def test_installed_validator_and_learning_example_work_together(tmp_path):
     assert rejected.returncode == 1
     assert 'approved corrective decision' in rejected.stdout
     assert 'Traceback' not in rejected.stderr
+
+
+def test_unrelated_malformed_learning_does_not_suppress_current_checks(tmp_path):
+    bundle, finding = learning_bundle()
+    evidence = next(r for r in bundle['records'] if r['id'] == 'evidence-1')
+    rebind(bundle, evidence)
+    finding['data']['learning']['expected'] = ''
+    assert validate(bundle)  # whole-bundle validation remains strict
+    assert readiness(bundle, NOW)['complete']
+    assert startup(bundle, NOW)['current_mission']['id'] == 'mission-1'
+    config = load(ROOT / 'examples/operations/review-config.json')
+    config.update(enabled=True, sources=['evidence-1'])
+    review = run_review(config, bundle, tmp_path / 'state.json', NOW)
+    assert review['status'] == 'reviewed' and review['issues'] == []
+    assert any('expected' in item for item in review['diagnostics'])
+    mission = next(r for r in bundle['records'] if r['id'] == 'mission-1')
+    mission['links'].append(finding['id'])
+    assert any('expected' in item for item in readiness(bundle, NOW)['issues'])
+    mission['links'].remove(finding['id'])
+    evidence['data']['kind'] = 'unknown'
+    review = run_review(config, bundle, tmp_path / 'unknown.json', NOW)
+    assert any('evidence unknown' in item for item in review['issues'])
+    assert any('expected' in item for item in review['diagnostics'])
+
+
+def test_failed_selected_extension_review_retries_immediately_after_correction(tmp_path):
+    bundle, evidence = knowledge_bundle()
+    rebind(bundle, evidence)
+    config = load(ROOT / 'examples/operations/review-config.json')
+    config.update(enabled=True, sources=['evidence-1'])
+    state = tmp_path / 'state.json'
+    original = copy.deepcopy(evidence['data']['knowledge'])
+    evidence['data']['knowledge'] = None
+    failed = run_review(config, bundle, state, NOW)
+    assert failed['status'] == 'failed'
+    assert clock(failed['next_due']) <= NOW
+    assert not readiness(bundle, NOW)['complete']
+    # Older failed-review state may still contain a future deadline.
+    persisted = load(state)
+    persisted['next_due'] = '2026-11-16T14:00:00Z'
+    state.write_text(json.dumps(persisted))
+    evidence['data']['knowledge'] = original
+    corrected = run_review(config, bundle, state, NOW)
+    assert corrected['status'] == 'reviewed'
+    assert corrected['last_success'] == NOW.isoformat()
+    assert corrected['issues'] == []
+
+
+def test_selected_malformed_metadata_does_not_hide_other_selected_telemetry(tmp_path):
+    bundle, evidence = knowledge_bundle()
+    stale = copy.deepcopy(evidence)
+    stale['id'] = 'stale-telemetry'
+    stale['data'].pop('knowledge')
+    stale['data']['max_age_seconds'] = 1
+    bundle['records'].append(stale)
+    evidence['data']['knowledge']['effective_from'] = 'invalid'
+    config = load(ROOT / 'examples/operations/review-config.json')
+    config.update(enabled=True, sources=['evidence-1', 'stale-telemetry'])
+    review = run_review(config, bundle, tmp_path / 'state.json', NOW)
+    assert review['status'] == 'failed'
+    assert any('invalid effective_from' in item for item in review['issues'])
+    assert 'stale-telemetry: stale telemetry' in review['issues']
+
+
+def test_historical_extension_cycles_are_scoped_but_reachable_cycles_still_block():
+    bundle, evidence = knowledge_bundle()
+    for rid, predecessor in [('history-a', 'history-b'), ('history-b', 'history-a')]:
+        row = copy.deepcopy(evidence)
+        row.update(id=rid, status='superseded')
+        row['data']['knowledge']['supersedes'] = predecessor
+        bundle['records'].append(row)
+    rebind(bundle, evidence)
+    assert validate(bundle)
+    assert readiness(bundle, NOW)['complete']
+    evidence['data']['knowledge']['supersedes'] = 'history-a'
+    rebind(bundle, evidence)
+    assert any('cyclic' in issue for issue in readiness(bundle, NOW)['issues'])
+
+
+def test_unrelated_base_contract_errors_still_fail_closed():
+    bundle, finding = learning_bundle()
+    finding['owner'] = ''
+    assert readiness(bundle, NOW)['errors']
+    finding['owner'] = 'Example owner'
+    finding['id'] = []
+    assert readiness(bundle, NOW)['errors']

@@ -10,7 +10,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from operating_records import clock, instant, load, validate, freshness, readiness
+from operating_records import clock, instant, load, validate, validate_extensions, freshness, readiness
 
 
 def validate_config(config):
@@ -77,10 +77,11 @@ def run_review(config, bundle, state_path, now, force=False):
         state = load(state_path) if state_path.exists() else {}
         if not isinstance(state, dict): raise ValueError('invalid state object')
         config_digest = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
-        if not force and config_digest == state.get('config_digest') and state.get('next_due') and instant(state['next_due']) > now:
+        if not force and state.get('status') != 'failed' and config_digest == state.get('config_digest') and state.get('next_due') and instant(state['next_due']) > now:
             return {'status': 'not_due', 'notifications': [], 'next_due': state['next_due']}
-        errors = validate(bundle)
-        issues = errors
+        errors = validate(bundle, extension_ids=set())
+        issues = list(errors)
+        diagnostics = []
         if not errors:
             index = {r['id']: r for r in bundle['records']}
             selected = set()
@@ -95,18 +96,19 @@ def run_review(config, bundle, state_path, now, force=False):
                     for ref in row['data'].get(key, []): visit(ref)
             for rid in config['sources']: visit(rid)
             scoped = dict(bundle, records=[index[rid] for rid in selected])
-            issues = freshness(scoped, now)
+            errors = validate_extensions(bundle['records'], selected_ids=selected)
+            issues = errors + freshness(scoped, now)
             ready = readiness(bundle, now)
             issues = sorted(set(issues + ready['errors'] + ready['issues']))
-        if not errors:
+            diagnostics = sorted(set(validate_extensions(bundle['records'])) - set(issues))
             ids = {r['id'] for r in bundle['records']}
             issues += [f'missing source: {source}' for source in config['sources'] if source not in ids]
         digest = hashlib.sha256(json.dumps([sorted(issues), config_digest]).encode()).hexdigest()
         notifications = []
         if issues and digest != state.get('issue_digest'):
             notifications = [{'owner': config['owner'], 'destination': config['destination'], 'required_response': config['required_response'], 'issues': issues}]
-        result = {'status': 'failed' if errors else 'reviewed', 'notifications': notifications, 'issues': issues,
-                  'last_attempt': now.isoformat(), 'next_due': next_due(config['cadence'], now).isoformat(),
+        result = {'status': 'failed' if errors else 'reviewed', 'notifications': notifications, 'issues': issues, 'diagnostics': diagnostics,
+                  'last_attempt': now.isoformat(), 'next_due': (now if errors else next_due(config['cadence'], now)).isoformat(),
                   'issue_digest': digest, 'config_digest': config_digest, 'last_success': state.get('last_success'),
                   'delivery': 'local persisted outbox only; no external delivery', 'max_cost': 0}
         if not errors: result['last_success'] = now.isoformat()
