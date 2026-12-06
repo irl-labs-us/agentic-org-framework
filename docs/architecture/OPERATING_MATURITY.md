@@ -380,3 +380,28 @@ recovery, mission-only invalid metadata, and one extension-context preparation
 across many approvals with and without knowledge metadata. Template quality,
 Python compilation and whitespace checks passed. Exact-head independent review
 and hosted rerun results are recorded in PR #30.
+
+### Retained-outbox and shared-history edge cases
+
+The next rerun found retained-outbox capacity, required-approval retry and shared
+history traversal cases. The batch adds an explicit owner-invoked
+`--archive-outbox PATH` recovery command: it holds the existing state lock,
+publishes the unchanged outbox to a new archive without clobbering another file,
+then clears only that queue while preserving state metadata/digests. Identical
+archives support retry after interruption; differing files and state/lock aliases
+are refused. An interruption can leave both copies, never intentionally erase
+the only copy. This is process-recovery guidance, not a power-loss transaction
+or notification delivery claim. Oversized current diagnostics still need their
+input corrected; archival specifically addresses retained-outbox pressure.
+
+Required approval extension errors now drive failed-review retry when no usable
+replacement exists. A usable replacement remains valid despite unrelated bad
+declarations. Cycle reachability is prepared once in linear graph work, so many
+different evidence roots no longer repeat the same historical tail traversal.
+
+**318 full-suite tests passed**. New regressions cover the full-outbox failure
+and recovery, preserved deduplication, interrupted archival, existing/racing
+archive protection, state/lock/symlink/hardlink aliases, lock overlap, archive CLI,
+required-approval replacement, and shared-tail cycle checks. Template quality,
+compilation and whitespace checks passed. No governance checker or workflow code
+was changed; the existing scoped repository event-policy repair remains in effect.

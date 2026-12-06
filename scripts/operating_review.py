@@ -51,7 +51,7 @@ def next_due(cadence, now):
     raise ValueError('unable to calculate next due')
 
 
-def atomic_write(path, value, *, max_bytes=None):
+def atomic_write(path, value, *, max_bytes=None, exclusive=False):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix=path.name + '.', dir=path.parent)
@@ -61,9 +61,47 @@ def atomic_write(path, value, *, max_bytes=None):
             if max_bytes is not None and os.fstat(handle.fileno()).st_size > max_bytes:
                 raise ValueError(f'review state exceeds {max_bytes} byte limit; previous state preserved')
             os.fsync(handle.fileno())
-        os.replace(temp, path)
+        if exclusive:
+            os.link(temp, path)  # atomically publish without clobbering another file
+        else:
+            os.replace(temp, path)
     finally:
         if os.path.exists(temp): os.unlink(temp)
+
+
+def archive_outbox(state_path, archive_path):
+    """Owner-invoked recovery: preserve notifications before clearing the outbox."""
+    import fcntl
+    state_path, archive_path = Path(state_path), Path(archive_path)
+    lock_path = Path(str(state_path) + '.lock')
+    for protected in [state_path, lock_path]:
+        try:
+            alias = archive_path.resolve() == protected.resolve() or (
+                archive_path.exists() and protected.exists() and os.path.samefile(archive_path, protected))
+        except (OSError, RuntimeError) as exc:
+            raise ValueError('archive/state paths cannot be resolved') from exc
+        if alias:
+            raise ValueError('archive must be distinct from review state and lock')
+    if not state_path.exists(): raise ValueError('review state does not exist')
+    with open(lock_path, 'a') as lock:
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError: return {'status': 'overlap'}
+        state = load(state_path)
+        if not isinstance(state, dict) or not isinstance(state.get('outbox'), list):
+            raise ValueError('state outbox must be a list')
+        outbox = state['outbox']
+        if not outbox: return {'status': 'outbox_empty', 'archived_count': 0}
+        expected = (json.dumps(outbox, indent=2) + '\n').encode('utf-8')
+        try:
+            atomic_write(archive_path, outbox, exclusive=True)
+        except FileExistsError:
+            if archive_path.stat().st_size != len(expected) or archive_path.read_bytes() != expected:
+                raise ValueError('archive already exists with different content')
+        # Archive first: interruption before state replacement leaves an exact
+        # copy plus the original outbox. Retrying with that same copy is safe.
+        atomic_write(state_path, dict(state, outbox=[]), max_bytes=MAX_JSON_BYTES)
+        return {'status': 'outbox_archived', 'archived_count': len(outbox),
+                'archive': str(archive_path), 'archive_sha256': hashlib.sha256(expected).hexdigest()}
 
 
 def run_review(config, bundle, state_path, now, force=False):
@@ -129,13 +167,17 @@ def main():
     parser.add_argument('--records', default='docs/operations/records.json')
     parser.add_argument('--config', default='docs/operations/review-config.json')
     parser.add_argument('--state', default='docs/operations/review-state.json')
+    parser.add_argument('--archive-outbox', type=Path, help='Archive retained notifications to this new file, preserving review metadata; does not run a review')
     parser.add_argument('--now'); parser.add_argument('--force', action='store_true')
     args = parser.parse_args()
     try:
-        config = load(args.config)
-        validate_config(config)
-        bundle = load(args.records) if config.get('enabled') else {}
-        result = run_review(config, bundle, args.state, clock(args.now), args.force)
+        if args.archive_outbox:
+            result = archive_outbox(args.state, args.archive_outbox)
+        else:
+            config = load(args.config)
+            validate_config(config)
+            bundle = load(args.records) if config.get('enabled') else {}
+            result = run_review(config, bundle, args.state, clock(args.now), args.force)
         print(json.dumps(result, indent=2)); return int(result['status'] == 'failed')
     except (OSError, ValueError, TypeError, KeyError) as exc:
         print(json.dumps({'status': 'failed', 'error': str(exc)})); return 1

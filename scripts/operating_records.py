@@ -50,14 +50,27 @@ def extension_context(rows):
         predecessor = knowledge.get('supersedes') if isinstance(knowledge, dict) else None
         if row.get('type') == 'evidence' and isinstance(predecessor, str) and index.get(predecessor, {}).get('type') == 'evidence':
             predecessors[rid] = predecessor
-    return index, predecessors
+    # Memoize cycle reachability for every node in linear graph work. Distinct
+    # selected roots may share long historical tails; never walk each tail again.
+    cyclic = {}
+    for start in predecessors:
+        if start in cyclic: continue
+        path, seen = [], set()
+        current = start
+        while current in predecessors and current not in cyclic and current not in seen:
+            seen.add(current)
+            path.append(current)
+            current = predecessors[current]
+        reaches_cycle = current in seen or cyclic.get(current, False)
+        for rid in path: cyclic[rid] = reaches_cycle
+    return index, predecessors, cyclic
 
 
 def validate_extensions(rows, *, selected_ids=None, context=None):
     """Validate opt-in evidence/learning declarations, without creating authority."""
     if selected_ids is not None and not selected_ids: return []
     errors = []
-    index, predecessors = context if context is not None else extension_context(rows)
+    index, predecessors, cyclic = context if context is not None else extension_context(rows)
 
     def text_fields(rid, payload, fields):
         for field in fields:
@@ -120,18 +133,9 @@ def validate_extensions(rows, *, selected_ids=None, context=None):
                     result = regression.get('data')
                     if regression.get('status') != 'passed' or not isinstance(result, dict) or result.get('result') != 'passed':
                         errors.append(f'{rid}: verified learning requires a passed regression')
-    # Iterative traversal bounds work to the size of the history graph, even for
-    # long chains. History is not traversed as a current readiness dependency.
-    visited = set()
+    # History is checked for cycles but not treated as a current dependency.
     for start in predecessors if selected_ids is None else selected_ids:
-        path = set()
-        current = start
-        while current in predecessors and current not in visited:
-            if current in path:
-                errors.append(f'{start}: cyclic knowledge supersession'); break
-            path.add(current)
-            current = predecessors[current]
-        visited.update(path)
+        if cyclic.get(start, False): errors.append(f'{start}: cyclic knowledge supersession')
     return errors
 
 
@@ -301,11 +305,13 @@ def readiness(bundle, now):
         return found
     issues = evidence_issues(closure)
     valid_approvals = []
+    approval_validation_errors = set()
     for approval in approvals:
         data = approval['data']
         if instant(data['expires_at']) <= now: continue
         if not all(data.get(key) == mission['data'].get(key) and data.get(key) for key in ['candidate', 'policy_revision']): continue
         selected = closure | related([approval['id']])
+        approval_validation_errors.update(extension_issues(selected))
         if evidence_issues(selected): continue
         bindings = data.get('bindings', {})
         required_bindings = selected - {approval['id']}
@@ -314,10 +320,14 @@ def readiness(bundle, now):
         if any(index[e]['type'] not in {'evidence', 'evaluation'} for e in data['evidence']): continue
         if not all(approval['dependencies'].get('record:' + e) == str(index[e]['version']) for e in data['evidence']): continue
         valid_approvals.append(approval)
-    if not valid_approvals: issues.append('no current candidate/policy/evidence-bound recorded approval')
+    validation_errors = list(extension_issues(closure))
+    if not valid_approvals:
+        issues.append('no current candidate/policy/evidence-bound recorded approval')
+        validation_errors = sorted(set(validation_errors) | approval_validation_errors)
+        issues.extend(error for error in validation_errors if error not in issues)
     complete = not errors and not issues
     return {'complete': complete, 'approved': complete and bool(valid_approvals),
-            'authenticated': False, 'errors': errors, 'issues': issues, 'validation_errors': extension_issues(closure),
+            'authenticated': False, 'errors': errors, 'issues': issues, 'validation_errors': validation_errors,
             'approval_note': 'approved means valid recorded declaration only; identity authentication and deployed enforcement are not verified.'}
 
 

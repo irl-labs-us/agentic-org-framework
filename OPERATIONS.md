@@ -154,6 +154,38 @@ not an unreadable state file. Per-invocation extension lookup and per-record
 validation caches avoid rebuilding the bundle index for every approval. These
 are local work reductions, not a measured throughput or business-value claim.
 
+Malformed extension metadata on an otherwise applicable approval is included in
+failed-review validation errors when no usable approval remains. A valid
+replacement still wins; expired, unrelated or unusable historical declarations
+cannot invalidate it. Shared predecessor tails are analyzed once per invocation,
+so different selected roots use cached cycle reachability without repeating
+the same historical traversal.
+
+### Recover retained-outbox capacity
+
+If retained notifications prevent a new state snapshot from fitting, the owner
+can archive that outbox without deleting review state or losing its digest:
+
+```bash
+python3 scripts/operating_review.py --state docs/operations/review-state.json --archive-outbox docs/operations/archive/outbox-2026-12-06.json
+python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json --state docs/operations/review-state.json --force
+```
+
+Choose an owner-controlled archive path and retention policy. Archival takes the
+existing review-state lock, writes the exact outbox as a local JSON array before
+clearing it, and preserves all other state, including deduplication and due-time
+metadata. It does not run a review, deliver notifications, grant authority or
+silently trim messages. Archives are evidence files, not review-state inputs.
+
+An existing identical archive supports retry after an interrupted state update;
+a different file is never overwritten. State/lock aliases are refused. A process
+interruption between the two writes can leave the archive and original outbox
+both present; rerun with the same archive path to finish. This is a local recovery
+protocol, not a multi-file transactional store or a power-loss guarantee. Retained
+outbox pressure can be recovered this way; oversized current findings/diagnostics
+still require correcting or reducing their input. Bound all retries, including
+the subsequent forced review, under the existing allocation.
+
 See [learning-records.json](examples/operations/learning-records.json) for a
 synthetic open finding, knowledge metadata, proposed decision and illustrative
 regression declaration. Its passing regression does not close the open learning.

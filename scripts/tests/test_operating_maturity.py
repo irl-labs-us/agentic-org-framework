@@ -1,6 +1,7 @@
 """Regression checks for opt-in knowledge and learning declarations."""
 import copy
 import json
+import os
 import subprocess
 import sys
 from unittest.mock import patch
@@ -403,3 +404,159 @@ def test_readiness_builds_one_extension_context_for_many_approvals(with_knowledg
     with patch('operating_records.extension_context', wraps=extension_context) as prepare:
         assert readiness(bundle, NOW)['complete']
     assert prepare.call_count == 1
+
+
+def test_required_approval_metadata_failure_retries_but_valid_replacement_wins(tmp_path):
+    bundle, evidence = knowledge_bundle()
+    rebind(bundle, evidence)
+    approval = next(r for r in bundle['records'] if r['type'] == 'approval')
+    replacement = copy.deepcopy(approval)
+    replacement['id'] = 'replacement-approval'
+    approval['data']['knowledge'] = None
+    config = load(ROOT / 'examples/operations/review-config.json')
+    config.update(enabled=True, sources=['strategy-1'])
+    state = tmp_path / 'state.json'
+    failed = run_review(config, bundle, state, NOW)
+    assert failed['status'] == 'failed'
+    assert any('approval' in item for item in readiness(bundle, NOW)['validation_errors'])
+    assert clock(failed['next_due']) <= NOW
+    bundle['records'].append(replacement)
+    assert readiness(bundle, NOW)['complete']
+    corrected = run_review(config, bundle, state, NOW)
+    assert corrected['status'] == 'reviewed' and corrected['issues'] == []
+    assert corrected['diagnostics']  # invalid old declaration stays visible
+
+
+def test_distinct_evidence_roots_reuse_shared_history_cycle_analysis():
+    from operating_records import extension_context, validate_extensions
+    bundle, evidence = knowledge_bundle()
+    rows = bundle['records']
+    for number in range(100):
+        history = copy.deepcopy(evidence)
+        history['id'] = f'history-{number}'
+        if number < 99:
+            history['data']['knowledge']['supersedes'] = f'history-{number + 1}'
+        rows.append(history)
+    roots = []
+    for number in range(50):
+        root = copy.deepcopy(evidence)
+        root['id'] = f'root-{number}'
+        root['data']['knowledge']['supersedes'] = 'history-0'
+        roots.append(root['id'])
+        rows.append(root)
+    class CountingEdges(dict):
+        reads = 0
+        def __getitem__(self, key):
+            self.reads += 1
+            return super().__getitem__(key)
+    context = list(extension_context(rows))
+    counted = CountingEdges(context[1])
+    context[1] = counted
+    for rid in roots:
+        assert validate_extensions(rows, selected_ids={rid}, context=tuple(context)) == []
+    assert counted.reads <= 150  # independent roots must not each walk the 100-node tail
+    next(r for r in rows if r['id'] == 'history-99')['data']['knowledge']['supersedes'] = 'history-50'
+    cyclic = extension_context(rows)
+    assert any('cyclic' in item for item in validate_extensions(rows, selected_ids={'root-0'}, context=cyclic))
+
+
+def test_full_outbox_has_explicit_lossless_archive_recovery(tmp_path):
+    from operating_review import archive_outbox
+    bundle, evidence = knowledge_bundle()
+    rebind(bundle, evidence)
+    config = load(ROOT / 'examples/operations/review-config.json')
+    config.update(enabled=True, sources=['evidence-1'])
+    state = tmp_path / 'state.json'
+    run_review(config, bundle, state, NOW)
+    original = load(state)
+    original['outbox'] = [{'issues': ['x' * 1_970_000]}]
+    state.write_text(json.dumps(original, indent=2) + '\n')
+    assert state.stat().st_size < 2_000_000
+    config['sources'] = ['missing-' + 'y' * 35_000]
+    before = state.read_bytes()
+    with pytest.raises(ValueError, match='review state exceeds'):
+        run_review(config, bundle, state, NOW, force=True)
+    assert state.read_bytes() == before
+    archive = tmp_path / 'archive.json'
+    assert archive_outbox(state, archive)['status'] == 'outbox_archived'
+    assert load(archive) == original['outbox']
+    drained = load(state)
+    assert drained == dict(original, outbox=[])
+    result = run_review(config, bundle, state, NOW, force=True)
+    assert result['status'] == 'reviewed' and len(result['outbox']) == 1
+    assert result['notifications']
+    assert not run_review(config, bundle, state, NOW, force=True)['notifications']
+
+
+def test_outbox_archive_recovers_interruption_without_overwriting(tmp_path):
+    from operating_review import archive_outbox, atomic_write
+    state, archive = tmp_path / 'state.json', tmp_path / 'archive.json'
+    original = {'outbox': [{'issues': ['retained']}], 'issue_digest': 'keep-dedupe', 'next_due': NOW.isoformat()}
+    atomic_write(state, original)
+    before = state.read_bytes()
+    def interrupt(path, value, **kwargs):
+        if Path(path) == state:
+            raise OSError('synthetic state replacement failure')
+        return atomic_write(path, value, **kwargs)
+    with patch('operating_review.atomic_write', side_effect=interrupt):
+        with pytest.raises(OSError, match='synthetic'):
+            archive_outbox(state, archive)
+    assert state.read_bytes() == before
+    assert load(archive) == original['outbox']
+    assert archive_outbox(state, archive)['status'] == 'outbox_archived'
+    assert load(state) == dict(original, outbox=[])
+    assert archive_outbox(state, archive)['status'] == 'outbox_empty'
+
+
+@pytest.mark.parametrize('alias', ['state', 'lock', 'symlink', 'hardlink', 'symlink_loop'])
+def test_outbox_archive_rejects_state_and_lock_aliases(tmp_path, alias):
+    from operating_review import archive_outbox, atomic_write
+    state = tmp_path / 'state.json'
+    atomic_write(state, {'outbox': [{'issues': ['retained']}]})
+    lock = Path(str(state) + '.lock')
+    lock.touch()
+    archive = tmp_path / 'alias.json'
+    if alias == 'state': archive = state
+    elif alias == 'lock': archive = lock
+    elif alias == 'symlink': archive.symlink_to(state)
+    elif alias == 'symlink_loop': archive.symlink_to(archive)
+    else: os.link(state, archive)
+    before = state.read_bytes()
+    with pytest.raises(ValueError, match='distinct|cannot be resolved'):
+        archive_outbox(state, archive)
+    assert state.read_bytes() == before
+
+
+def test_outbox_archive_refuses_racing_file_and_cli_can_drain(tmp_path):
+    from operating_review import archive_outbox, atomic_write
+    state, archive = tmp_path / 'state.json', tmp_path / 'archive.json'
+    original = {'outbox': [{'issues': ['retained']}], 'issue_digest': 'keep-dedupe'}
+    atomic_write(state, original)
+    def race(source, destination):
+        Path(destination).write_text('different owner content')
+        raise FileExistsError('synthetic race')
+    with patch('operating_review.os.link', side_effect=race):
+        with pytest.raises(ValueError, match='different content'):
+            archive_outbox(state, archive)
+    assert archive.read_text() == 'different owner content'
+    assert load(state) == original
+    destination = tmp_path / 'cli-archive.json'
+    result = subprocess.run([sys.executable, str(ROOT / 'scripts/operating_review.py'),
+                             '--state', str(state), '--archive-outbox', str(destination)],
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout)['status'] == 'outbox_archived'
+    assert load(destination) == original['outbox']
+    assert load(state) == dict(original, outbox=[])
+
+
+def test_outbox_archive_respects_existing_review_lock(tmp_path):
+    import fcntl
+    from operating_review import archive_outbox, atomic_write
+    state, archive = tmp_path / 'state.json', tmp_path / 'archive.json'
+    atomic_write(state, {'outbox': [{'issues': ['retained']}]})
+    before = state.read_bytes()
+    with open(str(state) + '.lock', 'a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert archive_outbox(state, archive)['status'] == 'overlap'
+    assert state.read_bytes() == before and not archive.exists()
