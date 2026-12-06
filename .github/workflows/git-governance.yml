@@ -62,10 +62,15 @@ jobs:
       - name: Prepare trusted policy and candidate history
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          test -f trusted-policy/scripts/check_git_governance.py
-          test -f trusted-policy/scripts/framework_config.py
-          test -f trusted-policy/.agentic-org.json
+          for policy in scripts/check_git_governance.py scripts/framework_config.py .agentic-org.json; do
+            if [[ ! -f "trusted-policy/$policy" ]]; then
+              # The checker always comes from the PR's base, never from the PR.
+              echo "::error::The base branch '$BASE_REF' does not contain $policy yet, so the covenant cannot run. This is the first-adoption bootstrap, not a defect in this PR: land the governance policy on '$BASE_REF' first (GIT_OPERATIONS_COVENANT.md, activation), then rerun this check."
+              exit 1
+            fi
+          done
           # Import the base object from the local trusted checkout. This works
           # for private repositories without persisting a token in either Git
           # checkout or exposing credentials to candidate processing.

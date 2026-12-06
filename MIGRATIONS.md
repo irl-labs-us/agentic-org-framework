@@ -59,3 +59,24 @@ the covenant in branch protection must also require the `Independent review`
 status, or an unreviewed PR will look green; `framework_doctor.py` reports the
 missing context. Covenant failures for merge commits and for undeclared high-risk
 scope now name the offending commits or the reason the scope is high risk.
+
+## Local governance preflight
+
+`scripts/governance_preflight.py` runs the trusted base's covenant checker before
+GitHub does. `.githooks/pre-push` blocks a push the covenant would reject (merge
+commits, a branch behind its base, forbidden files, a reused branch, or an open
+PR whose scope or risk class no longer matches). `.claude/settings.json` turns on
+the hooks at Claude Code session start and checks `gh pr create`/`gh pr edit`
+bodies before they reach GitHub. After upgrading, run
+`python3 scripts/governance_preflight.py install` in each clone (scaffold
+`--apply` does this for the target). If the project already has
+`.claude/settings.json`, the scaffold keeps it; merge the two hook entries into it
+(`framework_doctor.py` reports when they are missing). `install` never replaces a
+different `core.hooksPath` (husky, lefthook, ...); call
+`python3 scripts/governance_preflight.py pre-push "$@"` from that hook instead.
+The scaffold installs the preflight only for governed operator modes; a
+single-human project that keeps the covenant workflow by choice copies
+`scripts/governance_preflight.py`, `.githooks/pre-push` and `.claude/settings.json`
+by hand. A pending review is
+never blocked; tool or network problems warn and allow, so the hosted check stays
+the enforcement point.
