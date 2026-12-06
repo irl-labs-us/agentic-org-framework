@@ -391,8 +391,9 @@ then clears only that queue while preserving state metadata/digests. Identical
 archives support retry after interruption; differing files and state/lock aliases
 are refused. An interruption can leave both copies, never intentionally erase
 the only copy. This is process-recovery guidance, not a power-loss transaction
-or notification delivery claim. Oversized current diagnostics still need their
-input corrected; archival specifically addresses retained-outbox pressure.
+or notification delivery claim. At this stage oversized advisory diagnostics still needed their input corrected;
+the authorized follow-up below removes that coupling. Archival specifically
+addresses retained-outbox pressure.
 
 Required approval extension errors now drive failed-review retry when no usable
 replacement exists. A usable replacement remains valid despite unrelated bad
@@ -405,3 +406,34 @@ archive protection, state/lock/symlink/hardlink aliases, lock overlap, archive C
 required-approval replacement, and shared-tail cycle checks. Template quality,
 compilation and whitespace checks passed. No governance checker or workflow code
 was changed; the existing scoped repository event-policy repair remains in effect.
+
+
+### Authorized advisory-state and handoff follow-up
+
+The owner explicitly reauthorized one bounded batch after the second repeated
+diagnostics-persistence finding, under Framework V.5 (45 minutes, one writer and
+one read-only reviewer, at most two remediation attempts, no new permissions or
+services). This batch addresses the four minor findings on `1ce1632`:
+
+- Full advisory diagnostics remain in the returned report. Persisted state keeps
+  their count and a report-only note, so malformed unrelated metadata cannot
+  exhaust state capacity or suppress current findings/notifications. The source
+  records remain available for recomputation; report retention is explicit.
+- Clearing a nonempty outbox requires an owner-provided handoff reference covering
+  every current notice. State records the latest archive's absolute path, hash,
+  count and handoff reference, and subsequent reviews preserve it. This is an
+  attestation, not authenticated delivery. Consumers must receive pending notices
+  before archival, retain older receipts/archives, and explicitly include archives
+  in hosted artifacts when needed. Deduplication remains unchanged.
+- Recovery guidance checks `overlap` before proceeding and bounds retries. Reusing
+  an archive after interruption requires an unchanged outbox; changed queues need
+  a new archive after handoff, while preserving the prior copy.
+
+Regression coverage includes advisory expansion beyond 2 MB with and without
+prior state while persisting current notices/deduplication, rejected missing or
+invalid handoff references, preserved handoff metadata, and changed-outbox retry.
+**324 full-suite tests passed**; independent review passed **101 relevant tests**,
+including **74 maturity tests**, with no actionable defect. Template quality
+(JSON, workflow syntax, links and 18 scaffold/doctor combinations), compilation
+and whitespace checks passed. Exact-head and hosted results are recorded in
+PR #30.

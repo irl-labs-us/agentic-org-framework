@@ -147,8 +147,11 @@ execution cost.
 Review-state output is checked against the same 2 MB limit as its loader, using
 serialized bytes including the newline before atomic replacement. Oversized
 output is rejected, temporary output is removed, and prior state, outbox and
-deduplication history remain intact. Diagnostics are not silently truncated to
-fit. A previously generated oversized state requires an owner-reviewed restore
+deduplication history remain intact. Full advisory diagnostics remain in the
+returned report; state stores an empty `diagnostics` list, `diagnostics_count`
+and an explicit report-only storage note. Save the returned report when retaining
+those strings is required, or recompute them from the source records. Unrelated
+advisory diagnostics cannot consume state capacity or suppress current notices. A previously generated oversized state requires an owner-reviewed restore
 or repair that preserves its history where possible; `--force` bypasses cadence,
 not an unreadable state file. Per-invocation extension lookup and per-record
 validation caches avoid rebuilding the bundle index for every approval. These
@@ -164,26 +167,44 @@ the same historical traversal.
 ### Recover retained-outbox capacity
 
 If retained notifications prevent a new state snapshot from fitting, the owner
-can archive that outbox without deleting review state or losing its digest:
+must first hand every pending notice to its responsible consumer and obtain a
+receipt/reference covering the current outbox. Then archive it without deleting
+review state or losing its digest (replace the illustrative reference below):
 
 ```bash
-python3 scripts/operating_review.py --state docs/operations/review-state.json --archive-outbox docs/operations/archive/outbox-2026-12-06.json
+python3 scripts/operating_review.py --state docs/operations/review-state.json --archive-outbox docs/operations/archive/outbox-2026-12-06.json --handoff-ref "consumer-receipt-for-current-outbox"
 python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json --state docs/operations/review-state.json --force
 ```
 
+Inspect each command's JSON result before proceeding: `overlap` means no work
+was performed. Retry within the allocation; proceed to forced review only after
+`outbox_archived` or `outbox_empty`. Check the forced review result too. Stop and
+escalate when the retry budget is exhausted.
+
 Choose an owner-controlled archive path and retention policy. Archival takes the
 existing review-state lock, writes the exact outbox as a local JSON array before
-clearing it, and preserves all other state, including deduplication and due-time
-metadata. It does not run a review, deliver notifications, grant authority or
+clearing it, and preserves existing state, including deduplication and due-time
+metadata. Pending notices require `--handoff-ref`: an owner attestation that
+the consumer has received every notice currently in the outbox. The helper does
+not authenticate that receipt. It records `last_outbox_handoff` with the receipt
+reference, absolute archive path, SHA-256 and count; later reviews retain it.
+This field describes the latest handoff only: owners/consumers must retain older
+receipts and archives under their retention policy. A live-state-only consumer
+must receive pending notices before archival, because preserved digests prevent
+automatic reissue. Hosted artifacts do not automatically include owner-chosen
+archives; retain them explicitly when needed. It does not run a review, deliver notifications, grant authority or
 silently trim messages. Archives are evidence files, not review-state inputs.
 
 An existing identical archive supports retry after an interrupted state update;
 a different file is never overwritten. State/lock aliases are refused. A process
 interruption between the two writes can leave the archive and original outbox
-both present; rerun with the same archive path to finish. This is a local recovery
+both present. Rerun with the same archive path only if the outbox is unchanged.
+If another review appended notices, hand off the entire current queue and use a
+new archive path, preserving the earlier archive. This is a local recovery
 protocol, not a multi-file transactional store or a power-loss guarantee. Retained
-outbox pressure can be recovered this way; oversized current findings/diagnostics
-still require correcting or reducing their input. Bound all retries, including
+outbox pressure can be recovered this way; oversized current required findings
+still require correcting or reducing their input. Advisory diagnostics are
+report-only and do not occupy persisted state capacity. Bound all retries, including
 the subsequent forced review, under the existing allocation.
 
 See [learning-records.json](examples/operations/learning-records.json) for a

@@ -69,7 +69,7 @@ def atomic_write(path, value, *, max_bytes=None, exclusive=False):
         if os.path.exists(temp): os.unlink(temp)
 
 
-def archive_outbox(state_path, archive_path):
+def archive_outbox(state_path, archive_path, handoff_ref=None):
     """Owner-invoked recovery: preserve notifications before clearing the outbox."""
     import fcntl
     state_path, archive_path = Path(state_path), Path(archive_path)
@@ -91,7 +91,11 @@ def archive_outbox(state_path, archive_path):
             raise ValueError('state outbox must be a list')
         outbox = state['outbox']
         if not outbox: return {'status': 'outbox_empty', 'archived_count': 0}
+        if not isinstance(handoff_ref, str) or not handoff_ref.strip() or len(handoff_ref) > 1024:
+            raise ValueError('pending notices require a nonblank handoff reference (at most 1024 characters)')
         expected = (json.dumps(outbox, indent=2) + '\n').encode('utf-8')
+        handoff = {'reference': handoff_ref, 'archive': str(archive_path.resolve()),
+                   'archive_sha256': hashlib.sha256(expected).hexdigest(), 'archived_count': len(outbox)}
         try:
             atomic_write(archive_path, outbox, exclusive=True)
         except FileExistsError:
@@ -99,9 +103,9 @@ def archive_outbox(state_path, archive_path):
                 raise ValueError('archive already exists with different content')
         # Archive first: interruption before state replacement leaves an exact
         # copy plus the original outbox. Retrying with that same copy is safe.
-        atomic_write(state_path, dict(state, outbox=[]), max_bytes=MAX_JSON_BYTES)
+        atomic_write(state_path, dict(state, outbox=[], last_outbox_handoff=handoff), max_bytes=MAX_JSON_BYTES)
         return {'status': 'outbox_archived', 'archived_count': len(outbox),
-                'archive': str(archive_path), 'archive_sha256': hashlib.sha256(expected).hexdigest()}
+                **handoff}
 
 
 def run_review(config, bundle, state_path, now, force=False):
@@ -150,6 +154,8 @@ def run_review(config, bundle, state_path, now, force=False):
         if issues and digest != state.get('issue_digest'):
             notifications = [{'owner': config['owner'], 'destination': config['destination'], 'required_response': config['required_response'], 'issues': issues}]
         result = {'status': 'failed' if errors else 'reviewed', 'notifications': notifications, 'issues': issues, 'diagnostics': diagnostics,
+                  'diagnostics_count': len(diagnostics),
+                  'diagnostics_storage': 'full diagnostics are report-only; recompute from source records',
                   'last_attempt': now.isoformat(), 'next_due': (now if errors else next_due(config['cadence'], now)).isoformat(),
                   'issue_digest': digest, 'config_digest': config_digest, 'last_success': state.get('last_success'),
                   'delivery': 'local persisted outbox only; no external delivery', 'max_cost': 0}
@@ -158,7 +164,11 @@ def run_review(config, bundle, state_path, now, force=False):
         result['outbox'] = (state.get('outbox', []) + notifications)[-100:]
         if time.monotonic() - started > config['max_runtime_seconds']:
             raise ValueError('review runtime budget exceeded before persistence')
-        atomic_write(state_path, result, max_bytes=MAX_JSON_BYTES)
+        if 'last_outbox_handoff' in state:
+            result['last_outbox_handoff'] = state['last_outbox_handoff']
+        # Advisory strings can expand far beyond their input size. Keep their
+        # count in state; the returned report retains every diagnostic verbatim.
+        atomic_write(state_path, dict(result, diagnostics=[]), max_bytes=MAX_JSON_BYTES)
         return result
 
 
@@ -168,11 +178,12 @@ def main():
     parser.add_argument('--config', default='docs/operations/review-config.json')
     parser.add_argument('--state', default='docs/operations/review-state.json')
     parser.add_argument('--archive-outbox', type=Path, help='Archive retained notifications to this new file, preserving review metadata; does not run a review')
+    parser.add_argument('--handoff-ref', help='Owner attestation/reference that pending notices were handed to their consumer before archival')
     parser.add_argument('--now'); parser.add_argument('--force', action='store_true')
     args = parser.parse_args()
     try:
         if args.archive_outbox:
-            result = archive_outbox(args.state, args.archive_outbox)
+            result = archive_outbox(args.state, args.archive_outbox, args.handoff_ref)
         else:
             config = load(args.config)
             validate_config(config)

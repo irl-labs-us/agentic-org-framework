@@ -347,7 +347,7 @@ def test_mission_only_malformed_metadata_also_retries_after_correction(tmp_path)
 
 
 @pytest.mark.parametrize('prior_state', [True, False])
-def test_expanded_diagnostics_cannot_replace_state_with_unreadable_snapshot(tmp_path, prior_state):
+def test_expanded_advisory_diagnostics_do_not_block_current_state(tmp_path, prior_state):
     bundle, finding = learning_bundle()
     evidence = next(r for r in bundle['records'] if r['id'] == 'evidence-1')
     rebind(bundle, evidence)
@@ -356,15 +356,19 @@ def test_expanded_diagnostics_cannot_replace_state_with_unreadable_snapshot(tmp_
     state = tmp_path / 'state.json'
     if prior_state:
         run_review(config, bundle, state, NOW)
-    before = state.read_bytes() if state.exists() else None
     finding['id'] = 'x' * 350_000
     finding['data']['learning'] = {}
     assert len(json.dumps(bundle).encode()) < 2_000_000
-    with pytest.raises(ValueError, match='review state exceeds'):
-        run_review(config, bundle, state, NOW, force=True)
-    assert (state.read_bytes() if state.exists() else None) == before
-    if prior_state:
-        assert load(state)['status'] == 'reviewed'
+    config['sources'].append('missing-current-source')
+    result = run_review(config, bundle, state, NOW, force=True)
+    assert len(json.dumps(result['diagnostics']).encode()) > 2_000_000
+    assert result['status'] == 'reviewed'
+    assert result['notifications'] and 'missing source: missing-current-source' in result['issues']
+    persisted = load(state)
+    assert persisted == dict(result, diagnostics=[])
+    assert persisted['diagnostics_count'] == len(result['diagnostics'])
+    assert state.stat().st_size < 2_000_000
+    assert not run_review(config, bundle, state, NOW, force=True)['notifications']
     assert not [p for p in tmp_path.glob('state.json.*') if p.suffix != '.lock']
     finding['id'] = 'learning-1'
     finding['data']['learning'] = copy.deepcopy(learning_bundle()[1]['data']['learning'])
@@ -478,13 +482,15 @@ def test_full_outbox_has_explicit_lossless_archive_recovery(tmp_path):
         run_review(config, bundle, state, NOW, force=True)
     assert state.read_bytes() == before
     archive = tmp_path / 'archive.json'
-    assert archive_outbox(state, archive)['status'] == 'outbox_archived'
+    assert archive_outbox(state, archive, 'consumer-receipt-1')['status'] == 'outbox_archived'
     assert load(archive) == original['outbox']
     drained = load(state)
-    assert drained == dict(original, outbox=[])
+    assert drained == dict(original, outbox=[], last_outbox_handoff=drained['last_outbox_handoff'])
+    assert drained['last_outbox_handoff']['reference'] == 'consumer-receipt-1'
     result = run_review(config, bundle, state, NOW, force=True)
     assert result['status'] == 'reviewed' and len(result['outbox']) == 1
     assert result['notifications']
+    assert result['last_outbox_handoff'] == drained['last_outbox_handoff']
     assert not run_review(config, bundle, state, NOW, force=True)['notifications']
 
 
@@ -500,12 +506,12 @@ def test_outbox_archive_recovers_interruption_without_overwriting(tmp_path):
         return atomic_write(path, value, **kwargs)
     with patch('operating_review.atomic_write', side_effect=interrupt):
         with pytest.raises(OSError, match='synthetic'):
-            archive_outbox(state, archive)
+            archive_outbox(state, archive, 'consumer-receipt-1')
     assert state.read_bytes() == before
     assert load(archive) == original['outbox']
-    assert archive_outbox(state, archive)['status'] == 'outbox_archived'
-    assert load(state) == dict(original, outbox=[])
-    assert archive_outbox(state, archive)['status'] == 'outbox_empty'
+    assert archive_outbox(state, archive, 'consumer-receipt-1')['status'] == 'outbox_archived'
+    assert load(state) == dict(original, outbox=[], last_outbox_handoff=load(state)['last_outbox_handoff'])
+    assert archive_outbox(state, archive, 'consumer-receipt-1')['status'] == 'outbox_empty'
 
 
 @pytest.mark.parametrize('alias', ['state', 'lock', 'symlink', 'hardlink', 'symlink_loop'])
@@ -523,7 +529,7 @@ def test_outbox_archive_rejects_state_and_lock_aliases(tmp_path, alias):
     else: os.link(state, archive)
     before = state.read_bytes()
     with pytest.raises(ValueError, match='distinct|cannot be resolved'):
-        archive_outbox(state, archive)
+        archive_outbox(state, archive, 'consumer-receipt-1')
     assert state.read_bytes() == before
 
 
@@ -537,17 +543,17 @@ def test_outbox_archive_refuses_racing_file_and_cli_can_drain(tmp_path):
         raise FileExistsError('synthetic race')
     with patch('operating_review.os.link', side_effect=race):
         with pytest.raises(ValueError, match='different content'):
-            archive_outbox(state, archive)
+            archive_outbox(state, archive, 'consumer-receipt-1')
     assert archive.read_text() == 'different owner content'
     assert load(state) == original
     destination = tmp_path / 'cli-archive.json'
     result = subprocess.run([sys.executable, str(ROOT / 'scripts/operating_review.py'),
-                             '--state', str(state), '--archive-outbox', str(destination)],
+                             '--state', str(state), '--archive-outbox', str(destination), '--handoff-ref', 'consumer-receipt-1'],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout)['status'] == 'outbox_archived'
     assert load(destination) == original['outbox']
-    assert load(state) == dict(original, outbox=[])
+    assert load(state) == dict(original, outbox=[], last_outbox_handoff=load(state)['last_outbox_handoff'])
 
 
 def test_outbox_archive_respects_existing_review_lock(tmp_path):
@@ -558,5 +564,32 @@ def test_outbox_archive_respects_existing_review_lock(tmp_path):
     before = state.read_bytes()
     with open(str(state) + '.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        assert archive_outbox(state, archive)['status'] == 'overlap'
+        assert archive_outbox(state, archive, 'consumer-receipt-1')['status'] == 'overlap'
     assert state.read_bytes() == before and not archive.exists()
+
+
+@pytest.mark.parametrize('reference', [None, '', '   ', 1, 'x' * 1025])
+def test_pending_outbox_requires_explicit_handoff_before_archival(tmp_path, reference):
+    from operating_review import archive_outbox, atomic_write
+    state, archive = tmp_path / 'state.json', tmp_path / 'archive.json'
+    atomic_write(state, {'outbox': [{'issues': ['pending']}]})
+    before = state.read_bytes()
+    with pytest.raises(ValueError, match='handoff reference'):
+        archive_outbox(state, archive, reference)
+    assert state.read_bytes() == before and not archive.exists()
+
+
+def test_changed_outbox_requires_new_archive_after_interruption(tmp_path):
+    from operating_review import archive_outbox, atomic_write
+    state, archive = tmp_path / 'state.json', tmp_path / 'archive.json'
+    old = [{'issues': ['already handed off']}]
+    atomic_write(archive, old)
+    current = {'outbox': old + [{'issues': ['new pending notice']}]}
+    atomic_write(state, current)
+    with pytest.raises(ValueError, match='different content'):
+        archive_outbox(state, archive, 'receipt-for-all')
+    assert load(state) == current and load(archive) == old
+    new_archive = tmp_path / 'new-archive.json'
+    result = archive_outbox(state, new_archive, 'receipt-for-all')
+    assert load(new_archive) == current['outbox']
+    assert result['archive_sha256'] == load(state)['last_outbox_handoff']['archive_sha256']
