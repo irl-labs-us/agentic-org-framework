@@ -27,6 +27,18 @@ For organizations, bound the first review to a selected product portfolio and **
 
 Apply AI behavior, grounding, permissions, evals, drift and human correction burden only where relevant. Record applicability, risk, owner, evidence, failure behavior, enforcement, monitoring threshold/cadence and response for relevant controls. Describe enforcement as documented, tested, or deployed-and-verified; policy text and a passing reference adapter do not establish deployed enforcement.
 
+For an agentic workflow, assess the following concerns proportionately using the
+existing evidence register and controls table. Mark each applicable/not applicable
+(with reason), supported/gap confirmed/not verified/not assessed, and name owner,
+evidence and smallest next action: strategic alignment; scoped context and actual
+access boundaries; knowledge authority/effective dates and historical preservation;
+role activation/silence and artifact writer accountability; simplest sufficient
+orchestration and bounded handoffs; outcome/trajectory evaluation and incident
+regressions; owner-approved institutional learning; safe observable run identity;
+and economic sustainability including human review and uncertainty. See
+`FRAMEWORK.md` §III.14 and [OPERATIONS.md](OPERATIONS.md). A small deterministic
+workflow need not acquire a memory service, multiple agents or every metric.
+
 ## 4. Keep evidence and judgment distinct
 
 Use [the report](templates/assessment/REPORT.md). Each material finding links to dated, versioned evidence and states fact, interpretation, alternative explanations, consequence, severity, confidence, proposed owner and verification criterion. Preserve strengths explicitly.

@@ -14,6 +14,18 @@ Organization: [ ]. Decision: [unknown until agreed]. Decision owner: [ ]. Select
 
 Inventory shared dependencies, ownership conflicts, capability gaps, duplication and costs only with evidence. Do not assess individual performance. Include missing perspectives and alternative explanations for delays or rework.
 
+## Agentic maturity evidence, where applicable
+
+Reuse these rows in the canonical assessment report; this is not a separate score.
+For each record applicability/reason, supported/gap confirmed/not verified/not
+assessed, source/version, owner, limits and smallest next action. Cover strategic
+alignment; authorized shared/task context; knowledge authority/effective dates;
+role activation/silence; one artifact writer; appropriate orchestration and bounded
+handoffs; outcome/trajectory/regression evaluations; human-approved learning;
+safe run observability; cost, review burden and value with explicit denominators.
+Distinguish documentation, local tests and actual deployed evidence. Select only
+capabilities needed for this organization's maturity, risk and complexity.
+
 ## Opportunity comparison
 
 For each opportunity compare all applicable options, including keeping the current process. Mark assumptions explicitly.

@@ -176,6 +176,21 @@ handoff does not authorize more spending or waive any gate.
 - **Update rule:** A changed head or file set requires refreshed head SHA, manifest, risk class, tests, and evidence before another gate
 - **Persistent release exception:** For `staging` → `main`/`master`, record a separate release lease and use `scripts/create_release_pr.py`; do not apply the feature-only ancestry/readiness command or open the release PR manually
 
+## Context and participation contract
+
+Use existing role/mission fields; one compact reference may cover this contract.
+See `FRAMEWORK.md` §III.14 and `OPERATIONS.md` for semantics.
+
+- **Logical context scope ID, purpose and mission/strategy alignment:**
+- **Members/roles, authorized sources and excluded information:**
+- **Permitted tools/actions and access enforcement owner:** A scope label grants no access
+- **Knowledge authority, effective/as-of date, freshness and review owner:**
+- **Responsibilities and non-responsibilities:**
+- **Activation, participation and silence conditions:** No new evidence/request means remain quiet; silence never means approval
+- **One writer per artifact/scope, contributors and independent verifier:** Reuse the existing writer registry and transfer rules
+- **Execution pattern and simpler alternative:** Automation / single agent / parallel specialists / sequential workflow / human decision
+- **Cross-scope handoff, receiving owner, visited route and stop condition:** Repeated routes without new evidence stop at the driver; delegation preserves gates, attempts and parent budget
+
 ## Inputs
 
 - **Required documents, plans, or code:**

@@ -38,6 +38,87 @@ def load(path):
     return json.loads(Path(path).read_text(), parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f'non-finite JSON number: {value}')))
 
 
+def validate_extensions(rows):
+    """Validate opt-in evidence/learning declarations, without creating authority."""
+    errors = []
+    index = {r['id']: r for r in rows if isinstance(r, dict) and isinstance(r.get('id'), str)}
+    predecessors = {}
+
+    def text_fields(rid, payload, fields):
+        for field in fields:
+            if not isinstance(payload.get(field), str) or not payload[field].strip():
+                errors.append(f'{rid}: {field} must be nonempty text')
+
+    def typed_ref(rid, payload, field, kind):
+        ref = payload.get(field)
+        if not isinstance(ref, str) or index.get(ref, {}).get('type') != kind:
+            errors.append(f'{rid}: {field} must reference {kind}')
+            return None
+        return index[ref]
+
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get('data'), dict): continue
+        rid, data = row.get('id', '?'), row['data']
+        if 'knowledge' in data:
+            knowledge = data['knowledge']
+            if row.get('type') != 'evidence' or not isinstance(knowledge, dict):
+                errors.append(f'{rid}: knowledge requires an evidence record and object'); continue
+            text_fields(rid, knowledge, ['classification', 'authority_ref', 'access_scope', 'mutability', 'effective_from'])
+            if str(knowledge.get('classification')) not in {'constitutional', 'institutional', 'operational', 'historical', 'experiential'}:
+                errors.append(f'{rid}: invalid knowledge classification')
+            if str(knowledge.get('mutability')) not in {'immutable', 'controlled', 'live'}:
+                errors.append(f'{rid}: invalid knowledge mutability')
+            dates = {}
+            for field in ['effective_from', 'effective_until', 'review_at']:
+                if field == 'effective_from' or field in knowledge:
+                    try: dates[field] = instant(knowledge.get(field))
+                    except (ValueError, TypeError, AttributeError, OverflowError): errors.append(f'{rid}: invalid {field}')
+            if 'effective_from' in dates and 'effective_until' in dates and dates['effective_until'] <= dates['effective_from']:
+                errors.append(f'{rid}: effective_until must follow effective_from')
+            if 'supersedes' in knowledge:
+                predecessor = typed_ref(rid, knowledge, 'supersedes', 'evidence')
+                if predecessor and isinstance(rid, str): predecessors[rid] = predecessor['id']
+        if 'learning' in data:
+            learning = data['learning']
+            if row.get('type') != 'finding' or not isinstance(learning, dict):
+                errors.append(f'{rid}: learning requires a finding record and object'); continue
+            text_fields(rid, learning, ['expected', 'observed', 'failure_class', 'root_cause', 'root_cause_kind', 'impact', 'resolution'])
+            typed_ref(rid, learning, 'mission', 'mission')
+            if str(learning.get('root_cause_kind')) not in {'observed', 'hypothesis'}:
+                errors.append(f'{rid}: invalid root_cause_kind')
+            if str(learning.get('resolution')) not in {'open', 'decided', 'verified', 'deferred'}:
+                errors.append(f'{rid}: invalid learning resolution')
+            if not isinstance(data.get('evidence'), list) or not data['evidence']:
+                errors.append(f'{rid}: learning requires execution evidence')
+            else:
+                for ref in data['evidence']:
+                    if not isinstance(ref, str) or index.get(ref, {}).get('type') not in ('evidence', 'evaluation'):
+                        errors.append(f'{rid}: learning evidence must reference evidence or evaluation')
+            if 'decision' in learning or str(learning.get('resolution')) in {'decided', 'verified'}:
+                decision = typed_ref(rid, learning, 'decision', 'decision')
+                if decision and learning.get('resolution') == 'verified' and decision.get('status') != 'approved':
+                    errors.append(f'{rid}: verified learning requires an approved corrective decision')
+            if 'regression' in learning or learning.get('resolution') == 'verified':
+                regression = typed_ref(rid, learning, 'regression', 'evaluation')
+                if regression and learning.get('resolution') == 'verified':
+                    result = regression.get('data')
+                    if regression.get('status') != 'passed' or not isinstance(result, dict) or result.get('result') != 'passed':
+                        errors.append(f'{rid}: verified learning requires a passed regression')
+    # Iterative traversal bounds work to the size of the history graph, even for
+    # long chains. History is not traversed as a current readiness dependency.
+    visited = set()
+    for start in predecessors:
+        path = set()
+        current = start
+        while current in predecessors and current not in visited:
+            if current in path:
+                errors.append(f'{start}: cyclic knowledge supersession'); break
+            path.add(current)
+            current = predecessors[current]
+        visited.update(path)
+    return errors
+
+
 def validate(bundle):
     errors = []
     if not isinstance(bundle, dict) or bundle.get('schema_version') != 1:
@@ -108,6 +189,7 @@ def validate(bundle):
             if not isinstance(ref, str) or ref not in ids: errors.append(f'{row.get("id")}: unresolved link {ref}')
     if bundle.get('current_mission') is not None and (not isinstance(bundle['current_mission'], str) or not any(isinstance(r, dict) and r.get('id') == bundle['current_mission'] and r.get('type') == 'mission' for r in rows)): errors.append('current_mission must reference a mission')
     if any(not isinstance(k, str) or not isinstance(v, str) or not v for k, v in bundle['versions'].items()): errors.append('versions must contain nonempty string values')
+    errors.extend(validate_extensions(rows))
     return errors
 
 
@@ -126,6 +208,11 @@ def freshness(bundle, now):
         if expiry and instant(expiry) <= now: issues.append(f'{row["id"]}: expired')
         if row['type'] == 'evidence' and data.get('kind') == 'unknown': issues.append(f'{row["id"]}: evidence unknown')
         if data.get('max_age_seconds') is not None and (now - instant(row['updated_at'])).total_seconds() > data['max_age_seconds']: issues.append(f'{row["id"]}: stale telemetry')
+        knowledge = data.get('knowledge')
+        if knowledge is not None:
+            if instant(knowledge['effective_from']) > now: issues.append(f'{row["id"]}: knowledge not yet effective')
+            if knowledge.get('effective_until') and instant(knowledge['effective_until']) <= now: issues.append(f'{row["id"]}: knowledge no longer effective')
+            if knowledge.get('review_at') and instant(knowledge['review_at']) <= now: issues.append(f'{row["id"]}: knowledge review overdue')
     return issues
 
 
