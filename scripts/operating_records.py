@@ -7,6 +7,8 @@ import math
 from datetime import datetime, timezone
 from pathlib import Path
 
+MAX_JSON_BYTES = 2_000_000
+
 TYPES = {'strategy', 'objective', 'mission', 'evidence', 'finding', 'decision', 'evaluation', 'approval', 'control', 'review'}
 STATUSES = {'draft', 'proposed', 'active', 'approved', 'rejected', 'superseded', 'complete', 'unknown', 'passed', 'failed', 'expired'}
 REQUIRED = {
@@ -34,13 +36,12 @@ def clock(value=None):
 
 
 def load(path):
-    if Path(path).stat().st_size > 2_000_000: raise ValueError('JSON input exceeds 2 MB limit')
+    if Path(path).stat().st_size > MAX_JSON_BYTES: raise ValueError('JSON input exceeds 2 MB limit')
     return json.loads(Path(path).read_text(), parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f'non-finite JSON number: {value}')))
 
 
-def validate_extensions(rows, *, selected_ids=None):
-    """Validate opt-in evidence/learning declarations, without creating authority."""
-    errors = []
+def extension_context(rows):
+    """Prepare immutable-by-convention lookup data once per validation invocation."""
     index = {r['id']: r for r in rows if isinstance(r, dict) and isinstance(r.get('id'), str)}
     predecessors = {}
     for rid, row in index.items():
@@ -49,6 +50,14 @@ def validate_extensions(rows, *, selected_ids=None):
         predecessor = knowledge.get('supersedes') if isinstance(knowledge, dict) else None
         if row.get('type') == 'evidence' and isinstance(predecessor, str) and index.get(predecessor, {}).get('type') == 'evidence':
             predecessors[rid] = predecessor
+    return index, predecessors
+
+
+def validate_extensions(rows, *, selected_ids=None, context=None):
+    """Validate opt-in evidence/learning declarations, without creating authority."""
+    if selected_ids is not None and not selected_ids: return []
+    errors = []
+    index, predecessors = context if context is not None else extension_context(rows)
 
     def text_fields(rid, payload, fields):
         for field in fields:
@@ -62,7 +71,8 @@ def validate_extensions(rows, *, selected_ids=None):
             return None
         return index[ref]
 
-    for row in rows:
+    selected_rows = rows if selected_ids is None else (index[rid] for rid in selected_ids if rid in index)
+    for row in selected_rows:
         if not isinstance(row, dict) or not isinstance(row.get('data'), dict): continue
         rid, data = row.get('id', '?'), row['data']
         if selected_ids is not None and (not isinstance(rid, str) or rid not in selected_ids): continue
@@ -83,8 +93,7 @@ def validate_extensions(rows, *, selected_ids=None):
             if 'effective_from' in dates and 'effective_until' in dates and dates['effective_until'] <= dates['effective_from']:
                 errors.append(f'{rid}: effective_until must follow effective_from')
             if 'supersedes' in knowledge:
-                predecessor = typed_ref(rid, knowledge, 'supersedes', 'evidence')
-                if predecessor and isinstance(rid, str): predecessors[rid] = predecessor['id']
+                typed_ref(rid, knowledge, 'supersedes', 'evidence')
         if 'learning' in data:
             learning = data['learning']
             if row.get('type') != 'finding' or not isinstance(learning, dict):
@@ -114,8 +123,7 @@ def validate_extensions(rows, *, selected_ids=None):
     # Iterative traversal bounds work to the size of the history graph, even for
     # long chains. History is not traversed as a current readiness dependency.
     visited = set()
-    for start in predecessors:
-        if selected_ids is not None and start not in selected_ids: continue
+    for start in predecessors if selected_ids is None else selected_ids:
         path = set()
         current = start
         while current in predecessors and current not in visited:
@@ -197,7 +205,8 @@ def validate(bundle, *, extension_ids=None):
             if not isinstance(ref, str) or ref not in ids: errors.append(f'{row.get("id")}: unresolved link {ref}')
     if bundle.get('current_mission') is not None and (not isinstance(bundle['current_mission'], str) or not any(isinstance(r, dict) and r.get('id') == bundle['current_mission'] and r.get('type') == 'mission' for r in rows)): errors.append('current_mission must reference a mission')
     if any(not isinstance(k, str) or not isinstance(v, str) or not v for k, v in bundle['versions'].items()): errors.append('versions must contain nonempty string values')
-    errors.extend(validate_extensions(rows, selected_ids=extension_ids))
+    if extension_ids is None or extension_ids:
+        errors.extend(validate_extensions(rows, selected_ids=extension_ids))
     return errors
 
 
@@ -258,6 +267,15 @@ def readiness(bundle, now):
                 pending.extend(row['data'].get(key, []))
         return closure
     closure = related([mission['id']])
+    context = extension_context(bundle['records'])
+    extension_checks = {}
+    def extension_issues(selected):
+        found = []
+        for rid in selected:
+            if rid not in extension_checks:
+                extension_checks[rid] = validate_extensions(bundle['records'], selected_ids={rid}, context=context)
+            found.extend(extension_checks[rid])
+        return found
     objective = index.get(mission['data'].get('objective'))
     strategy = index.get(objective['data'].get('strategy')) if objective else None
     if not objective or objective['type'] != 'objective': errors.append('mission requires linked objective')
@@ -269,7 +287,7 @@ def readiness(bundle, now):
     approvals = [r for r in bundle['records'] if r['type'] == 'approval' and r['data']['scope'] == mission['id'] and r['status'] == 'approved']
     def evidence_issues(selected):
         scoped = dict(bundle, records=[index[rid] for rid in selected])
-        found = validate_extensions(bundle['records'], selected_ids=selected) + freshness(scoped, now)
+        found = extension_issues(selected) + freshness(scoped, now)
         for rid in selected:
             row = index[rid]
             if row['type'] == 'evaluation':
@@ -299,7 +317,7 @@ def readiness(bundle, now):
     if not valid_approvals: issues.append('no current candidate/policy/evidence-bound recorded approval')
     complete = not errors and not issues
     return {'complete': complete, 'approved': complete and bool(valid_approvals),
-            'authenticated': False, 'errors': errors, 'issues': issues,
+            'authenticated': False, 'errors': errors, 'issues': issues, 'validation_errors': extension_issues(closure),
             'approval_note': 'approved means valid recorded declaration only; identity authentication and deployed enforcement are not verified.'}
 
 

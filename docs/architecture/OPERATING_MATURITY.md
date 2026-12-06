@@ -349,3 +349,34 @@ workflow syntax, Markdown links and the current 18 profile/operator/branch
 scaffold combinations. Python compilation and whitespace checks passed. The
 original dirty checkout remains unchanged; all remediation edits are confined
 to this isolated publication worktree.
+
+### CodeRabbit rerun follow-ups
+
+The rerun on `1e5f712` identified four additional recovery/performance/documentation
+issues. They were handled together under the same authorized repair scope:
+
+- State snapshots now check serialized bytes, including the final newline,
+  against the loader's 2,000,000-byte limit before replacement. Oversized output
+  leaves the previous state/outbox intact and removes its temporary file; it
+  does not silently truncate diagnostic evidence. Existing evaluation-output
+  writers retain their unbounded default behavior.
+- Readiness prepares its extension index/history graph once per invocation and
+  caches per-record validation across candidate approvals. Validation iterates
+  selected records rather than rescanning all records for each approval.
+- Malformed current-mission extension metadata marks a review failed and due
+  immediately after failed-state persistence, even when configured sources do
+  not independently select that evidence. Historical/rejected approvals do not
+  poison a valid replacement approval, and ordinary freshness findings remain
+  advisory.
+- Retry guidance now distinguishes persisted failures from failures before
+  replacement. The latter preserve the prior cadence and require bounded host
+  retry with `--force` after correcting the cause; an unreadable older state
+  still requires owner-reviewed recovery preserving its history where possible.
+
+The mission-only and oversized-output cases failed before remediation; the
+pre-persistence timeout reproduction confirmed the documented limitation.
+**307 full-suite tests passed**, including tests for readable-state preservation,
+recovery, mission-only invalid metadata, and one extension-context preparation
+across many approvals with and without knowledge metadata. Template quality,
+Python compilation and whitespace checks passed. Exact-head independent review
+and hosted rerun results are recorded in PR #30.

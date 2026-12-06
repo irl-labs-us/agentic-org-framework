@@ -3,6 +3,7 @@ import copy
 import json
 import subprocess
 import sys
+from unittest.mock import patch
 from pathlib import Path
 
 import pytest
@@ -325,3 +326,80 @@ def test_unrelated_base_contract_errors_still_fail_closed():
     finding['owner'] = 'Example owner'
     finding['id'] = []
     assert readiness(bundle, NOW)['errors']
+
+
+def test_mission_only_malformed_metadata_also_retries_after_correction(tmp_path):
+    bundle, evidence = knowledge_bundle()
+    rebind(bundle, evidence)
+    config = load(ROOT / 'examples/operations/review-config.json')
+    config.update(enabled=True, sources=['strategy-1'])
+    original = copy.deepcopy(evidence['data']['knowledge'])
+    evidence['data']['knowledge'] = None
+    state = tmp_path / 'state.json'
+    failed = run_review(config, bundle, state, NOW)
+    assert failed['status'] == 'failed'
+    assert failed['last_success'] is None
+    assert clock(failed['next_due']) <= NOW
+    evidence['data']['knowledge'] = original
+    corrected = run_review(config, bundle, state, NOW)
+    assert corrected['status'] == 'reviewed' and corrected['issues'] == []
+
+
+@pytest.mark.parametrize('prior_state', [True, False])
+def test_expanded_diagnostics_cannot_replace_state_with_unreadable_snapshot(tmp_path, prior_state):
+    bundle, finding = learning_bundle()
+    evidence = next(r for r in bundle['records'] if r['id'] == 'evidence-1')
+    rebind(bundle, evidence)
+    config = load(ROOT / 'examples/operations/review-config.json')
+    config.update(enabled=True, sources=['evidence-1'])
+    state = tmp_path / 'state.json'
+    if prior_state:
+        run_review(config, bundle, state, NOW)
+    before = state.read_bytes() if state.exists() else None
+    finding['id'] = 'x' * 350_000
+    finding['data']['learning'] = {}
+    assert len(json.dumps(bundle).encode()) < 2_000_000
+    with pytest.raises(ValueError, match='review state exceeds'):
+        run_review(config, bundle, state, NOW, force=True)
+    assert (state.read_bytes() if state.exists() else None) == before
+    if prior_state:
+        assert load(state)['status'] == 'reviewed'
+    assert not [p for p in tmp_path.glob('state.json.*') if p.suffix != '.lock']
+    finding['id'] = 'learning-1'
+    finding['data']['learning'] = copy.deepcopy(learning_bundle()[1]['data']['learning'])
+    recovered = run_review(config, bundle, state, NOW, force=True)
+    assert load(state) == recovered
+    assert recovered['status'] == 'reviewed'
+
+
+def test_pre_persistence_runtime_failure_preserves_cadence_and_requires_force(tmp_path):
+    bundle, evidence = knowledge_bundle()
+    rebind(bundle, evidence)
+    config = load(ROOT / 'examples/operations/review-config.json')
+    config.update(enabled=True, sources=['evidence-1'])
+    state = tmp_path / 'state.json'
+    run_review(config, bundle, state, NOW)
+    before = state.read_bytes()
+    with patch('operating_review.time.monotonic', side_effect=[0, 31]):
+        with pytest.raises(ValueError, match='runtime budget'):
+            run_review(config, bundle, state, NOW, force=True)
+    assert state.read_bytes() == before
+    assert run_review(config, bundle, state, NOW)['status'] == 'not_due'
+    assert run_review(config, bundle, state, NOW, force=True)['status'] == 'reviewed'
+
+
+@pytest.mark.parametrize('with_knowledge', [True, False])
+def test_readiness_builds_one_extension_context_for_many_approvals(with_knowledge):
+    from operating_records import extension_context
+    bundle, evidence = knowledge_bundle()
+    if not with_knowledge:
+        evidence['data'].pop('knowledge')
+    rebind(bundle, evidence)
+    approval = next(r for r in bundle['records'] if r['type'] == 'approval')
+    for number in range(50):
+        extra = copy.deepcopy(approval)
+        extra['id'] = f'approval-{number + 2}'
+        bundle['records'].append(extra)
+    with patch('operating_records.extension_context', wraps=extension_context) as prepare:
+        assert readiness(bundle, NOW)['complete']
+    assert prepare.call_count == 1

@@ -10,7 +10,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from operating_records import clock, instant, load, validate, validate_extensions, freshness, readiness
+from operating_records import MAX_JSON_BYTES, clock, instant, load, validate, validate_extensions, freshness, readiness
 
 
 def validate_config(config):
@@ -51,13 +51,16 @@ def next_due(cadence, now):
     raise ValueError('unable to calculate next due')
 
 
-def atomic_write(path, value):
+def atomic_write(path, value, *, max_bytes=None):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix=path.name + '.', dir=path.parent)
     try:
-        with os.fdopen(fd, 'w') as handle:
-            json.dump(value, handle, indent=2); handle.write('\n'); handle.flush(); os.fsync(handle.fileno())
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            json.dump(value, handle, indent=2); handle.write('\n'); handle.flush()
+            if max_bytes is not None and os.fstat(handle.fileno()).st_size > max_bytes:
+                raise ValueError(f'review state exceeds {max_bytes} byte limit; previous state preserved')
+            os.fsync(handle.fileno())
         os.replace(temp, path)
     finally:
         if os.path.exists(temp): os.unlink(temp)
@@ -100,6 +103,7 @@ def run_review(config, bundle, state_path, now, force=False):
             issues = errors + freshness(scoped, now)
             ready = readiness(bundle, now)
             issues = sorted(set(issues + ready['errors'] + ready['issues']))
+            errors = sorted(set(errors + ready.get('validation_errors', [])))
             diagnostics = sorted(set(validate_extensions(bundle['records'])) - set(issues))
             ids = {r['id'] for r in bundle['records']}
             issues += [f'missing source: {source}' for source in config['sources'] if source not in ids]
@@ -116,7 +120,7 @@ def run_review(config, bundle, state_path, now, force=False):
         result['outbox'] = (state.get('outbox', []) + notifications)[-100:]
         if time.monotonic() - started > config['max_runtime_seconds']:
             raise ValueError('review runtime budget exceeded before persistence')
-        atomic_write(state_path, result)
+        atomic_write(state_path, result, max_bytes=MAX_JSON_BYTES)
         return result
 
 

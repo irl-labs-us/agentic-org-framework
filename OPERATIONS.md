@@ -136,9 +136,23 @@ are still rejected, without treating predecessor expiry as a current dependency.
 Operating Review checks its selected sources and current mission while keeping
 unrelated extension errors visible in `diagnostics`. Selected malformed metadata
 is reported alongside other current freshness findings, rather than suppressing
-them. Failed reviews remain immediately due on the next host invocation, including
-older failed state with a future deadline; normal successful cadence/deduplication
-continues unchanged. Hosts must still bound retries and execution cost.
+them. Persisted failed reviews remain immediately due on the next host invocation,
+including older failed state with a future deadline; normal successful cadence
+and deduplication continue unchanged. A failure before state replacement, such as
+a runtime limit or write failure, preserves the previous state and its due time.
+After correcting the cause, retry with `--force` within the host's retry budget;
+an ordinary invocation may still return `not_due`. Hosts must bound retries and
+execution cost.
+
+Review-state output is checked against the same 2 MB limit as its loader, using
+serialized bytes including the newline before atomic replacement. Oversized
+output is rejected, temporary output is removed, and prior state, outbox and
+deduplication history remain intact. Diagnostics are not silently truncated to
+fit. A previously generated oversized state requires an owner-reviewed restore
+or repair that preserves its history where possible; `--force` bypasses cadence,
+not an unreadable state file. Per-invocation extension lookup and per-record
+validation caches avoid rebuilding the bundle index for every approval. These
+are local work reductions, not a measured throughput or business-value claim.
 
 See [learning-records.json](examples/operations/learning-records.json) for a
 synthetic open finding, knowledge metadata, proposed decision and illustrative
