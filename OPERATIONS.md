@@ -174,6 +174,17 @@ the same historical traversal.
 
 ### Recover retained-outbox capacity
 
+The commands below update only the selected local state file. Hosted recovery
+requires an adapter that can install the recovered snapshot as the authoritative
+hosted state and verify that the next restore uses that snapshot before review
+invocations resume. Archiving a downloaded artifact alone does not update the
+GitHub Actions cache. The supplied cache-backed workflow does not provide this
+installation adapter; its next run can restore the unchanged, full outbox even
+after local archival succeeds. Keep hosted reviews paused until the state owner
+has installed and verified the recovered snapshot, or escalate to that owner.
+Preserve the original snapshot, notices and deduplication history; do not delete
+or reset the cache or digest to bypass recovery.
+
 If retained notifications prevent a new state snapshot from fitting, the owner
 must first pause every host/scheduler/manual review invocation and wait for any
 in-flight review to finish. Keep reviews paused while handing every pending
@@ -188,7 +199,9 @@ python3 scripts/operating_review.py --state docs/operations/review-state.json --
 python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json --state docs/operations/review-state.json --force
 ```
 
-Resume review invocations only after archival completes. Inspect each command's
+Resume local review invocations only after archival completes; hosted invocations
+also require the verified authoritative-state installation described above.
+Inspect each command's
 JSON result before proceeding: `overlap` means no work
 was performed. Retry within the allocation; proceed to forced review only after
 `outbox_archived` or `outbox_empty`. Check the forced review result too. Stop and

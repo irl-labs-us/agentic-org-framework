@@ -457,3 +457,26 @@ passed **105 relevant tests**, including **78 maturity tests**, with no actionab
 defect. Template quality, compilation and whitespace checks passed. The owner
 extended verification/publication by 30 minutes without adding remediation
 attempts, services or permissions. Exact-head and hosted results are in PR #30.
+
+
+### Authorized documentation-only hosted recovery clarification
+
+The owner separately authorized one documentation-only attempt (20 minutes,
+one writer and a read-only independent reviewer) for the remaining minor finding
+in CodeRabbit review 6213095339 on `f0b0f64`. Scope is `OPERATIONS.md` and this
+report; no runtime, workflow, service or permission change is authorized.
+
+Hypothesis: explicitly defining the authoritative-state installation prerequisite
+resolves the local-versus-hosted recovery ambiguity without claiming a supplied
+hosted recovery implementation. The supplied workflow restores cached state and
+saves it even after failure; archiving a downloaded copy cannot change that cache.
+The recovery instructions now require a host adapter/state owner to install the
+recovered snapshot and verify the next restore before hosted invocations resume.
+They explicitly state that the supplied workflow lacks that adapter, require
+continued pausing or escalation, and preserve original evidence and digests.
+
+Validation gate: documentation quality, unchanged project tests and exact-head
+independent review, followed by trusted publication and hosted checks. Results
+are recorded in PR #30. This clarification supplies a prerequisite, not a cache
+installation adapter or evidence of deployed hosted recovery. Unrelated
+pre-existing work remains excluded.
