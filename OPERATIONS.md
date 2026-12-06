@@ -153,7 +153,15 @@ and an explicit report-only storage note. Save the returned report when retainin
 those strings is required, or recompute them from the source records. Unrelated
 advisory diagnostics cannot consume state capacity or suppress current notices. A previously generated oversized state requires an owner-reviewed restore
 or repair that preserves its history where possible; `--force` bypasses cadence,
-not an unreadable state file. Per-invocation extension lookup and per-record
+not an unreadable state file. New review snapshots reserve 16,384 bytes of the
+2,000,000-byte loader limit for serialized handoff metadata; all other state
+fields together must fit the remaining working capacity. Handoff metadata is
+checked against that reserve before writing an archive. Older readable snapshots
+without this reserve may still lack room even after draining a small outbox.
+The helper then refuses before creating an archive: same-input retries cannot
+fix it. Use an owner-reviewed restore/reduction preserving the original state,
+notices and evidence; do not delete history to force a write. Later reviews keep
+the same reserve for non-handoff fields. Per-invocation extension lookup and per-record
 validation caches avoid rebuilding the bundle index for every approval. These
 are local work reductions, not a measured throughput or business-value claim.
 
@@ -167,8 +175,12 @@ the same historical traversal.
 ### Recover retained-outbox capacity
 
 If retained notifications prevent a new state snapshot from fitting, the owner
-must first hand every pending notice to its responsible consumer and obtain a
-receipt/reference covering the current outbox. Then archive it without deleting
+must first pause every host/scheduler/manual review invocation and wait for any
+in-flight review to finish. Keep reviews paused while handing every pending
+notice to its responsible consumer and obtaining a
+receipt/reference covering the current outbox, and until archival is complete.
+Checking `overlap` alone cannot prevent a review from appending notices between
+receipt and archival. Then archive it without deleting
 review state or losing its digest (replace the illustrative reference below):
 
 ```bash
@@ -176,7 +188,8 @@ python3 scripts/operating_review.py --state docs/operations/review-state.json --
 python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json --state docs/operations/review-state.json --force
 ```
 
-Inspect each command's JSON result before proceeding: `overlap` means no work
+Resume review invocations only after archival completes. Inspect each command's
+JSON result before proceeding: `overlap` means no work
 was performed. Retry within the allocation; proceed to forced review only after
 `outbox_archived` or `outbox_empty`. Check the forced review result too. Stop and
 escalate when the retry budget is exhausted.

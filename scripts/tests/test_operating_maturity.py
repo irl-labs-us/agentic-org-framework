@@ -593,3 +593,62 @@ def test_changed_outbox_requires_new_archive_after_interruption(tmp_path):
     result = archive_outbox(state, new_archive, 'receipt-for-all')
     assert load(new_archive) == current['outbox']
     assert result['archive_sha256'] == load(state)['last_outbox_handoff']['archive_sha256']
+
+
+def test_generated_state_reserves_space_for_handoff_metadata(tmp_path):
+    from operating_review import HANDOFF_RESERVE_BYTES, archive_outbox, serialized_size
+    from operating_records import MAX_JSON_BYTES
+    bundle, evidence = knowledge_bundle()
+    rebind(bundle, evidence)
+    config = load(ROOT / 'examples/operations/review-config.json')
+    config.update(enabled=True, sources=['missing'])
+    state = tmp_path / 'state.json'
+    result = run_review(config, bundle, state, NOW)
+    assert serialized_size(load(state)) <= MAX_JSON_BYTES - HANDOFF_RESERVE_BYTES
+    archive_outbox(state, tmp_path / 'archive.json', 'receipt')
+    result = run_review(config, bundle, state, NOW, force=True)
+    snapshot = load(state)
+    assert snapshot['last_outbox_handoff'] == result['last_outbox_handoff']
+    without = {k: v for k, v in snapshot.items() if k != 'last_outbox_handoff'}
+    assert serialized_size(without) <= MAX_JSON_BYTES - HANDOFF_RESERVE_BYTES
+
+
+def test_legacy_state_without_handoff_capacity_fails_before_archive(tmp_path):
+    from operating_review import archive_outbox, atomic_write, serialized_size
+    from operating_records import MAX_JSON_BYTES
+    state, archive = tmp_path / 'state.json', tmp_path / 'archive.json'
+    original = {'outbox': [{}], 'retained': ''}
+    original['retained'] = 'x' * (MAX_JSON_BYTES - serialized_size(original))
+    atomic_write(state, original)
+    assert state.stat().st_size == MAX_JSON_BYTES
+    before = state.read_bytes()
+    for _ in range(2):
+        with pytest.raises(ValueError, match='owner-reviewed restore/reduction'):
+            archive_outbox(state, archive, 'receipt')
+        assert state.read_bytes() == before and not archive.exists()
+
+
+def test_serialized_handoff_metadata_is_bounded_before_archive(tmp_path):
+    from operating_review import archive_outbox, atomic_write
+    state, archive = tmp_path / 'state.json', tmp_path / 'archive.json'
+    atomic_write(state, {'outbox': [{}]})
+    before = state.read_bytes()
+    with patch('operating_review.HANDOFF_RESERVE_BYTES', 10):
+        with pytest.raises(ValueError, match='handoff metadata exceeds'):
+            archive_outbox(state, archive, 'receipt')
+    assert state.read_bytes() == before and not archive.exists()
+
+
+def test_reserved_boundary_snapshot_can_archive_small_queue(tmp_path):
+    from operating_review import archive_outbox, atomic_write, serialized_size, HANDOFF_RESERVE_BYTES
+    from operating_records import MAX_JSON_BYTES
+    state, archive = tmp_path / 'state.json', tmp_path / 'archive.json'
+    original = {'outbox': [{}], 'retained': ''}
+    original['retained'] = 'x' * (MAX_JSON_BYTES - HANDOFF_RESERVE_BYTES - serialized_size(original))
+    atomic_write(state, original)
+    result = archive_outbox(state, archive, 'r' * 1024)
+    assert result['status'] == 'outbox_archived'
+    recovered = load(state)
+    assert recovered['retained'] == original['retained'] and recovered['outbox'] == []
+    assert load(archive) == original['outbox']
+    assert state.stat().st_size <= MAX_JSON_BYTES

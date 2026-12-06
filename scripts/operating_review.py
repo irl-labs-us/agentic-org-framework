@@ -13,6 +13,14 @@ from zoneinfo import ZoneInfo
 from operating_records import MAX_JSON_BYTES, clock, instant, load, validate, validate_extensions, freshness, readiness
 
 
+# Generated snapshots leave room for a bounded owner handoff record.
+HANDOFF_RESERVE_BYTES = 16_384
+
+
+def serialized_size(value):
+    return len((json.dumps(value, indent=2) + "\n").encode("utf-8"))
+
+
 def validate_config(config):
     if not isinstance(config, dict): raise ValueError('config must be an object')
     if config.get('schema_version') != 1 or type(config.get('enabled')) is not bool:
@@ -96,6 +104,12 @@ def archive_outbox(state_path, archive_path, handoff_ref=None):
         expected = (json.dumps(outbox, indent=2) + '\n').encode('utf-8')
         handoff = {'reference': handoff_ref, 'archive': str(archive_path.resolve()),
                    'archive_sha256': hashlib.sha256(expected).hexdigest(), 'archived_count': len(outbox)}
+        cleared = dict(state, outbox=[], last_outbox_handoff=handoff)
+        without_handoff = {key: value for key, value in cleared.items() if key != 'last_outbox_handoff'}
+        if serialized_size(cleared) - serialized_size(without_handoff) > HANDOFF_RESERVE_BYTES:
+            raise ValueError('handoff metadata exceeds reserved capacity; use a shorter reference/path')
+        if serialized_size(cleared) > MAX_JSON_BYTES:
+            raise ValueError('legacy state lacks handoff capacity; owner-reviewed restore/reduction required before archival')
         try:
             atomic_write(archive_path, outbox, exclusive=True)
         except FileExistsError:
@@ -103,7 +117,7 @@ def archive_outbox(state_path, archive_path, handoff_ref=None):
                 raise ValueError('archive already exists with different content')
         # Archive first: interruption before state replacement leaves an exact
         # copy plus the original outbox. Retrying with that same copy is safe.
-        atomic_write(state_path, dict(state, outbox=[], last_outbox_handoff=handoff), max_bytes=MAX_JSON_BYTES)
+        atomic_write(state_path, cleared, max_bytes=MAX_JSON_BYTES)
         return {'status': 'outbox_archived', 'archived_count': len(outbox),
                 **handoff}
 
@@ -168,7 +182,11 @@ def run_review(config, bundle, state_path, now, force=False):
             result['last_outbox_handoff'] = state['last_outbox_handoff']
         # Advisory strings can expand far beyond their input size. Keep their
         # count in state; the returned report retains every diagnostic verbatim.
-        atomic_write(state_path, dict(result, diagnostics=[]), max_bytes=MAX_JSON_BYTES)
+        snapshot = dict(result, diagnostics=[])
+        without_handoff = {key: value for key, value in snapshot.items() if key != 'last_outbox_handoff'}
+        if serialized_size(without_handoff) > MAX_JSON_BYTES - HANDOFF_RESERVE_BYTES:
+            raise ValueError('review state exceeds working capacity reserved for outbox handoff; previous state preserved')
+        atomic_write(state_path, snapshot, max_bytes=MAX_JSON_BYTES)
         return result
 
 

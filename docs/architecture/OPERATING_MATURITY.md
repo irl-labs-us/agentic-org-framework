@@ -437,3 +437,23 @@ including **74 maturity tests**, with no actionable defect. Template quality
 (JSON, workflow syntax, links and 18 scaffold/doctor combinations), compilation
 and whitespace checks passed. Exact-head and hosted results are recorded in
 PR #30.
+
+
+The final authorized attempt addresses two additional findings on `f18a28c`.
+Review invocations must be paused before obtaining a consumer receipt and stay
+paused through archival; overlap detection does not freeze the handoff interval.
+Generated snapshots reserve 16,384 bytes for the complete serialized handoff
+field, while retaining the 2 MB full-file cap. The exact JSON byte delta is
+bounded before side effects. Prospective archival output is also checked before
+creating an archive; legacy snapshots lacking headroom fail without changing
+state/archive and require owner-reviewed restore/reduction preserving evidence.
+Same-input retries do not solve legacy capacity exhaustion. Tests cover the
+reserved boundary with a small queue, bounded receipts, legacy refusal before
+side effects and continued review with handoff metadata.
+
+
+Final-attempt validation: **328 full-suite tests passed**; independent review
+passed **105 relevant tests**, including **78 maturity tests**, with no actionable
+defect. Template quality, compilation and whitespace checks passed. The owner
+extended verification/publication by 30 minutes without adding remediation
+attempts, services or permissions. Exact-head and hosted results are in PR #30.
