@@ -20,6 +20,66 @@ python3 scripts/operating_records.py startup --records docs/operations/records.j
 
 Preserve previous decisions and evidence versions when superseding them. Use reviewed version control for owner record edits; the review command does not modify the record bundle. Do not enable independent concurrent record writers without a separate safe update protocol. Review state uses a process lock and atomic replacement; this protection does not extend to arbitrary edits of authoritative records.
 
+## Scoped context and knowledge lifecycle
+
+Reuse the mission's Inputs and role contract for the context scope in
+`FRAMEWORK.md` §III.14. Keep approved organizational policy shared with authorized
+members and restrict mission/task evidence to relevant participants. Record the
+membership/access owner, authorized source references, excluded sources, tool and
+action boundaries, review date and handoff policy. Startup currently summarizes
+records supplied to it; it is **not an access-filtered retrieval service**. The
+caller must supply an authorized bundle and protect its output and logs. Never
+put forbidden material in a bundle and expect a scope label to redact it.
+
+Classify knowledge as constitutional (mission/policy/limits), institutional
+(roles/procedures/standards), operational (live assignments/state), historical
+(prior decisions/incidents/outcomes), or experiential (lessons/evaluation cases).
+Classification describes use, not authority: an experiential observation cannot
+override a constitution, and an old constitutional revision is not current policy.
+Existing record `owner`, `source.ref/version`, `version`, `created_at`, `updated_at`
+and dependency revisions remain the provenance contract. Timestamps record when
+information was recorded; effective dates describe when its content applies.
+
+Evidence records may opt into `data.knowledge`:
+
+| Field | Contract |
+|---|---|
+| `classification` | One of the five classes above |
+| `authority_ref` | Nonempty reference to the authoritative policy/decision; a declaration, not authentication |
+| `access_scope` | Nonempty logical scope/authorized audience; enforced externally |
+| `mutability` | `immutable` (preserve original), `controlled` (owner-reviewed revisions), or `live` (current state with provenance) |
+| `effective_from` | Required timezone-bearing timestamp, inclusive |
+| `effective_until` | Optional timezone-bearing timestamp, exclusive and after start |
+| `review_at` | Optional timezone-bearing review deadline; overdue is visible until owner review |
+| `supersedes` | Optional prior evidence ID; must resolve, cannot refer to self or form a cycle |
+
+These fields are optional as a group for legacy records; supplying the group
+requires its mandatory fields. Missing metadata means unspecified, never public
+access or immutable truth. Mutability is a policy declaration, not a filesystem
+lock. No record service enforces history preservation. Preserve original IDs,
+prior revisions and decisions in reviewed Git history; use a new evidence ID
+for a superseding artifact. Link only current dependencies with `links` or
+`evidence_plan`. `supersedes` is a historical relation, not a current dependency.
+It neither deletes its predecessor nor selects a winner among conflicting sources.
+
+Select context in this order: authorized access and applicable governance;
+authority and relevance to the question; the requested effective interval;
+then freshness and source quality. Use the applicable approved policy revision
+for an as-of question, and current approved policy for an action now. Do not
+silently prefer a newer low-authority assertion to an approved policy. Expose
+conflicting equal-authority sources with provenance and ask the decision owner.
+Preserve superseded sources for historical questions without presenting them as
+current truth. Absence of an end date is not proof of indefinite validity.
+
+`freshness`, mission readiness and configured reviews surface not-yet-effective,
+ended and review-overdue knowledge in selected current dependencies. Historical
+predecessors do not stale a successor unless deliberately linked as current
+dependencies. `--now` checks supplied records at an instant; it does not retrieve
+old versions, infer source precedence or reconstruct what was known then. For
+an effective-date question, select the appropriate evidence version; for a
+recorded-history question, also load the appropriate reviewed Git revision.
+Backdated effective content may legitimately be recorded later; retain both dates.
+
 ## Executable offline evaluation
 
 The reference evaluator checks **supplied outputs**, not a running application. Run the passing fixture and deliberately failing regression separately:
@@ -34,6 +94,210 @@ The second command should exit nonzero. Suites bind ID/version, rubric version, 
 For bring-your-own tests, have an authorized adapter run the actual product tests, capture safe outputs with exact commit/configuration and model/prompt/tool/data versions as applicable, and emit the supplied-output contract. Record command, exit status and authentic execution evidence separately. Do not label manually composed outputs as a product execution. Reference conformance, software correctness, behavioral quality, runtime controls and customer outcomes are separate evidence categories. Deployment identity, authorization and persistence need deployment-boundary evidence.
 
 Before relying on nondeterministic or subjective evaluation, define repeat count, sampling/denominators, held-out cases where appropriate, baseline comparisons, evaluator provenance/calibration, disagreement adjudication and data authorization. This runner does not implement those studies or model-based judging. Add reviewed regression cases from incidents; reconsider evidence after relevant candidate, model, prompt, tool, permission, data, policy or workflow changes. Live paid evaluation requires an explicitly chosen adapter, authorized data and bounded budget.
+
+## Failure-to-regression learning
+
+Reuse the existing chain: strategy → objective → mission/success criteria →
+execution evidence → finding → human corrective decision → policy/spec/context
+or workflow update within authorized scope → regression evaluation → preserved
+outcome/continuation decision. A recurrence becomes another observed case, not
+a silent overwrite. Findings remain advisory unless an authorized existing gate
+explicitly makes the affected evidence blocking. Human decisions approve work;
+evaluation results only supply evidence. Constitutional changes and permission
+expansion retain the existing human approval rules.
+
+For structured tracking, a finding may opt into `data.learning`. Its owner is
+the responsible owner; `data.evidence` must reference execution evidence or
+evaluations. The extension requires `mission` (mission ID), nonempty `expected`,
+`observed`, `failure_class`, `root_cause`, `root_cause_kind` (`observed` or
+`hypothesis`), `impact`, and `resolution` (`open`, `decided`, `verified`, `deferred`).
+Use a bounded, owner-defined failure classification such as context, tool,
+authority, coordination, outcome or unknown; root cause may remain a hypothesis.
+Optional `decision` and `regression` references must resolve to decision and
+evaluation records. `decided` requires a decision reference. `verified` requires
+an approved corrective decision declaration and a regression with both status
+and result `passed`. This validates linkage and declared status, not approval
+identity, root-cause truth or product execution. Keep rationale, dissent and
+rejected corrections on the existing decision. Unresolved findings need not
+fabricate a corrective decision or a passing test.
+
+History and learning references are not automatically added to mission readiness
+dependencies. Explicitly link applicable current evidence/gates when authorized;
+otherwise an open finding and historical failed run remain advisory. A passing
+regression alone cannot promote a finding to verified or approve constitutional
+edits. Production approval remains unauthenticated in this portable layer.
+
+Whole-bundle `validate` remains strict about every extension. Readiness checks
+extension metadata only for the current mission and each candidate approval's
+existing dependency closure; unrelated malformed advisory/history extensions do
+not become gates. Base record structure and identity/reference checks remain
+global and fail closed. Supersession cycles reachable from selected evidence
+are still rejected, without treating predecessor expiry as a current dependency.
+Operating Review checks its selected sources and current mission while keeping
+unrelated extension errors visible in `diagnostics`. Selected malformed metadata
+is reported alongside other current freshness findings, rather than suppressing
+them. Persisted failed reviews remain immediately due on the next host invocation,
+including older failed state with a future deadline; normal successful cadence
+and deduplication continue unchanged. A failure before state replacement, such as
+a runtime limit or write failure, preserves the previous state and its due time.
+After correcting the cause, retry with `--force` within the host's retry budget;
+an ordinary invocation may still return `not_due`. Hosts must bound retries and
+execution cost.
+
+Review-state output is checked against the same 2 MB limit as its loader, using
+serialized bytes including the newline before atomic replacement. Oversized
+output is rejected, temporary output is removed, and prior state, outbox and
+deduplication history remain intact. Full advisory diagnostics remain in the
+returned report; state stores an empty `diagnostics` list, `diagnostics_count`
+and an explicit report-only storage note. Save the returned report when retaining
+those strings is required, or recompute them from the source records. Unrelated
+advisory diagnostics cannot consume state capacity or suppress current notices. A previously generated oversized state requires an owner-reviewed restore
+or repair that preserves its history where possible; `--force` bypasses cadence,
+not an unreadable state file. New review snapshots reserve 16,384 bytes of the
+2,000,000-byte loader limit for serialized handoff metadata; all other state
+fields together must fit the remaining working capacity. Handoff metadata is
+checked against that reserve before writing an archive. Older readable snapshots
+without this reserve may still lack room even after draining a small outbox.
+The helper then refuses before creating an archive: same-input retries cannot
+fix it. Use an owner-reviewed restore/reduction preserving the original state,
+notices and evidence; do not delete history to force a write. Later reviews keep
+the same reserve for non-handoff fields. Per-invocation extension lookup and per-record
+validation caches avoid rebuilding the bundle index for every approval. These
+are local work reductions, not a measured throughput or business-value claim.
+
+Malformed extension metadata on an otherwise applicable approval is included in
+failed-review validation errors when no usable approval remains. A valid
+replacement still wins; expired, unrelated or unusable historical declarations
+cannot invalidate it. Shared predecessor tails are analyzed once per invocation,
+so different selected roots use cached cycle reachability without repeating
+the same historical traversal.
+
+### Recover retained-outbox capacity
+
+The commands below update only the selected local state file. Hosted recovery
+requires an adapter that can install the recovered snapshot as the authoritative
+hosted state and verify that the next restore uses that snapshot before review
+invocations resume. Archiving a downloaded artifact alone does not update the
+GitHub Actions cache. The supplied cache-backed workflow does not provide this
+installation adapter; its next run can restore the unchanged, full outbox even
+after local archival succeeds. Keep hosted reviews paused until the state owner
+has installed and verified the recovered snapshot, or escalate to that owner.
+Preserve the original snapshot, notices and deduplication history; do not delete
+or reset the cache or digest to bypass recovery.
+
+If retained notifications prevent a new state snapshot from fitting, the owner
+must first pause every host/scheduler/manual review invocation and wait for any
+in-flight review to finish. Keep reviews paused while handing every pending
+notice to its responsible consumer and obtaining a
+receipt/reference covering the current outbox, and until archival is complete.
+Checking `overlap` alone cannot prevent a review from appending notices between
+receipt and archival. Then archive it without deleting
+review state or losing its digest (replace the illustrative reference below):
+
+```bash
+python3 scripts/operating_review.py --state docs/operations/review-state.json --archive-outbox docs/operations/archive/outbox-2026-12-06.json --handoff-ref "consumer-receipt-for-current-outbox"
+python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json --state docs/operations/review-state.json --force
+```
+
+Resume local review invocations only after archival completes; hosted invocations
+also require the verified authoritative-state installation described above.
+Inspect each command's
+JSON result before proceeding: `overlap` means no work
+was performed. Retry within the allocation; proceed to forced review only after
+`outbox_archived` or `outbox_empty`. Check the forced review result too. Stop and
+escalate when the retry budget is exhausted.
+
+Choose an owner-controlled archive path and retention policy. Archival takes the
+existing review-state lock, writes the exact outbox as a local JSON array before
+clearing it, and preserves existing state, including deduplication and due-time
+metadata. Pending notices require `--handoff-ref`: an owner attestation that
+the consumer has received every notice currently in the outbox. The helper does
+not authenticate that receipt. It records `last_outbox_handoff` with the receipt
+reference, absolute archive path, SHA-256 and count; later reviews retain it.
+This field describes the latest handoff only: owners/consumers must retain older
+receipts and archives under their retention policy. A live-state-only consumer
+must receive pending notices before archival, because preserved digests prevent
+automatic reissue. Hosted artifacts do not automatically include owner-chosen
+archives; retain them explicitly when needed. It does not run a review, deliver notifications, grant authority or
+silently trim messages. Archives are evidence files, not review-state inputs.
+
+An existing identical archive supports retry after an interrupted state update;
+a different file is never overwritten. State/lock aliases are refused. A process
+interruption between the two writes can leave the archive and original outbox
+both present. Rerun with the same archive path only if the outbox is unchanged.
+If another review appended notices, hand off the entire current queue and use a
+new archive path, preserving the earlier archive. This is a local recovery
+protocol, not a multi-file transactional store or a power-loss guarantee. Retained
+outbox pressure can be recovered this way; oversized current required findings
+still require correcting or reducing their input. Advisory diagnostics are
+report-only and do not occupy persisted state capacity. Bound all retries, including
+the subsequent forced review, under the existing allocation.
+
+See [learning-records.json](examples/operations/learning-records.json) for a
+synthetic open finding, knowledge metadata, proposed decision and illustrative
+regression declaration. Its passing regression does not close the open learning.
+
+## Evaluation methods beyond exact-match checks
+
+Use existing assertions, schema/contract checks, governance tests and reference
+conformance for behavior they actually implement. For outcome, rubric, human,
+trajectory, adversarial and recovery evaluations, retain cases, rubric version,
+evaluator, candidate/configuration, safe evidence and limits using the existing
+evaluation record; use an authorized external adapter where execution is needed.
+No subjective or trajectory grader is included in the supplied-output runner.
+
+For a trajectory case, specify permitted and forbidden actions, expected tool
+choice, step/latency/budget bounds, denied-action handling, retry and handoff
+limits and escalation outcome. Examine redacted tool-call metadata, operation
+identity, inputs/outputs reduced to approved summaries, authorization decisions
+and verifiable results. A correct final answer does not excuse an unauthorized
+intermediate action. Never require private reasoning, credentials or raw sensitive
+payloads. Keep security/evaluation evidence under owner-selected access/retention.
+
+For subjective disagreement, agree concrete representative cases and a rubric
+before comparing candidates. Where useful, blind authorship: a separate custodian
+assigns opaque candidate labels, randomizes presentation order, preserves the
+mapping under restricted access, and reveals authorship after scores and reasons
+are fixed. Retain ties, dissent, evaluator calibration and adjudication by the
+named human owner. Compare the same cases/versions with declared repeated runs,
+coverage and uncertainty. Blind review is a method, not proof of impartiality;
+small samples and nondeterministic outputs limit generalization. Do not infer a
+quality gain or architecture advantage without comparable observations.
+
+## Minimal execution evidence and measurement
+
+Use existing evidence records for safe run summaries and source references to
+an adopter's authorized trace; no shared trace schema or collector is implemented.
+The producer should retain stable organization, mission, task, agent and run IDs,
+candidate/configuration plus model/tool versions, parent/handoff/operation IDs,
+start/end and observable status, artifact/evaluation IDs, human decision
+references and measurement provenance. Mission links connect objective/strategy;
+record `source` locates the authoritative trace. Mark every absent identity or
+measurement unavailable with a reason. Do not invent model IDs or cost from host
+token counts. This convention is guidance; arbitrary additional evidence data
+is not validated or automatically scrubbed by the record validator.
+
+Each measurement needs window/population, definition/version, owner, unit,
+numerator/denominator where applicable, source/collection method, observed vs
+estimated vs unavailable state, exclusions and uncertainty. Use `null` with an
+unavailable reason for missing values, never zero. Report partial coverage and
+missing-data counts; do not silently exclude failures or unfinished runs.
+
+| Dimension / measure | Definition, units and denominator | Collection and limits |
+|---|---|---|
+| Effectiveness / governed completion | Missions with accepted authorized outcomes / authorized missions due in the window, ratio | Human acceptance + mission state; report pending/missing separately |
+| Reliability / failure and recovery | Failed or incomplete runs / started runs; recovered failures / failed runs, ratios | Observable terminal states and linked recovery; define timeout and observation cutoff |
+| Efficiency / latency, tokens, tool calls | End minus start in seconds; input/output tokens and calls per run; include delegated attempts | Authorized executor metadata, distributions and coverage; cancelled/incomplete latency is censored, provider token semantics vary |
+| Coordination / duplicate work and cycles | Adjudicated duplicate scopes / reviewed scopes; handoff count/run; repeated routes/run | Writer/driver records and safe traces; sampled review may miss duplication |
+| Economics / successful outcome cost | Total attributable currency cost / accepted outcomes in the same cohort | Billing or declared rate estimates; include orchestration, retries, tools, evaluation and review; zero accepted outcomes makes ratio undefined |
+| Human involvement / intervention | Review minutes/run; runs requiring intervention / reviewed runs | Owner time log and correction decisions; distinguish required review from avoidable correction |
+| Governance / violations and coverage | Confirmed unauthorized actions / reviewed actions; audited runs / in-scope runs | Independent findings and boundary logs; unknown coverage cannot certify safety; report violations separately |
+| Learning / recurrence and regression coverage | Repeated confirmed failure classes / classified failures; reviewed resolved findings with regression / reviewed resolved findings | Linked findings/decisions/evaluations; taxonomy and small denominators affect comparability |
+| Business value / net time and ROI | Baseline minus observed whole-workflow time in minutes/outcome; (attributable benefit − total cost) / total cost | Matched observed baseline and owner-accepted valuation; include review/setup; zero cost or absent baseline makes ROI unavailable |
+
+These definitions guide adopters; none claims the framework collects live values.
+Publish safety/authority failures separately under Tier 1. Optimize economics
+only after those gates pass; missing measurements do not prove zero risk or cost.
 
 ## Configure an optional review
 

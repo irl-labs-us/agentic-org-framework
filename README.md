@@ -15,6 +15,13 @@ See `IMPLEMENTATION_REPORT.md` for current verification and pilot limits, and `M
 
 Operational records and reviews are advisory by default. Installation consistency, recorded mission readiness, independently authenticated approval, and deployment enforcement are distinct claims. Review cadence is selected during setup; configuration alone does not install a scheduler.
 
+For scoped context, knowledge effective dates, role participation, architecture
+selection, failure-to-regression learning and metric definitions, see
+[FRAMEWORK.md §III.14](FRAMEWORK.md#iii14-scoped-context-role-contracts-and-execution-selection)
+and [OPERATIONS.md](OPERATIONS.md). The evidence-based assessment, specification,
+implementation plan and validation for this increment are in
+[Operating maturity](docs/architecture/OPERATING_MATURITY.md).
+
 ## Quick start
 
 Point any capable agent — Claude, GPT, Gemini, whatever you're already using — at this repo and say:

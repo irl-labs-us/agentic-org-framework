@@ -50,6 +50,16 @@ advancing a stage does not authorize more spending or waive a gate.
 - **Required evidence:**
 - **Acceptance owner:**
 
+## Context and execution
+
+One sentence or an existing source reference may cover each item; use
+`FRAMEWORK.md` §III.14 and `OPERATIONS.md` when more detail is needed.
+
+- **Authorized context, excluded sources, tools/actions and freshness/as-of date:** Scope labels do not grant access
+- **Role boundaries, activation and participation/silence conditions:**
+- **Artifact writer, verifier and handoff owner:** One writer per scope; stop on conflict or circular handoff
+- **Simplest execution pattern and stop boundary:** Delegation preserves parent budget, attempts and human gates
+
 ## Risk and gates
 
 - **Risk tier:** Low / medium / high / prohibited

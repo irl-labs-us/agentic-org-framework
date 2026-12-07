@@ -17,6 +17,22 @@ The regression command must exit 1. The review command is disabled by default an
 
 Operational records are read-only inputs to these tools. Preserve changes and prior decisions in reviewed version control; this implementation does not supply an append-only record store, transition authorization service, or authenticated signing system. Never overwrite historical decisions to make a gate pass.
 
+`learning-records.json` extends the original fixture with optional knowledge and
+learning metadata from `OPERATIONS.md`. Validate with:
+
+```sh
+python3 scripts/operating_records.py validate --records examples/operations/learning-records.json
+```
+
+The finding remains open and its root cause is a hypothesis. Its linked regression
+is an illustrative passing declaration, not product execution or owner approval;
+the decision remains proposed. An approved corrective decision and a passed
+regression are required to declare the learning verified. Historical supersession
+references preserve earlier evidence without making it a current dependency.
+Old validators ignore these extensions; upgrade scripts and examples together
+before relying on their checks. Legacy records need no migration. Scope metadata
+does not filter startup output or enforce context access.
+
 The evaluation adapter consumes supplied actual outputs and never executes product code or model calls. It measures exact-match checks and forbidden-string hard failures separately from optional efficiency metadata. All supplied provenance and outputs remain declarations. Bring-your-own runners must export this contract; their execution, authorization and authenticity need independent verification.
 
 Reviews use local advisory state with an atomic replacement and an OS lock (POSIX `flock`). They check current mission readiness and freshness of configured source dependency closures, including configured overdue decisions. They retain at most 100 local outbox entries, recalculate cadence on configuration changes and deduplicate unchanged issues. No notifications leave the machine. Destination is routing metadata for a separately reviewed consumer, which needs its own delivery idempotency. Threshold supports only the built-in missing/stale/expired/invalid check. Runtime is checked before persistence; use a host timeout to bound filesystem stalls. Inputs are capped at 2 MB. A failed state read or input read exits unsuccessfully without replacing earlier state; host job monitoring must detect such failures and missed invocations.

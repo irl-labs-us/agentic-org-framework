@@ -682,6 +682,64 @@ consistency; it does not certify runtime security.
 
 ---
 
+### III.14 Scoped context, role contracts and execution selection
+
+Use the existing mission overlay (§III.5) and communication bus (§III.6) to
+define logical context domains. A domain may be an organization, team, mission
+or task scope; it does not require another department, platform or storage
+service. Record its identifier/purpose, strategy/mission alignment, members and
+roles, allowed sources/artifacts, excluded data, permitted tools/actions,
+artifact owner, freshness rules, handoff boundary and human decision gates in
+the mission or its referenced owner-maintained document. Shared organizational
+policy and narrower task evidence may coexist. Include only authorized,
+relevant context; membership alone does not authorize every organizational read.
+The trusted executor under §III.13 enforces reads, writes, exports and background
+access. A mission declaration or startup summary cannot enforce or expand access.
+
+Complete each assigned role's existing mission contract with responsibilities
+and non-responsibilities, activation trigger, participation and silence rules,
+authorized context/tools, stopping conditions, delegation/escalation owner,
+writer scope, evaluation and budget. Remain silent when no new evidence or
+requested expertise is available; stop or escalate when authority, context or
+ownership is uncertain. Never interpret silence as approval. Many contributors
+and reviewers may advise, but exactly one writer owns each artifact/change scope
+under §V.4. Transfer ownership explicitly; reuse existing work control rather
+than adding a competing lock or registry.
+
+Start with the simplest execution pattern that can meet the acceptance criteria:
+
+| Task | Starting pattern | Required check |
+|---|---|---|
+| Deterministic, repeatable | Conventional automation | Assertions and bounded failure handling |
+| Bounded judgment | Single agent | Explicit tools, outcome and stop criteria |
+| Independent decomposable work | Parallel specialists only if useful | Disjoint writer scopes, shared authorized context, independent verification |
+| Tightly dependent steps | Controlled sequential workflow | Explicit predecessor evidence and receiving-owner acceptance |
+| Consequential/high-risk decision | Human decision and independent verification | Existing risk gates apply regardless of agent count |
+
+Route arithmetic/validation to deterministic tools, evidence discovery to
+authorized retrieval, synthesis to generative reasoning, and prediction to a
+validated predictive capability only when it has an evidenced advantage. A
+model need not perform every step. Models may judge within an authorized path;
+the executor constrains allowed transitions and side effects.
+
+For coordinated work, the existing driver coordinates and verifies completion;
+it does not replace required independent Assurance. Record dependencies,
+handoff IDs and visited owners/stages, remaining budget and attempts, recovery
+owner and end condition. A repeated handoff without new evidence, a circular
+route, missing recipient acceptance or unclear ownership stops at the driver
+for reconciliation; it never resets §II.3's attempts or grants new authority.
+All delegation, messaging, evaluation and recovery cost belongs to the parent
+allocation. Compare quality and whole-workflow cost before expanding agent count.
+These are orchestration requirements; the reference kit does not implement a
+message router, context authorization engine or circular-handoff detector.
+
+Knowledge authority/effective dates, failure-to-regression learning, evaluation
+protocols and operational measurement conventions are defined in
+[OPERATIONS.md](OPERATIONS.md). Use its optional evidence/finding extensions
+when needed; small missions may express the same guidance in existing fields.
+Learning may propose a constitutional change, never approve it or enlarge an
+agent's permissions. Human decision rights and non-compensable gates remain intact.
+
 ## Part IV — Agent Evaluation
 
 ### IV.1 The evaluation order (non-negotiable, and never averaged into one composite score)

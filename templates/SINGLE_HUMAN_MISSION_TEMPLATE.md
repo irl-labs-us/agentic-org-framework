@@ -44,6 +44,11 @@ When a simulation could change the decision, name the owner, compare current pra
 
 ## Evidence plan
 
+- **Context scope, authorized/excluded sources, tools and freshness/as-of date:** Scope declarations grant no access; see `FRAMEWORK.md` §III.14 and `OPERATIONS.md`
+- **Role activation, responsibilities/non-responsibilities and participation/silence:**
+- **Artifact writer scope, verifier and handoff owner:** One writer per artifact; stop on overlap or circular handoff
+- **Execution pattern and simpler alternative:** Delegation preserves parent limits and human gates
+
 - **Acceptance criteria:**
 - **Tests and checks:**
 - **Customer or staging verification:**
