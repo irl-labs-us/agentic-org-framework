@@ -22,6 +22,16 @@
       "status": "checked in CI; whether work truly serves the gate is a human judgment"
     },
     {
+      "id": "product-checks",
+      "module": "always",
+      "control": "Product tests and lint on every pull request",
+      "risk": "Regressions merged because nothing ran the product's own tests",
+      "owner": "Principal",
+      "evidence": ".github/workflows/product-checks.yml and its required status check",
+      "failure": "The check fails the pull request; unconfigured checks fail until the owner sets the commands",
+      "status": "checked in CI once configured; branch protection verified by framework_doctor.py --github"
+    },
+    {
       "id": "repository-readiness",
       "module": [
         "single-human",

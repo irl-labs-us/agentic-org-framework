@@ -21,7 +21,7 @@ This framework separates three things that RoleWise's own history shows get dang
 2. **Budget** — how much of the CEO's scarce capital (dollars, tokens, time, human attention) any piece of work is allowed to consume before it must justify itself again. Owned jointly by the CEO and a Strategy & Portfolio Lead.
 3. **Execution** — the organization of agents that turns a funded, budgeted piece of strategy into a shipped result, and the evaluation/debugging discipline that keeps that organization honest.
 
-Read this document top to bottom the first time you stand up a product. After that, treat Part I as something you revisit only when strategy changes, Part II as a living weekly ritual, and Parts III–V as the standing constitution your agents read before every assignment.
+Read this document top to bottom the first time you stand up a product. After that, treat Part I as something you revisit only when strategy changes and Part II as a living weekly ritual. Parts III–VI are the standing constitution, but agents open only the part their task needs, using the task index in the generated `docs/coordination/AGENT_STARTUP.md`; required startup reading stays short.
 
 ### Product lifecycle: who leads when?
 
@@ -346,7 +346,7 @@ When repository work can overlap, "which branch is safe to build on" becomes a l
 
 **Choose repository operator mode and agent sessions independently from agent profile.** Agent profile describes the organization of work. Operator mode describes the number of humans who can authorize or perform integration. Agent sessions describe how many agent sessions each of those humans runs at once. One human directing many agent sessions remains `single-human`; agents do not become independent grantors of human authority merely because they run concurrently.
 
-- **Single-human mode:** omit the lease ledger, Merge Steward delegation, governance-specific PR sections, hand-maintained changed-file manifests, and governance workflow. Keep a read-only local readiness check for exact target ancestry, branch identity, remote divergence, and worktree cleanliness. Use normal product CI, and obtain a fresh independent review for genuinely high-risk changes.
+- **Single-human mode:** omit the lease ledger, Merge Steward delegation, governance-specific PR sections, hand-maintained changed-file manifests, and governance workflow. Keep a read-only local readiness check for exact target ancestry, branch identity, remote divergence, and worktree cleanliness. Run the product's own tests and lint in the generated `Product checks` workflow, protect the integration branch so `Product checks` (and `Evidence gate`, §II.10) must pass, including for administrators so an agent holding an admin token cannot bypass them, while merging stays the principal's job by agreement, and obtain a fresh independent review for genuinely high-risk changes, recorded on the pull request. The review-record publisher, covenant workflow and local covenant preflight belong to the multi-operator modes; a single-human repository that inherited them can remove them (see `MIGRATIONS.md`).
 - **Small-team mode:** a short, named list of operators (two or more) who each direct agents and each may merge, including their own pull requests. Keep the trusted-base CI, exact changed-file manifest, authorized scope, and candidate-bound review record, because several people can now merge and CI is the fact they share. Drop the lease ledger and the single Merge Steward: the claim is an assigned ticket plus a draft pull request opened at the first commit, and a high-risk pull request needs a fresh agent review (a session with no memory of writing it) or another operator's review before its author merges it. Changes to the operator list need a named approver.
 - **Multi-human mode:** add a real Merge Steward role, live Git-work lease ledger, candidate-bound review record, exact changed-file manifest, and trusted-base CI because more than one human can hold write or merge authority and the team is too large, or the scopes too contested, to coordinate by conversation.
 
@@ -882,7 +882,7 @@ sessions (`one` or `parallel`) separately, as described in III.8.
 7. **Write the first Mission Packet** using the lightweight template for a lightweight adoption or Appendix D/full template for solo and multi. Enforce the economic allocation and stop limits from the first piece of work.
 8. **Schedule the Weekly Portfolio Review** (Appendix A) from week one, even with one mission in it; include the governance-monitoring review for any deployed agent.
 9. **Adopt the coordination handshake and evaluation acknowledgement** (Appendix E) as the literal words every agent states before starting work.
-10. **Revisit Part I only when strategy changes; run Part II every week; treat Parts III–VI as the constitution every agent reads before every assignment.**
+10. **Revisit Part I only when strategy changes; run Part II every week; treat Parts III–VI as the constitution agents consult by task through the startup index, not reread before every assignment.**
 
 ---
 

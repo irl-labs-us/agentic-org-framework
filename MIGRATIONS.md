@@ -1,3 +1,59 @@
+# Shorter startup reading
+
+Rerunning the scaffold regenerates `AGENTS.md` and
+`docs/coordination/AGENT_STARTUP.md`. Agents now read the strategy, `NOW.md`,
+the current context and the agent governance charter at startup (plus the
+covenant and lease registry in governed modes), follow a short "Always" block
+(Appendix E handshake, two-attempt stop, budget checkpoints), and open other
+parts of `FRAMEWORK.md` and `docs/CONTROL_MATRIX.md` by task. Keep
+`docs/operations/CURRENT_CONTEXT.md` short: it is read by every session.
+
+# Single-human repositories: branch protection and product checks
+
+Single-human mode now generates a short pull-request checklist in `AGENTS.md`
+instead of the covenant's review-record ritual, stops installing
+`scripts/refresh_pr_review.py`, and installs a seed-once
+`.github/workflows/product-checks.yml` in every mode.
+
+After applying the scaffold:
+
+1. Replace the configuration step in `.github/workflows/product-checks.yml`
+   with the product's test and lint commands. Until then the check fails on
+   purpose, and `framework_doctor.py` reports it as unconfigured. An existing
+   file at that path is kept; its job must be named `Product checks`, or a
+   required check of that name never reports.
+2. Protect the integration branch so `Product checks` and `Evidence gate` must
+   pass before merge, for example:
+
+   ```sh
+   gh api -X PUT repos/OWNER/REPO/branches/BRANCH/protection --input - <<'JSON'
+   {"required_status_checks": {"strict": false, "contexts": ["Product checks", "Evidence gate"]},
+    "enforce_admins": true, "required_pull_request_reviews": null, "restrictions": null}
+   JSON
+   python3 scripts/framework_doctor.py --repo . --github
+   ```
+
+   `enforce_admins: true` keeps an agent running with an admin token from
+   merging past failing checks. Branch protection does not limit who merges;
+   that stays the principal's job by agreement.
+
+3. If the repository inherited the covenant from the GitHub template, remove
+   what single-human mode no longer uses: `.github/workflows/git-governance.yml`,
+   `docs/coordination/GIT_OPERATIONS_COVENANT.md`,
+   `scripts/check_git_governance.py`, `scripts/create_feature_worktree.py`,
+   `scripts/create_release_pr.py`, `scripts/refresh_pr_review.py`,
+   `scripts/governance_preflight.py`, `.githooks/pre-push` and the preflight
+   hook entries in `.claude/settings.json`; then run
+   `git config --unset core.hooksPath` in each clone. Remove `Git operations
+   covenant` and `Independent review` from required checks if they were set.
+   The doctor already reports an inherited covenant workflow as an error in
+   single-human mode. If the scaffold reports `CONFLICT` for
+   `scripts/refresh_pr_review.py` because the installed copy was edited,
+   delete it and rerun the scaffold.
+
+High-risk changes still get a fresh-context review before push, recorded on
+the pull request's `Independent review, when high risk` line.
+
 # Upgrading to the evidence gate
 
 The `evidence_gate` module is on by default, including for configurations that
