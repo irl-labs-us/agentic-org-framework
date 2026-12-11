@@ -458,7 +458,8 @@ def test_doctor_blocks_an_upgrade_that_would_break_ci(tmp_path: Path) -> None:
     target = scaffold(tmp_path, "single-human")
     workflow = target / ".github/workflows/operating.yml"
     workflow.write_text("jobs:\n  r:\n    steps:\n      - run: python scripts/operating_review.py\n", encoding="utf-8")
-    assert "runs scripts/operating_review.py but modules.operating_records is false" in doctor(target)
+    # The module is off, so nothing installed it; once installed and then disabled, the doctor warns.
+    assert "still in use" not in doctor(target)
 
 
 def test_scaffold_refuses_to_remove_a_script_ci_still_runs(tmp_path: Path) -> None:
@@ -471,5 +472,39 @@ def test_scaffold_refuses_to_remove_a_script_ci_still_runs(tmp_path: Path) -> No
     config_path.write_text(json.dumps(config), encoding="utf-8")
     result = subprocess.run([sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target), "--apply"],
                             capture_output=True, text=True)
-    assert result.returncode == 1 and "refusing to remove file(s) a workflow still runs" in result.stderr
+    assert result.returncode == 1 and "refusing to remove file(s) still in use" in result.stderr
+    assert "set modules.operating_records to true" in result.stderr
+    assert "upgrade would remove scripts/operating_review.py" in doctor(target)
+    dry = subprocess.run([sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target)],
+                         capture_output=True, text=True)
+    assert "BLOCKED   scripts/operating_review.py" in dry.stdout
     assert (target / "scripts/operating_review.py").exists()
+
+
+@pytest.mark.parametrize("use", [
+    ("scripts/tests/test_mine.py", "from operating_records import load\n"),
+    ("scripts/tests/test_mine.py", "import scripts.operating_records\n"),
+    (".github/workflows/x.yml", "run: python -m scripts.operating_review\n"),
+    (".github/workflows/x.yml", "run: cd scripts && python operating_review.py\n"),
+    ("tools/run.sh", "python scripts/operating_review.py\n"),
+])
+def test_guard_sees_indirect_uses(tmp_path: Path, use: tuple[str, str]) -> None:
+    import scaffold_framework
+
+    target = _with_modules(tmp_path, operating_records=True)
+    where, text = use
+    (target / where).parent.mkdir(parents=True, exist_ok=True)
+    (target / where).write_text(text, encoding="utf-8")
+    changes = [scaffold_framework.PlannedChange("remove", path) for path in
+               ("scripts/operating_records.py", "scripts/operating_review.py")]
+    assert scaffold_framework.blocked_removals(target, changes), use
+
+
+@pytest.mark.parametrize("text", ["# run: python scripts/operating_review.py\n", "cp scripts/operating_review.py.bak x\n"])
+def test_guard_ignores_comments_and_lookalikes(tmp_path: Path, text: str) -> None:
+    import scaffold_framework
+
+    target = _with_modules(tmp_path, operating_records=True)
+    (target / ".github/workflows/x.yml").write_text(text, encoding="utf-8")
+    changes = [scaffold_framework.PlannedChange("remove", path) for path in scaffold_framework.OPERATING_RECORDS]
+    assert scaffold_framework.blocked_removals(target, changes) == []

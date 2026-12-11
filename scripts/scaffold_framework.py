@@ -34,7 +34,7 @@ ADOPTER_MERGED = {".claude/settings.json"}
 
 REPO_URL = "https://github.com/irl-labs-us/agentic-org-framework"
 SPECIFICATION_URL = REPO_URL + "/blob/main/"
-# Optional operating-records module: scripts and the two reference inputs they need.
+# Optional operating-records module: its scripts and its two workflow templates.
 OPERATING_RECORDS = (
     "scripts/operating_records.py",
     "scripts/operating_review.py",
@@ -288,7 +288,8 @@ def _control_matrix(source: Path, config: FrameworkConfig) -> str:
     }
     enabled.update(
         name
-        for name in ("customer_feedback", "ai_output_discipline", "manifest_sync", "evidence_gate")
+        for name in ("customer_feedback", "ai_output_discipline", "manifest_sync", "evidence_gate",
+                     "operating_records", "conformance")
         if getattr(config.modules, name)
     )
     rows = [
@@ -603,24 +604,68 @@ def specification_source(source: Path, target: Path | None = None) -> dict[str, 
     }
 
 
+MODULE_OF = {
+    **{path: "operating_records" for path in OPERATING_RECORDS},
+    **{path: "conformance" for path in (*CONFORMANCE, "scripts/tests/test_conformance.py")},
+    "scripts/customer_feedback_harness.py": "customer_feedback",
+    "scripts/build_weekly_feedback_review.py": "customer_feedback",
+}
+
+
+def _uses(target: Path) -> list[tuple[str, str]]:
+    """(where, text) for CI, build and remaining Python files that could run or import a script."""
+
+    found: list[tuple[str, str]] = []
+    patterns = (".github/**/*.yml", ".github/**/*.yaml", "Makefile", "*.mk", "**/*.sh", "**/*.py", "pyproject.toml")
+    seen: set[Path] = set()
+    for pattern in patterns:
+        for path in target.glob(pattern):
+            if path in seen or not path.is_file() or ".git/" in path.as_posix() or "node_modules" in path.parts:
+                continue
+            seen.add(path)
+            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            text = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+            found.append((path.relative_to(target).as_posix(), text))
+    return found
+
+
+def blocked_removals(target: Path, changes: list[PlannedChange]) -> list[tuple[str, str]]:
+    """Scripts a planned removal would take away from CI, a build file or remaining code."""
+
+    removing = [change.path for change in changes if change.action == "remove" and change.path.startswith("scripts/")]
+    if not removing:
+        return []
+    removed = {change.path for change in changes if change.action == "remove"}
+    uses = [(where, text) for where, text in _uses(target) if where not in removed]
+    blocked = []
+    for path in removing:
+        stem = Path(path).stem
+        by_path = re.compile(rf"(?<![\w./-]){re.escape(path)}(?![\w.])")
+        by_file = re.compile(rf"(?<![\w.-]){re.escape(Path(path).name)}(?![\w.])")
+        by_module = re.compile(rf"(?:^|\s)(?:from|import)\s+(?:scripts\.)?{re.escape(stem)}\b|-m\s+(?:scripts\.)?{re.escape(stem)}\b", re.M)
+        users = [
+            where for where, text in uses
+            # In Python only an import or `-m` is a use; a path inside a string (a risk list) is not.
+            if by_module.search(text) or (not where.endswith(".py") and (by_path.search(text) or by_file.search(text)))
+        ]
+        if users and stem != "__init__":
+            module = MODULE_OF.get(path)
+            fix = (f"set modules.{module} to true" if module
+                   else "the framework no longer ships it; remove the reference or keep it with --preserve-existing")
+            blocked.append((path, f"used by {', '.join(sorted(users)[:3])}; {fix}"))
+    return blocked
+
+
 def apply_changes(
     target: Path,
     changes: list[PlannedChange],
     hashes: dict[str, str],
     source_info: dict[str, str | None] | None = None,
 ) -> None:
-    workflows = target / ".github/workflows"
-    workflow_text = "".join(
-        path.read_text(encoding="utf-8", errors="ignore") for path in sorted(workflows.glob("*.y*ml"))
-    ) if workflows.is_dir() else ""
-    still_used = [
-        change.path for change in changes
-        if change.action == "remove" and change.path.startswith("scripts/") and change.path in workflow_text
-    ]
-    if still_used:
+    blocked = blocked_removals(target, changes)
+    if blocked:
         raise FrameworkConfigError(
-            "refusing to remove file(s) a workflow still runs: " + ", ".join(still_used)
-            + "; enable the module that installs them in .agentic-org.json, or remove the workflow step first"
+            "refusing to remove file(s) still in use: " + "; ".join(f"{path} ({reason})" for path, reason in blocked)
         )
     conflicts = [change.path for change in changes if change.action == "conflict"]
     if conflicts:
@@ -684,8 +729,10 @@ def main() -> None:
             bootstrap_hashes=canonical_bootstrap_hashes(source, config),
             preserve_existing=set(args.preserve_existing),
         )
+        blocked = dict(blocked_removals(target, changes))
         for change in changes:
-            print(f"{change.action.upper():9} {change.path}")
+            action = "BLOCKED" if change.path in blocked else change.action.upper()
+            print(f"{action:9} {change.path}" + (f"  ({blocked[change.path]})" if change.path in blocked else ""))
         if args.apply:
             apply_changes(target, changes, hashes, specification_source(source, target))
             print(f"APPLIED: {sum(c.action in {'create', 'update', 'remove'} for c in changes)} change(s)")

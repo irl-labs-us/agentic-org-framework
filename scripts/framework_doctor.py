@@ -44,30 +44,18 @@ def _note_framework_version(root: Path, notes: list[str]) -> None:
         )
 
 
-MODULE_SCRIPTS = {
-    "operating_records": ("scripts/operating_records.py", "scripts/operating_review.py", "scripts/run_evaluations.py"),
-    "conformance": ("scripts/tests/test_conformance.py", "scripts/conformance/"),
-    "customer_feedback": ("scripts/customer_feedback_harness.py", "scripts/build_weekly_feedback_review.py"),
-}
-
-
 def _diagnose_disabled_modules(root: Path, config: FrameworkConfig, errors: list[str]) -> None:
-    """A workflow that runs a disabled module's scripts would break once an upgrade removes them."""
+    """Report what an upgrade from this framework would refuse to remove because something still uses it."""
 
-    workflows = root / ".github/workflows"
-    if not workflows.is_dir():
+    from scaffold_framework import blocked_removals, desired_files, plan_changes
+
+    source = Path(__file__).resolve().parents[1]
+    try:
+        changes, _ = plan_changes(root, desired_files(source, config))
+    except (OSError, ValueError):
         return
-    for path in sorted(workflows.glob("*.y*ml")):
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        for module, scripts in MODULE_SCRIPTS.items():
-            if getattr(config.modules, module):
-                continue
-            used = [script for script in scripts if script in text]
-            if used:
-                errors.append(
-                    f"{path.relative_to(root)} runs {', '.join(used)} but modules.{module} is false; "
-                    f"set it to true in .agentic-org.json before upgrading, or remove that step"
-                )
+    for path, reason in blocked_removals(root, changes):
+        errors.append(f"upgrade would remove {path}, which is still in use: {reason}")
 
 
 def expected_paths(config: FrameworkConfig) -> set[str]:

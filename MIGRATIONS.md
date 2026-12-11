@@ -12,12 +12,19 @@ Two new switches in `.agentic-org.json` default to `false`:
 The scaffold also stops copying `examples/` and `templates/assessment/` into
 product repositories; they stay in the framework as reference.
 
-**Before upgrading**, if your CI runs any of these scripts, set the matching
-switch to `true`. Otherwise the upgrade removes them and CI breaks. The doctor
-reports a workflow that runs a disabled module's script as an error. Your
-`records.json` and `review-config.json` are seed-once and never removed.
-Adding the keys changes the configuration's policy revision, as in earlier
-upgrades.
+**Before upgrading**, run the scaffold's dry run. A `BLOCKED` line names a
+script that a workflow, build file, shell script or remaining Python import
+still uses, and `--apply` refuses to proceed while any remain; the doctor
+reports the same. For a module script, set the named switch to `true`. For a
+file the framework no longer ships (such as an in-repository
+`scripts/framework_doctor.py` left from before the clone route), remove the
+reference, or keep the file as your own with `--preserve-existing`.
+
+Your `records.json` and `review-config.json` are seed-once and never removed,
+though the manifest no longer lists them. `docs/operations/CURRENT_CONTEXT.md`
+is also seed-once, so delete its `operating_review.py` line if you leave the
+module off. The policy revision changes on upgrade even if you edit nothing,
+because the configuration now records the two new switches.
 
 # Dollar budgets and a customer-only evidence ledger
 
