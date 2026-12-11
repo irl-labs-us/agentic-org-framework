@@ -1,3 +1,39 @@
+# Product repositories no longer carry a copy of the framework
+
+Rerun the scaffold from a current clone of the framework (or the installed
+plugin's folder), not from the copy inside your repository:
+
+```bash
+python3 <framework>/scripts/scaffold_framework.py --target .          # review the REMOVE lines
+python3 <framework>/scripts/scaffold_framework.py --target . --apply
+python3 <framework>/scripts/framework_doctor.py --repo .
+```
+
+It removes, when unedited since the scaffold wrote them, the
+`.agentic-org-scaffold/` bundle, `FRAMEWORK.md`, `OPERATIONS.md`, `ASSESS.md`,
+`MIGRATIONS.md`, `scripts/scaffold_framework.py`, `scripts/framework_doctor.py`
+and `scripts/tests/test_agentic_org_framework.py`. An edited copy is reported
+as a conflict, and `--apply` then writes nothing: move any local change into
+your own documents and delete the file, or pass `--preserve-existing PATH` to
+keep it as yours (the scaffold then stops tracking it). Edits made inside the
+old `.agentic-org-scaffold/` bundle no longer affect what is generated. The generated `docs/coordination/AGENT_STARTUP.md` links the
+specification in the framework repository, and `.agentic-org.generated.json`
+records the version and hash of the specification it was generated from.
+Product checks, the evidence-gate checker, `scripts/framework_config.py` and
+any governance checker your operator mode uses stay in your repository, because
+your CI runs them.
+
+A repository created from the GitHub template still holds the framework's own
+source files, which the scaffold never owned, so the upgrade leaves them. Once
+the scaffold and doctor are removed, these break a bare `pytest`: delete
+`scripts/template_quality.py`, `scripts/build_plugin_skills.py`,
+`scripts/install_skills.py`, and every test in `scripts/tests/` except
+`test_conformance.py`, or remove `scripts/tests` from `testpaths` in
+`pyproject.toml`. Also delete `.claude-plugin/`, `.codex-plugin/`,
+`.agents/plugins/` and `skills/`, which make your repository advertise itself as
+the `agentic-org` plugin, and `templates/`, `examples/`, `SETUP.md` and the
+framework README if you no longer need them.
+
 # One-page governance summary and the Claude Code plugin
 
 Rerunning the scaffold adds a seed-once

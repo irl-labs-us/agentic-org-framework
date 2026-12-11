@@ -21,10 +21,32 @@ PLACEHOLDERS = re.compile(
 )
 
 
+def _note_framework_version(root: Path, notes: list[str]) -> None:
+    """Say when this repository was generated from a different framework version."""
+
+    framework = Path(__file__).resolve().parents[1] / ".claude-plugin/plugin.json"
+    generated = root / ".agentic-org.generated.json"
+    if not framework.is_file() or not generated.is_file():
+        return
+    try:
+        current = json.loads(framework.read_text(encoding="utf-8")).get("version")
+        source = json.loads(generated.read_text(encoding="utf-8")).get("source") or {}
+    except (json.JSONDecodeError, AttributeError):
+        return
+    spec = framework.parents[1] / "FRAMEWORK.md"
+    current_hash = hashlib.sha256(spec.read_bytes()).hexdigest() if spec.is_file() else None
+    recorded = source.get("version")
+    if recorded != current or (source.get("sha256") and source.get("sha256") != current_hash):
+        notes.append(
+            f"[differs] generated from framework {recorded or 'an unrecorded version'} "
+            f"(specification {str(source.get('sha256') or 'unrecorded')[:12]}); this doctor is {current} "
+            f"({str(current_hash)[:12]}). Rerun the scaffold from the intended framework; checks use this framework's rules."
+        )
+
+
 def expected_paths(config: FrameworkConfig) -> set[str]:
     paths = {
         ".agentic-org.json",
-        "FRAMEWORK.md",
         "docs/strategy/STRATEGY.md",
         "docs/operations/CURRENT_CONTEXT.md",
         "scripts/conformance/protocol.py",
@@ -36,8 +58,6 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         "docs/governance/AGENT_GOVERNANCE.md",
         "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
         "scripts/framework_config.py",
-        "scripts/scaffold_framework.py",
-        "scripts/framework_doctor.py",
         "scripts/check_pr_readiness.py",
         ".github/workflows/product-checks.yml",
         "scripts/operating_records.py",
@@ -45,8 +65,6 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         "scripts/run_evaluations.py",
         "docs/operations/records.json",
         "docs/operations/review-config.json",
-        "OPERATIONS.md",
-        "ASSESS.md",
     }
     if config.profile == "lightweight":
         paths.add("docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md")
@@ -127,7 +145,7 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         if not path.is_file():
             errors.append(f"missing required file: {relative}")
             continue
-        if relative != "FRAMEWORK.md" and path.suffix in {".md", ".yml", ".yaml"}:
+        if path.suffix in {".md", ".yml", ".yaml"}:
             match = PLACEHOLDERS.search(path.read_text(encoding="utf-8"))
             if match:
                 errors.append(f"unresolved placeholder {match.group(0)!r} in {relative}")
@@ -137,9 +155,10 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         try:
             import check_evidence_gate as gate_checker
         except ImportError:
-            gate_checker = None  # reported above as a missing required file
+            gate_checker = None  # the framework running this doctor lacks the checker
         if gate_checker is not None:
             _diagnose_gate(now_path, notes, errors, gate_checker)
+    _note_framework_version(root, notes)
     summary = root / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md"
     if summary.is_file() and "Charter version summarized: [version]" in summary.read_text(encoding="utf-8"):
         notes.append(

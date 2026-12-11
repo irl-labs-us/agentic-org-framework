@@ -2,7 +2,7 @@
 
 A product-agnostic operating system for a human principal (a "CEO") directing a team of AI agents from strategy through budget through build — plus the concrete git-integration discipline needed once more than one agent can write code, and an optional customer-feedback/happy-path discipline for products with direct end users.
 
-This repo is a **GitHub template**. Use it to scaffold the coordination layer of a new project; don't fork it as a dependency.
+Keep this repository in its own clone (or install its plugin) and run its scaffold against your product repository. Your product repository receives only its configuration, generated documents, and the checks its CI runs; the specification stays here. Creating a product repository from this one as a **GitHub template** still works but copies the whole framework, plugin manifests and license included, into the product.
 
 See `IMPLEMENTATION_REPORT.md` for current verification and pilot limits, and `MIGRATIONS.md` for existing installations.
 
@@ -39,8 +39,8 @@ agent:
 - **Any other agent that reads a skills folder:**
   `python3 scripts/install_skills.py --dest <its skills folder>`.
 - **Agents without skills:** nothing to install. The generated
-  `docs/coordination/AGENT_STARTUP.md` indexes the same `FRAMEWORK.md` sections
-  by task.
+  `docs/coordination/AGENT_STARTUP.md` carries the rules every agent must
+  follow and links each `FRAMEWORK.md` section, by task, in this repository.
 
 The skills are generated from `FRAMEWORK.md` by `scripts/build_plugin_skills.py`;
 CI fails when they drift from it. Use one route per agent; installing both the
@@ -61,11 +61,19 @@ Prefer to do it by hand instead? See "Manual setup" below.
 The interview produces the decisions; `.agentic-org.json` makes those decisions executable. Copy `.agentic-org.example.json`, choose a `lightweight`, `solo`, or `multi` agent profile, choose `single-human`, `small-team`, or `multi-human` repository operation and `one` or `parallel` agent sessions per operator, set repository and leadership values, and select optional modules. Then run:
 
 ```bash
-python3 scripts/scaffold_framework.py --target .          # dry run
-python3 scripts/scaffold_framework.py --target . --apply  # write reviewed changes
-python3 scripts/framework_doctor.py --repo .              # local consistency
-python3 scripts/framework_doctor.py --repo . --github     # include branch protection
+git clone https://github.com/irl-labs-us/agentic-org-framework ~/agentic-org-framework
+cd <your product repository>
+python3 ~/agentic-org-framework/scripts/scaffold_framework.py --target .          # dry run
+python3 ~/agentic-org-framework/scripts/scaffold_framework.py --target . --apply  # write reviewed changes
+python3 ~/agentic-org-framework/scripts/framework_doctor.py --repo .              # local consistency
+python3 ~/agentic-org-framework/scripts/framework_doctor.py --repo . --github     # include branch protection
 ```
+
+To upgrade, pull the framework clone and rerun the scaffold. The scaffold and
+doctor are not copied into product repositories, and neither are `FRAMEWORK.md`,
+`OPERATIONS.md`, `ASSESS.md` or `MIGRATIONS.md`: the generated startup file links
+them here. With the Claude Code plugin installed, the framework is also at
+`~/.claude/plugins/cache/irl-labs/agentic-org/<version>/`.
 
 The scaffold owns only files listed in `.agentic-org.generated.json`. Re-running it is idempotent; it updates files that still match their prior generated hash and stops before overwriting local edits. Configuration drives branch names, remote, agent profile, operator mode, risk paths, and optional modules across the scripts and workflows.
 
@@ -169,14 +177,14 @@ Part III.8 forks once at onboarding by the number of humans with integration aut
 
 If you'd rather not run the interview, `SETUP.md`'s sections map directly onto these steps — do them yourself in the same order:
 
-1. Click **Use this template** → **Create a new repository** (or copy these files into an existing repo).
+1. Clone this repository next to your product repository (not inside it). Run the scripts below from the clone with `--target`/`--repo` pointing at the product.
 2. Fill in Part I's Strategy Constitution (`FRAMEWORK.md` §I.3) and save it as `docs/strategy/STRATEGY.md`. Name your two leadership roles (§III.2) and adapt the value-stream stages in §III.4 to your product.
-3. Copy `.agentic-org.example.json` to `.agentic-org.json`. Choose the agent profile independently from `git_governance.operator_mode`; enter the real product, repository, remote, branch, and leadership values.
+3. Copy `.agentic-org.example.json` to `<product>/.agentic-org.json` (every output goes into the product repository, never into the framework clone). Choose the agent profile independently from `git_governance.operator_mode`; enter the real product, repository, remote, branch, and leadership values.
 4. **Multi-human only:** create and pin the Git-work Lease Ledger issue described in `SETUP.md` §5, then put its numeric issue URL in `git_governance.ledger_url`. Single-human mode uses `null` and disables `manifest_sync`.
-5. Run `python3 scripts/scaffold_framework.py --target .`, review the dry run, then rerun with `--apply`. This renders names and branches, installs the profile-appropriate documents, and enables only selected modules.
+5. Run `python3 <framework>/scripts/scaffold_framework.py --target <product>`, review the dry run, then rerun with `--apply`. This renders names and branches, installs the profile-appropriate documents, and enables only selected modules.
 6. Review the concise generated `AGENTS.md`, which links the configuration, control matrix, startup instructions, and profile-appropriate mission packet. A pre-existing customized `AGENTS.md` produces a scaffold conflict instead of being overwritten.
 7. Complete and approve the generated Agent Governance Charter before production use. Fill every policy, decision-right, pre-launch gate, monitoring, incident, and outcome-audit field.
-8. Run `python3 scripts/framework_doctor.py --repo .`; after configuring GitHub branch protection, run it again with `--github`.
+8. Run `python3 <framework>/scripts/framework_doctor.py --repo <product>`; after configuring GitHub branch protection, run it again with `--github`.
 9. Run Part VII's Day-0 checklist in `FRAMEWORK.md`.
 
 **Note on the release path:** `main` normally diverges from a persistent `staging` branch after every GitHub release merge (the release merge commit only exists on `main`), so a naive "base must be an ancestor of head" ancestry check will fail on the *second* release PR, not the first — this is the failure mode `scripts/check_git_governance.py` and `scripts/create_release_pr.py` are built to avoid. If you're adopting this checker on a repo where `main`/`staging` have already diverged by more than one prior release, you'll need the one-time bootstrap noted in `templates/GIT_OPERATIONS_COVENANT.md`'s release contract before the first governed release PR can pass.
