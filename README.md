@@ -31,9 +31,11 @@ agent:
 
 - **Claude Code:** `/plugin marketplace add irl-labs-us/agentic-org-framework`,
   then `/plugin install agentic-org@irl-labs`.
-- **Codex:** `codex plugin marketplace add irl-labs-us/agentic-org-framework`,
-  then enable `agentic-org`; or install the skills directly with
-  `python3 scripts/install_skills.py` (writes to `~/.agents/skills`).
+- **Codex:** `python3 scripts/install_skills.py` installs the skills into
+  `~/.agents/skills`, which Codex reads. A Codex plugin manifest
+  (`.codex-plugin/plugin.json`) and marketplace
+  (`.agents/plugins/marketplace.json`) are included but not yet tested with
+  `codex plugin marketplace add`.
 - **Any other agent that reads a skills folder:**
   `python3 scripts/install_skills.py --dest <its skills folder>`.
 - **Agents without skills:** nothing to install. The generated
@@ -41,7 +43,8 @@ agent:
   by task.
 
 The skills are generated from `FRAMEWORK.md` by `scripts/build_plugin_skills.py`;
-CI fails when they drift from it.
+CI fails when they drift from it. Use one route per agent; installing both the
+Claude Code plugin and a copy in `~/.claude/skills` shows every skill twice.
 
 ## Quick start
 

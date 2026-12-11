@@ -251,7 +251,35 @@ def test_skills_are_portable_across_agents(tmp_path: Path) -> None:
 def test_plugin_manifests_agree() -> None:
     import json as _json
 
-    root = _json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
     claude = _json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
-    assert root["name"] == claude["name"] == "agentic-org"
-    assert root["version"] == claude["version"] and root["license"] == claude["license"] == "MIT"
+    codex = _json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+    assert claude["name"] == codex["name"] == "agentic-org"
+    assert claude["version"] == codex["version"] and claude["license"] == codex["license"] == "MIT"
+    assert codex["skills"] == "./skills/"
+    for path in (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"):
+        entries = _json.loads((ROOT / path).read_text(encoding="utf-8"))["plugins"]
+        assert [entry["name"] for entry in entries] == ["agentic-org"], path
+
+
+def test_installer_checks_everything_before_writing(tmp_path: Path) -> None:
+    import install_skills
+
+    dest = tmp_path / "skills"
+    (dest / "agentic-org-git").mkdir(parents=True)
+    (dest / "agentic-org-git/SKILL.md").write_text("---\nname: mine\n---\n")
+    (dest / "agentic-org-adopt").symlink_to(tmp_path)
+    with pytest.raises(SystemExit):
+        install_skills.install(dest)
+    assert sorted(path.name for path in dest.iterdir()) == ["agentic-org-adopt", "agentic-org-git"]
+
+
+def test_installer_removes_its_own_stale_skills(tmp_path: Path) -> None:
+    import install_skills
+
+    dest = tmp_path / "skills"
+    install_skills.install(dest)
+    stale = dest / "agentic-org-old"
+    stale.mkdir()
+    (stale / "SKILL.md").write_text(f"---\nname: agentic-org-old\n---\n{install_skills.MARKER}\n")
+    install_skills.install(dest)
+    assert not stale.exists()

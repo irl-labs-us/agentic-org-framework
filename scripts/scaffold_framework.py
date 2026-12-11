@@ -209,7 +209,7 @@ def _startup(config: FrameworkConfig) -> str:
             "",
             "## Read when the task needs it",
             "",
-            "Open only the part that applies; do not reread the whole specification before each assignment. If the framework's skills are installed (the `agentic-org` plugin for Claude Code or Codex, or `scripts/install_skills.py` for any agent that reads a skills folder), the matching skill, such as `agentic-org-git` or `agentic-org-debugging`, loads the same section.",
+            "Open only the part that applies; do not reread the whole specification before each assignment. If the framework's skills are installed (the `agentic-org` plugin for Claude Code, or `scripts/install_skills.py` for Codex and any agent that reads a skills folder), the matching skill, such as `agentic-org-git` or `agentic-org-debugging`, loads the same section.",
             "",
             "| When you are | Read |",
             "| --- | --- |",

@@ -12,5 +12,6 @@
     "governance",
     "strategy",
     "process"
-  ]
+  ],
+  "skills": "./skills/"
 }

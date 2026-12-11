@@ -18,9 +18,9 @@ approves it:
    The doctor reports the summary as unconfigured until its version is set.
 
 Install the skills to give agents the specification on demand: the
-`agentic-org` plugin in Claude Code or Codex, or
-`python3 scripts/install_skills.py --dest <skills folder>` for any agent that
-reads a skills folder (see README, "Install the skills in any agent").
+`agentic-org` plugin in Claude Code, or
+`python3 scripts/install_skills.py --dest <skills folder>` for Codex and any
+other agent that reads a skills folder (see README, "Install the skills in any agent").
 
 # Shorter startup reading
 

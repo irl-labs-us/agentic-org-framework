@@ -2,15 +2,20 @@
 """Install the framework's skills into any agent's skills folder.
 
 The skills follow the shared SKILL.md format (a folder per skill with `name`
-and `description` frontmatter), so the same files work for Codex, Claude Code
-and other agents that read skills folders:
+and `description` frontmatter), so the same files work for Codex and other
+agents that read a skills folder:
 
-    python3 scripts/install_skills.py                      # ~/.agents/skills (Codex and others)
+    python3 scripts/install_skills.py                        # ~/.agents/skills (Codex and others)
     python3 scripts/install_skills.py --dest .agents/skills  # one repository only
-    python3 scripts/install_skills.py --dest ~/.claude/skills
 
-Only folders named agentic-org-* are written, and a folder of that name is
-replaced only when it was installed from here.
+Use one route per agent: Claude Code users who install the `agentic-org`
+plugin should not also copy the skills into ~/.claude/skills, or every skill
+appears twice.
+
+Only folders named agentic-org-* are written. Every target is checked before
+anything is copied: a folder is replaced only when it was installed from here,
+and a symlinked target is refused. Folders installed from here whose skill no
+longer exists are removed.
 """
 
 from __future__ import annotations
@@ -23,21 +28,36 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "skills"
 MARKER = "by scripts/build_plugin_skills.py"
+PATTERN = "agentic-org-*"
+
+
+def _ours(folder: Path) -> bool:
+    skill = folder / "SKILL.md"
+    return not folder.is_symlink() and not skill.is_symlink() and skill.is_file() and MARKER in skill.read_text(encoding="utf-8")
 
 
 def install(dest: Path) -> list[str]:
+    sources = sorted(path.parent for path in SOURCE.glob(f"{PATTERN}/SKILL.md"))
+    names = [source.name for source in sources]
+    problems = []
+    for name in names:
+        target = dest / name
+        if target.is_symlink():
+            problems.append(f"{target} is a symlink; remove it to install a copy")
+        elif target.exists() and not _ours(target):
+            problems.append(f"{target} was not installed from this framework")
+    if problems:
+        raise SystemExit("refusing to install; nothing was changed:\n  " + "\n  ".join(problems))
     dest.mkdir(parents=True, exist_ok=True)
-    installed: list[str] = []
-    for skill in sorted(SOURCE.glob("agentic-org-*/SKILL.md")):
-        target = dest / skill.parent.name
-        existing = target / "SKILL.md"
-        if target.exists() and not (existing.is_file() and MARKER in existing.read_text(encoding="utf-8")):
-            raise SystemExit(f"refusing to replace {target}: it was not installed from this framework")
+    for stale in sorted(dest.glob(PATTERN)):
+        if stale.name not in names and _ours(stale):
+            shutil.rmtree(stale)
+    for source in sources:
+        target = dest / source.name
         if target.exists():
             shutil.rmtree(target)
-        shutil.copytree(skill.parent, target)
-        installed.append(skill.parent.name)
-    return installed
+        shutil.copytree(source, target)
+    return names
 
 
 def main(argv: list[str] | None = None) -> int:
