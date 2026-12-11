@@ -112,16 +112,19 @@ def check_scaffold_matrix() -> None:
         temp = Path(raw_temp)
         for profile in PROFILES:
             for operator_mode in OPERATOR_MODES:
-                for index, branch_case in enumerate(BRANCH_CASES):
+                cases = [(index, case, False) for index, case in enumerate(BRANCH_CASES)]
+                if operator_mode == "single-human":  # plus the covenant opt-in on the default branches
+                    cases.append((0, next(iter(BRANCH_CASES)), True))
+                for index, branch_case, covenant in cases:
                     agent_sessions = AGENT_SESSIONS[index % len(AGENT_SESSIONS)]
-                    target = temp / f"{profile}-{operator_mode}-{branch_case}"
+                    target = temp / (f"{profile}-{operator_mode}-{branch_case}" + ("-covenant" if covenant else ""))
                     target.mkdir()
                     (target / ".agentic-org.json").write_text(
                         json.dumps(
                             matrix_config(
                                 profile, operator_mode, branch_case, agent_sessions,
                                 optional_modules=index == 0,
-                                covenant_workflow=index == 1,
+                                covenant_workflow=covenant,
                             ),
                             indent=2,
                         )

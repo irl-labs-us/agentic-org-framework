@@ -126,6 +126,11 @@ class FrameworkConfig:
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
         result.pop("source_path", None)
+        # Record covenant_workflow only when it differs from the mode's default, so adopters
+        # who never set it keep their policy revision.
+        governance = result["git_governance"]
+        if governance["covenant_workflow"] == (governance["operator_mode"] != "single-human"):
+            governance.pop("covenant_workflow")
         return result
 
 

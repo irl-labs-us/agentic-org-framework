@@ -585,3 +585,21 @@ def test_single_human_covenant_opt_in_installs_the_covenant(tmp_path: Path) -> N
     config_path.write_text(json.dumps(config), encoding="utf-8")
     with pytest.raises(FrameworkConfigError, match="cannot be false"):
         load_framework_config(repo=target, required=True)
+
+
+def test_github_check_keeps_product_checks_for_single_human_covenant(tmp_path: Path, monkeypatch) -> None:
+    import framework_doctor
+    from framework_config import load_framework_config
+
+    target = scaffold(tmp_path, "single-human")
+    config_path = target / ".agentic-org.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["git_governance"]["covenant_workflow"] = True
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(framework_doctor, "_require_checks",
+                        lambda cfg, branch, required, errors, notes: calls.append((branch, tuple(required))))
+    monkeypatch.setattr(framework_doctor.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "stubbed"))
+    framework_doctor.diagnose_github(load_framework_config(repo=target, required=True))
+    assert any("Product checks" in required for _, required in calls)
