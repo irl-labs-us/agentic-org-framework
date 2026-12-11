@@ -3,13 +3,13 @@ name: agentic-org-budget
 description: "Agentic Organization Framework, Part II: funding, scoping and stopping work. Use when starting or sizing a mission, at a 50/75/90% budget checkpoint, after a second failed attempt, choosing priorities, setting or moving an evidence gate, or running the weekly portfolio review."
 ---
 
-<!-- Generated from FRAMEWORK.md (47f5004b4488) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (d329ffe4658e) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part II — Budget & Portfolio Allocation
 
 This is the part of the framework that RoleWise's postmortem shows was previously missing, and it is the single highest-leverage addition: **no mission may begin substantive work without a stated allocation and a decision it unlocks.** Missing budget data is a start-gate failure, not permission to spend without limit.
 
-### II.1 Core principle: money and tokens are a scarce, staged resource, not a description of effort
+### II.1 Core principle: money is a scarce, staged resource, not a description of effort
 
 Funding is staged by execution phase (for example, discovery, definition, design, implementation, verification, staging, or pilot).
 
@@ -43,7 +43,7 @@ A technically attractive capability does not enter the sequence just because it 
 - The customer or company decision it unlocks — architecture quality or "future scalability" alone is not a decision.
 - The smallest deliverable and its explicit non-goals.
 - A priority rationale under §II.8: why now, evidence and uncertainty, alternatives deferred, and when to revisit.
-- Maximum dollars/tokens, elapsed time, and agent count.
+- Maximum dollars (tokens may be noted beside them), elapsed time, and agent count.
 - A current baseline and the evidence expected.
 - At most two remediation attempts per blocker, with mandatory escalation after the second.
 - A kill criterion and a recoverable handoff if killed.
@@ -125,7 +125,7 @@ Available allocation before review / Committed unspent / Uncommitted after revie
 Current gate / days at this gate / overrides since last review / work merged outside the gate / move, keep or revise the gate
 
 ## Portfolio table
-| Mission | Funded phase | Decision unlocked | Approved cap | Actual/estimated spend | % used | Corrective attempts | User-reachable evidence | Blocker | Disposition + next cap |
+| Mission | Funded phase | Decision unlocked | Approved cap (USD) | Entered spend (USD) | % used | Corrective attempts | User-reachable evidence | Blocker | Disposition + next cap |
 
 Priority rationale (per mission): Why now / method or judgment / evidence and uncertainty / alternatives deferred / revisit condition. Link the mission's rationale; record any change and its evidence here.
 

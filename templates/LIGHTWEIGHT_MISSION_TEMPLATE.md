@@ -28,14 +28,14 @@ When a simulation could change the decision, name the owner, compare current pra
 ## Budget and stop limits
 
 - **Funded execution phase:** For example, discovery, definition, design, implementation, verification, staging, or pilot
-- **Maximum allocation (US dollars):** Required; no allocation, no start
-- **Spend log:** A person enters spend to date from the agent tool's usage report at each handoff
-
-| Date | Spend to date (USD) | Share of allocation | Entered by | Checkpoint action |
-| --- | --- | --- | --- | --- |
+- **Maximum allocation (US dollars):** Required; a mission with no allocation does not start
+- **Spend log:** A person enters spend to date from the agent tool's usage report at each handoff (table at the end of this section); `docs/operations/NOW.md` carries the current total
 - **Maximum elapsed time:**
 - **Maximum attempts on one blocker:** Two
 - **90% rule:** Stop substantive work; only explicitly authorized verification may continue
+
+| Date | Spend to date (USD) | Share of allocation | Entered by | Checkpoint action |
+| --- | --- | --- | --- | --- |
 
 ## Product lifecycle
 

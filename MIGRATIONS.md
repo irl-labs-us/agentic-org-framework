@@ -4,22 +4,29 @@ Rerunning the scaffold adds two seed-once files and keeps your `NOW.md`:
 
 - `docs/operations/EVIDENCE_LEDGER.md`: one six-field row (date, anonymized
   source, what they did or said, journey, decision, next step) per real
-  customer observation. The doctor rejects rows with missing fields, a non-ISO
-  date, an email address, or a source such as a build chat, an AI agent, a
-  persona or a rehearsal.
+  customer observation. The doctor checks format: it rejects a row with a
+  missing field, an invalid date or an email address. It also screens the
+  source for obvious non-customer labels (a build chat, an AI agent, a persona,
+  a rehearsal, the founder) and asks you to review those rows; it cannot tell
+  whether a source is a real customer, so that judgement stays with a person.
 - `docs/operations/DECISIONS.md`: build-chat requests and the principal's own
   decisions, which are not customer evidence.
 
 Move existing records accordingly: copy each real customer observation from
 your feedback JSONL into the ledger, and each `build_chat` record into
-`DECISIONS.md`. Synthetic records go in neither. The richer feedback record and
+`DECISIONS.md`. A `beta_walkthrough` goes in the ledger only if a real
+customer ran it; one the team ran is a rehearsal and stays in the mission that
+ran it, labeled as such. Synthetic records go in neither. The richer feedback record and
 its harness remain available for products with an in-app feedback pipeline.
 
 `NOW.md` is preserved, so add its budget block by hand (copy the `## Budget`
 section from `templates/NOW_TEMPLATE.md`), set the allocation in US dollars,
 and have a person enter spend to date from the agent tool's usage report at
-each handoff. The doctor reports the checkpoint the entered spend has reached;
-a mission with no dollar allocation does not start (`FRAMEWORK.md` §II.1).
+each handoff. Until the block exists the doctor reports the budget as
+unconfigured. It then reports, but does not enforce, the checkpoint the
+entered spend has reached; amounts it cannot read as US dollars (such as
+`400k` or `USD 400`) are reported rather than guessed. A mission with no dollar
+allocation does not start (`FRAMEWORK.md` §II.1).
 
 # Product repositories no longer carry a copy of the framework
 

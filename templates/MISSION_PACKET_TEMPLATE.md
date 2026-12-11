@@ -83,13 +83,10 @@ review still apply. See `FRAMEWORK.md` §III.12.
 
 - **Funded execution phase:** Discovery / definition / design / implementation / verification / staging / pilot / other
 - **Immediate customer or company decision unlocked:**
-- **Maximum allocation (US dollars; no allocation, no start; tokens may be noted beside it):**
+- **Maximum allocation (US dollars):** Required; a mission with no allocation does not start; tokens may be noted beside it
 - **Maximum elapsed time:**
 - **Maximum active and delegated agent count:**
-- **Spend measurement and reconciliation method:** A person enters spend to date from the agent tool's usage report at each handoff, in the spend log below
-
-| Date | Spend to date (USD) | Share of allocation | Entered by | Checkpoint action |
-| --- | --- | --- | --- | --- |
+- **Spend log:** A person enters spend to date from the agent tool's usage report at each handoff (table at the end of this section); `docs/operations/NOW.md` carries the current total
 - **Circuit breakers:** 50% progress/forecast; 75% scope freeze and disposition; 90% stop except pre-authorized verification; 100% terminate, or stricter thresholds
 - **Reauthorization authority:** Accountable owner + {Strategy & Portfolio Lead}; {CEO} for material increase or portfolio tradeoff
 - **Next phase explicitly not authorized:**
@@ -98,6 +95,9 @@ review still apply. See `FRAMEWORK.md` §III.12.
 The funded execution phase is distinct from the lifecycle stage. One lifecycle
 stage may contain several allocations; advancing a stage or accepting a
 handoff does not authorize more spending or waive any gate.
+
+| Date | Spend to date (USD) | Share of allocation | Entered by | Checkpoint action |
+| --- | --- | --- | --- | --- |
 
 ## Complexity budget
 
@@ -245,5 +245,5 @@ See `FRAMEWORK.md` §III.14 and `OPERATIONS.md` for semantics.
 - **Decision requested:** None / operational / strategy amendment review
 - **Completion evidence:**
 - **Evaluation self-check:** Tier 1 outcome, avoidable corrections/errors, required escalations, material complexity and simpler alternatives, ongoing burden or reversal path, and Tier 2 efficiency evidence
-- **Allocation self-check:** Approved cap versus actual/estimated total; checkpoints; attempts; rescue attribution; stop or reauthorization; decision unlocked
+- **Allocation self-check:** Approved cap versus entered spend (USD); checkpoints; attempts; rescue attribution; stop or reauthorization; decision unlocked
 - **Mission disposition:** Remain standing / archive mission / open follow-on mission

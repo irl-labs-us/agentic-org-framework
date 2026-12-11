@@ -138,7 +138,7 @@ Agents may recommend; only the CEO approves changes. Strategy & Portfolio Lead m
 
 This is the part of the framework that RoleWise's postmortem shows was previously missing, and it is the single highest-leverage addition: **no mission may begin substantive work without a stated allocation and a decision it unlocks.** Missing budget data is a start-gate failure, not permission to spend without limit.
 
-### II.1 Core principle: money and tokens are a scarce, staged resource, not a description of effort
+### II.1 Core principle: money is a scarce, staged resource, not a description of effort
 
 Funding is staged by execution phase (for example, discovery, definition, design, implementation, verification, staging, or pilot).
 
@@ -172,7 +172,7 @@ A technically attractive capability does not enter the sequence just because it 
 - The customer or company decision it unlocks — architecture quality or "future scalability" alone is not a decision.
 - The smallest deliverable and its explicit non-goals.
 - A priority rationale under §II.8: why now, evidence and uncertainty, alternatives deferred, and when to revisit.
-- Maximum dollars/tokens, elapsed time, and agent count.
+- Maximum dollars (tokens may be noted beside them), elapsed time, and agent count.
 - A current baseline and the evidence expected.
 - At most two remediation attempts per blocker, with mandatory escalation after the second.
 - A kill criterion and a recoverable handoff if killed.
@@ -399,9 +399,10 @@ proved out in production; the templates live in
   `docs/operations/DECISIONS.md`. Agents never record a simulated customer,
   persona or desk rehearsal as evidence; rehearsals stay labeled as rehearsals.
 - **Feedback becomes a normalized, privacy-safe record before it becomes an
-  input to Build.** Products with an in-app feedback pipeline may additionally
-  use the richer record below. A raw complaint, beta observation, or Build-chat aside is
-  not yet usable evidence — it needs a source, an affected happy path, a
+  input to Build.** Products with an in-app feedback pipeline may normalize
+  real customer feedback with the richer record below; its `build_chat` and
+  `synthetic_test` records are never customer evidence. A raw complaint or
+  beta observation from a real customer is not yet usable evidence — it needs a source, an affected happy path, a
   severity/confidence pair, and an owner before an agent can act on it as
   more than anecdote. `templates/customer-feedback/feedback-record.md`
   defines this contract; `scripts/customer_feedback_harness.py` normalizes it
@@ -907,7 +908,7 @@ Available allocation before review / Committed unspent / Uncommitted after revie
 Current gate / days at this gate / overrides since last review / work merged outside the gate / move, keep or revise the gate
 
 ## Portfolio table
-| Mission | Funded phase | Decision unlocked | Approved cap | Actual/estimated spend | % used | Corrective attempts | User-reachable evidence | Blocker | Disposition + next cap |
+| Mission | Funded phase | Decision unlocked | Approved cap (USD) | Entered spend (USD) | % used | Corrective attempts | User-reachable evidence | Blocker | Disposition + next cap |
 
 Priority rationale (per mission): Why now / method or judgment / evidence and uncertainty / alternatives deferred / revisit condition. Link the mission's rationale; record any change and its evidence here.
 

@@ -37,9 +37,12 @@ Before choosing an implementation:
    returning/recovery paths. Consult your happy-path registry; do not assume
    one linear journey fits every customer.
 3. Consult the relevant normalized feedback and open feedback items described
-   by `FEEDBACK_HARNESS.md`. Treat in-app feedback, beta observations, and
-   feedback given in Build-agent chats as product evidence, not optional
-   context.
+   by `FEEDBACK_HARNESS.md`, and the customer evidence ledger
+   (`docs/operations/EVIDENCE_LEDGER.md`). Treat real customer observations
+   (in-app feedback, a session, a message, a usage event, a walkthrough a real
+   customer ran) as product evidence, not optional context. Requests made in a
+   Build-agent chat are the principal's decisions (`docs/operations/DECISIONS.md`),
+   never customer evidence.
 4. Check whether the proposal introduces a dead end, hidden prerequisite,
    contradictory instruction, loss of state or user control, delayed or
    absent acknowledgement, or a failure that the customer cannot understand
