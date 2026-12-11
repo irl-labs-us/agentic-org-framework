@@ -1,0 +1,42 @@
+name: Evidence gate
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evidence-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Evidence gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The gate and the checker come from the base commit, so a pull request
+      # cannot move the gate or weaken the checker to pass itself. GitHub runs
+      # this workflow file from the pull request, so an edit to it is not
+      # blocked here; it shows in the diff as a high-risk change for the
+      # merging human to judge.
+      - name: Check out the trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Check the pull request against the current gate
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ ! -f scripts/check_evidence_gate.py ]; then
+            echo "::notice::The evidence gate is not installed on the base yet; it applies after the adoption pull request merges."
+            exit 0
+          fi
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          python3 -I scripts/check_evidence_gate.py \
+            --now docs/operations/NOW.md \
+            --config .agentic-org.json \
+            --body-file "$RUNNER_TEMP/pr-body.md"

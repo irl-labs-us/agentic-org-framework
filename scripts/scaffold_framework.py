@@ -20,6 +20,7 @@ SEED_ONCE = {
     "docs/governance/AGENT_GOVERNANCE.md",
     "docs/strategy/STRATEGY.md",
     "docs/operations/CURRENT_CONTEXT.md",
+    "docs/operations/NOW.md",
     "docs/operations/records.json",
     "docs/operations/review-config.json",
 }
@@ -52,6 +53,9 @@ BUNDLE_SOURCES = (
 
     "FRAMEWORK.md",
     "templates/STRATEGY_TEMPLATE.md",
+    "templates/NOW_TEMPLATE.md",
+    "templates/github-workflows/evidence-gate.yml",
+    "scripts/check_evidence_gate.py",
     "scripts/conformance/__init__.py",
     "scripts/conformance/README.md",
     "scripts/conformance/fixtures.py",
@@ -110,6 +114,16 @@ def _hash(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
+def _module_blocks(text: str, name: str, enabled: bool) -> str:
+    """Keep a marked template block for an enabled module; drop it otherwise."""
+
+    pattern = re.compile(
+        rf"<!-- {name}:start -->\n(?P<body>.*?)<!-- {name}:end -->\n\n?",
+        re.DOTALL,
+    )
+    return pattern.sub(lambda match: match.group("body") if enabled else "", text)
+
+
 def _render(text: str, config: FrameworkConfig, *, replace_branches: bool = False) -> str:
     ledger_template = "https://github.com/<org>/<repo>/issues/<lease-ledger-issue-number>"
     if config.git_governance.ledger_url:
@@ -143,6 +157,7 @@ def _render(text: str, config: FrameworkConfig, *, replace_branches: bool = Fals
     }
     for old, new in replacements.items():
         text = text.replace(old, new)
+    text = _module_blocks(text, "evidence-gate", config.modules.evidence_gate)
     if replace_branches:
         text = re.sub(r"\borigin(?=/|\s)", config.repository.remote, text)
         text = re.sub(r"\bstaging\b", config.repository.integration_branch, text)
@@ -167,6 +182,12 @@ def _startup(config: FrameworkConfig) -> str:
         "",
         "- `FRAMEWORK.md` (canonical specification)",
         "- `docs/strategy/STRATEGY.md` (owner-approved strategy; drafts authorize no work)",
+    ]
+    if config.modules.evidence_gate:
+        lines.append(
+            "- `docs/operations/NOW.md` (current evidence gate; work outside it needs an override approved by the principal)"
+        )
+    lines += [
         "- `docs/operations/CURRENT_CONTEXT.md` (current mission and unresolved decisions)",
         "- `docs/CONTROL_MATRIX.md`",
         "- `docs/governance/AGENT_GOVERNANCE.md`",
@@ -230,6 +251,18 @@ def _operating_rules(config: FrameworkConfig) -> list[str]:
     return rules
 
 
+def _gate_guidance(config: FrameworkConfig) -> str:
+    if not config.modules.evidence_gate:
+        return ""
+    return (
+        "Check `docs/operations/NOW.md` before starting. If the requested work does\n"
+        "not serve the current gate, say so and ask the principal before doing it.\n"
+        "Every pull request names the gate it serves in `## Evidence gate`; work\n"
+        "outside the gate needs an override the principal approved, recorded in that\n"
+        "section. Never write an override the principal has not given.\n\n"
+    )
+
+
 def _agent_guidance(config: FrameworkConfig) -> str:
     mission = (
         "docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md"
@@ -249,7 +282,7 @@ in `FRAMEWORK.md` §III.12. Carry forward the owner's design and tool choices.
 Confirm or obtain delegation for open choices before invoking a prototyping
 skill, and record the source of each consequential decision in the mission.
 
-Use `{mission}` for assignments. Follow the configured Git governance checks
+{_gate_guidance(config)}Use `{mission}` for assignments. Follow the configured Git governance checks
 for repository work. Treat human approval and evidence quality as human
 decisions even when a record is mechanically validated.
 
@@ -296,7 +329,7 @@ def _control_matrix(source: Path, config: FrameworkConfig) -> str:
     }
     enabled.update(
         name
-        for name in ("customer_feedback", "ai_output_discipline", "manifest_sync")
+        for name in ("customer_feedback", "ai_output_discipline", "manifest_sync", "evidence_gate")
         if getattr(config.modules, name)
     )
     rows = [
@@ -366,6 +399,14 @@ def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
         "scripts/check_pr_readiness.py": "scripts/check_pr_readiness.py",
         "scripts/tests/test_agentic_org_framework.py": "scripts/tests/test_agentic_org_framework.py",
     }
+    if config.modules.evidence_gate:
+        mapping.update(
+            {
+                "templates/NOW_TEMPLATE.md": "docs/operations/NOW.md",
+                "scripts/check_evidence_gate.py": "scripts/check_evidence_gate.py",
+                "templates/github-workflows/evidence-gate.yml": ".github/workflows/evidence-gate.yml",
+            }
+        )
     if config.profile == "lightweight":
         mapping["templates/LIGHTWEIGHT_MISSION_TEMPLATE.md"] = (
             "docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md"

@@ -87,6 +87,14 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         )
     if config.modules.ai_output_discipline:
         paths.add("docs/design/AI_OUTPUT_DISCIPLINE.md")
+    if config.modules.evidence_gate:
+        paths.update(
+            {
+                "docs/operations/NOW.md",
+                "scripts/check_evidence_gate.py",
+                ".github/workflows/evidence-gate.yml",
+            }
+        )
     return paths
 
 
@@ -106,6 +114,23 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
             match = PLACEHOLDERS.search(path.read_text(encoding="utf-8"))
             if match:
                 errors.append(f"unresolved placeholder {match.group(0)!r} in {relative}")
+
+    now_path = root / "docs/operations/NOW.md"
+    if config.modules.evidence_gate and now_path.is_file():
+        from check_evidence_gate import UNSET, GATE_LINE, GateError, current_gate
+
+        now_text = now_path.read_text(encoding="utf-8")
+        gates = GATE_LINE.findall(now_text)
+        if len(gates) == 1 and gates[0].strip().casefold() in UNSET:
+            notes.append(
+                "[unconfigured] evidence gate: docs/operations/NOW.md names no current gate; "
+                "every pull request needs a principal-approved override until the owner sets one"
+            )
+        else:
+            try:
+                notes.append(f"[checked] evidence gate: current gate {current_gate(now_text)}")
+            except GateError as exc:
+                errors.append(f"docs/operations/NOW.md: {exc}")
 
     git_root = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
@@ -206,7 +231,7 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         required_controls.update({"operator-roster", "claim-and-draft", "self-merge-review"})
     if config.parallel_sessions:
         required_controls.add("parallel-sessions")
-    for module in ("manifest_sync", "customer_feedback", "ai_output_discipline"):
+    for module in ("manifest_sync", "customer_feedback", "ai_output_discipline", "evidence_gate"):
         if getattr(config.modules, module):
             required_controls.add(module.replace("_", "-"))
     matrix_path = root / "docs/CONTROL_MATRIX.md"

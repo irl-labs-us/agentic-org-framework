@@ -2,6 +2,17 @@
 
 <!-- State the requester-owned outcome and the behavior that changed. -->
 
+<!-- evidence-gate:start -->
+## Evidence gate
+
+<!-- Name the gate in docs/operations/NOW.md that this work serves. Work outside the current gate needs an override approved by the principal; fill all three override lines. -->
+- Serves gate:
+- Override reason:
+- Override approved by:
+- Override date:
+
+<!-- evidence-gate:end -->
+
 ## Scope
 
 - Included:
