@@ -7,7 +7,7 @@ additional fields, but must emit this privacy-safe shape.
 ```yaml
 schema_version: 1
 feedback_id: FB-000000
-source: build_chat # in_app | build_chat | beta_walkthrough | support | telemetry | synthetic_test
+source: in_app # in_app | beta_walkthrough | support | telemetry are customer sources; build_chat and synthetic_test are never customer evidence
 source_ref: "safe pointer; never raw private content"
 source_refs: []
 reporter_ref: "pre-approved high-entropy pseudonymous reference"

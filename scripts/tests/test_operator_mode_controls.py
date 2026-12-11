@@ -326,3 +326,104 @@ def test_revision_is_not_taken_from_an_enclosing_repository(tmp_path: Path) -> N
     subprocess.run(["git", "init", "-q", str(outer)], check=True)
     (copy / "FRAMEWORK.md").write_text("spec\n", encoding="utf-8")
     assert scaffold_framework.specification_source(copy, outer)["revision"] is None
+
+
+def _set_budget(target: Path, allocation: str, spent: str) -> None:
+    import re as _re
+
+    now = target / "docs/operations/NOW.md"
+    text = now.read_text(encoding="utf-8")
+    text = _re.sub(r"^- Allocation:.*$", f"- Allocation: {allocation}", text, flags=_re.M)
+    text = _re.sub(r"^- Spent to date:.*$", f"- Spent to date: {spent}", text, flags=_re.M)
+    now.write_text(text, encoding="utf-8")
+
+
+def test_doctor_reports_the_dollar_checkpoint_from_entered_spend(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    assert "[unconfigured] budget: set a dollar allocation" in doctor(target)
+    _set_budget(target, "$400", "not yet entered")
+    assert "$400.00 allocated; no spend entered yet" in doctor(target)
+    _set_budget(target, "$400", "$310 (from the usage report)")
+    assert "(77%): freeze scope" in doctor(target)
+    _set_budget(target, "$1,200.50", "$600")
+    out = doctor(target)
+    assert "(49%)" in out and "report progress" not in out
+    _set_budget(target, "$400", "$1,000")
+    out = doctor(target)
+    assert "[stop] budget" in out and "phase has stopped" in out and "PASS" in out
+
+
+@pytest.mark.parametrize("value", ["400k", "USD 400", "about $100", "$1.200,50", "$300 then $50 more", "-50"])
+def test_doctor_refuses_to_guess_unreadable_amounts(tmp_path: Path, value: str) -> None:
+    target = scaffold(tmp_path, "single-human")
+    _set_budget(target, value, "not yet entered")
+    assert "could not read Allocation" in doctor(target)
+
+
+def test_budget_is_read_only_from_its_own_section(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    _set_budget(target, "$100", "$40")
+    now = target / "docs/operations/NOW.md"
+    now.write_text(now.read_text(encoding="utf-8") + "\n## Elsewhere\n\n- Allocation: $5000\n", encoding="utf-8")
+    assert "$40.00 of $100.00 entered (40%)" in doctor(target)
+    now.write_text(now.read_text(encoding="utf-8").replace("## Budget", "## Spending"), encoding="utf-8")
+    assert "add the ## Budget block" in doctor(target)
+
+
+def _ledger_row(target: Path, row: str) -> None:
+    ledger = target / "docs/operations/EVIDENCE_LEDGER.md"
+    ledger.write_text(ledger.read_text(encoding="utf-8") + row + "\n", encoding="utf-8")
+
+
+def test_ledger_checks_format_and_flags_obvious_non_customers(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    for row in (
+        "| 2026-12-10 | Customer A, owner-operator | Compared two sites by rent | Shortlist | Keep rent sort | Add rent filter |",
+        "| 2026-12-09 | Customer D, real estate agent | Said \\| is confusing | Share | Keep share | None needed |",
+        "| 2026-12-08 | Claude's cafe owner | Asked for parking data | Search | Add parking | Scope it |",
+    ):
+        _ledger_row(target, row)
+    out = doctor(target)
+    # A label screen cannot tell a cafe named Claude's from the assistant: it asks a person to review.
+    assert "2 customer observation(s) passed" in out and "ERROR: evidence ledger" not in out
+    assert "[review] evidence ledger row 3: source \"Claude's cafe owner\"" in out
+    for row in (
+        "| 2026-12-11 | Build chat with the principal | Asked for a map | Map | Build it | Ship |",
+        "| 2026-13-45 | Customer B | Said x@y.com | Map | None | None |",
+        "| 2026-12-11 | Customer C | | Map | x | y |",
+    ):
+        _ledger_row(target, row)
+    out = doctor(target)
+    assert "[review] evidence ledger row 4: source 'Build chat with the principal'" in out
+    assert "row 5: date must be a real YYYY-MM-DD date" in out and "row 5: contains an email address" in out
+    assert "row 6: needs all six fields" in out
+
+
+def test_ledger_ignores_other_tables(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    ledger = target / "docs/operations/EVIDENCE_LEDGER.md"
+    ledger.write_text(ledger.read_text(encoding="utf-8") + "\n## Glossary\n\n| Term | Meaning |\n| --- | --- |\n| Journey | A path |\n", encoding="utf-8")
+    out = doctor(target)
+    assert "evidence ledger row" not in out and "0 customer observation(s)" in out
+
+
+@pytest.mark.parametrize("allocation,spent,expected", [
+    ("$9", "$8.10", "[stop] budget: $8.10 of $9.00 entered (90%)"),
+    ("$100", "$29", "(29%)"),
+    ("$100", "$57", "(57%): report progress"),
+])
+def test_budget_checkpoints_compare_exact_cents(tmp_path: Path, allocation: str, spent: str, expected: str) -> None:
+    target = scaffold(tmp_path, "single-human")
+    _set_budget(target, allocation, spent)
+    assert expected in doctor(target)
+
+
+def test_ledger_rejects_compact_dates_and_split_tables(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    _ledger_row(target, "| 20261210 | Customer A | Compared sites | Map | Keep | None |")
+    ledger = target / "docs/operations/EVIDENCE_LEDGER.md"
+    ledger.write_text(ledger.read_text(encoding="utf-8") + "\n| 2026-12-11 | Customer B | Shared | Map | Keep | None |\n", encoding="utf-8")
+    out = doctor(target)
+    assert "row 1: date must be a real YYYY-MM-DD date" in out
+    assert "[review] evidence ledger: table rows after the ledger table are not checked" in out
+    assert "ERROR: evidence ledger: table rows" not in out

@@ -3,7 +3,7 @@ name: agentic-org-organization
 description: "Agentic Organization Framework, Part III roles and missions: leadership, build lanes, mission overlays, communication, decision rights, product lifecycle, first interface for a new app, and scoped context. Use when assigning a mission, writing a mission packet, handing off, or designing a new app's first interface."
 ---
 
-<!-- Generated from FRAMEWORK.md (8eae6cc138e7) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (d329ffe4658e) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.1 Two coordinated organizations
 

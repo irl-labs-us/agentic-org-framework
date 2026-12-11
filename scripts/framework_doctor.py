@@ -57,6 +57,8 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         "docs/coordination/AGENT_STARTUP.md",
         "docs/governance/AGENT_GOVERNANCE.md",
         "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
+        "docs/operations/DECISIONS.md",
+        "docs/operations/EVIDENCE_LEDGER.md",
         "scripts/framework_config.py",
         "scripts/check_pr_readiness.py",
         ".github/workflows/product-checks.yml",
@@ -118,6 +120,153 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
     return paths
 
 
+BUDGET_KEYS = ("Allocation", "Spent to date")
+DOLLARS = re.compile(r"^\$?[ \t]*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(\.[0-9]{1,2})?[ \t]*(?:USD)?[ \t]*(?:\(.*\))?$")
+UNSET_VALUES = {"not yet set", "not yet entered", ""}
+CHECKPOINTS = (
+    (100, "the phase has stopped; only explicit reauthorization resumes it"),
+    (90, "stop substantive work; only a pre-authorized verification step may continue"),
+    (75, "freeze scope and choose complete, narrow, disable or hand off"),
+    (50, "report progress, evidence, remaining uncertainty and a forecast"),
+)
+
+
+def _section(text: str, heading: str) -> str | None:
+    match = re.search(rf"^## {re.escape(heading)}[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return match.group(1) if match else None
+
+
+def _diagnose_budget(now_text: str, notes: list[str]) -> None:
+    """Report, never enforce, the checkpoint that entered dollar spend has reached (II.1, II.2)."""
+
+    block = _section(now_text, "Budget")
+    if block is None:
+        notes.append(
+            "[unconfigured] budget: add the ## Budget block from templates/NOW_TEMPLATE.md to "
+            "docs/operations/NOW.md (MIGRATIONS); no mission starts without a dollar allocation"
+        )
+        return
+    raw: dict[str, list[str]] = {key: [] for key in BUDGET_KEYS}
+    for line in block.splitlines():
+        for key in BUDGET_KEYS:
+            if line.startswith(f"- {key}:"):
+                raw[key].append(line.split(":", 1)[1].strip())
+    values: dict[str, int | None] = {}  # whole cents, so checkpoints compare exactly
+    for key, found in raw.items():
+        if len(found) > 1:
+            notes.append(f"[unconfigured] budget: {key} appears {len(found)} times in the ## Budget block; keep one")
+            return
+        value = found[0] if found else ""
+        if value.lower() in UNSET_VALUES:
+            values[key] = None
+            continue
+        match = DOLLARS.match(value)
+        if not match:
+            notes.append(f"[unconfigured] budget: could not read {key} {value!r} as US dollars, such as $1,200.50")
+            return
+        cents = (match.group(2) or ".00")[1:].ljust(2, "0")
+        values[key] = int(match.group(1).replace(",", "")) * 100 + int(cents)
+    allocation, spent = values.get("Allocation"), values.get("Spent to date")
+    if not allocation:
+        notes.append("[unconfigured] budget: set a dollar allocation above zero in docs/operations/NOW.md; no mission starts without one")
+        return
+    if spent is None:
+        notes.append(f"[checked] budget: ${allocation / 100:,.2f} allocated; no spend entered yet")
+        return
+    action = next((text for limit, text in CHECKPOINTS if spent * 100 >= limit * allocation), None)
+    status = "[stop]" if spent * 100 >= 90 * allocation else "[checked]"
+    shown = spent * 100 // allocation  # floor, so the shown share agrees with the checkpoint
+    notes.append(
+        f"{status} budget: ${spent / 100:,.2f} of ${allocation / 100:,.2f} entered ({shown}%)" + (f": {action}" if action else "")
+        + " (reported from NOW.md; the doctor does not enforce budgets)"
+    )
+
+
+# Format checks are errors. Source labels are only an obvious-label screen: a person
+# decides whether a source is a real customer, so a label match is a note to review.
+NOT_A_CUSTOMER = re.compile(
+    r"build[ -]?chat|\bthe principal\b|product owner|\b(?:ai|coding|build) agents?\b|\bclaude\b|\bcodex\b|"
+    r"chatgpt|ai-generated|\bgpt\b|gemini|\bllm\b|synthetic|simulat|persona|role-?play|rehears|desk test|dogfood|"
+    r"\binternal\b|team member|\bfounder\b|\btest user\b|\bqa\b|\(me\)|^me$",
+    re.I,
+)
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+CELL_SPLIT = re.compile(r"(?<!\\)\|")
+
+
+def _cells(line: str) -> list[str]:
+    inner = line.strip()
+    inner = inner[1:] if inner.startswith("|") else inner
+    inner = inner[:-1] if inner.endswith("|") and not inner.endswith("\\|") else inner
+    return [cell.strip().replace("\\|", "|") for cell in CELL_SPLIT.split(inner)]
+
+
+def _diagnose_ledger(text: str, notes: list[str], errors: list[str]) -> None:
+    """Check the evidence ledger table: six fields, a real date, no email, no obvious non-customer label (III.9)."""
+
+    from datetime import date
+
+    lines = text.splitlines()
+    start = next(
+        (i for i, line in enumerate(lines) if line.lstrip().startswith("|") and _cells(line)[:2] == ["Date", "Source (anonymized)"]),
+        None,
+    )
+    if start is None:
+        errors.append("evidence ledger: no table with the header | Date | Source (anonymized) | …")
+        return
+    valid = 0
+    for number, line in enumerate(_table_rows(lines, start + 1), 1):
+        cells = _cells(line)
+        where = f"evidence ledger row {number}"
+        problems = []
+        if len(cells) != 6 or not all(cells):
+            errors.append(f"{where}: needs all six fields (date, source, what they did or said, journey, decision, next step)")
+            continue
+        try:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", cells[0]):
+                raise ValueError(cells[0])
+            date.fromisoformat(cells[0])
+        except ValueError:
+            problems.append("date must be a real YYYY-MM-DD date")
+        if any(EMAIL.search(cell) for cell in cells):
+            problems.append("contains an email address; anonymize it")
+        for problem in problems:
+            errors.append(f"{where}: {problem}")
+        flagged = (
+            f"source {cells[1]!r}" if NOT_A_CUSTOMER.search(cells[1])
+            else f"what they did or said {cells[2]!r}" if re.search(r"rehears|simulat|synthetic|persona", cells[2], re.I)
+            else None
+        )
+        if flagged:
+            notes.append(
+                f"[review] {where}: {flagged} suggests a non-customer; if no real customer produced it, "
+                "move it to docs/operations/DECISIONS.md"
+            )
+        elif not problems:
+            valid += 1
+    end = start + 1 + sum(1 for _ in _raw_table(lines, start + 1))
+    if any(line.lstrip().startswith("|") for line in lines[end:]):
+        notes.append(
+            "[review] evidence ledger: table rows after the ledger table are not checked; "
+            "if they are customer observations, move them into the one ledger table"
+        )
+    notes.append(f"[checked] evidence ledger: {valid} customer observation(s) passed the format and label checks")
+
+
+def _raw_table(lines: list[str], index: int):
+    for line in lines[index:]:
+        if not line.lstrip().startswith("|"):
+            return
+        yield line
+
+
+def _table_rows(lines: list[str], index: int):
+    for line in _raw_table(lines, index):
+        if set(line.replace("|", "").strip()) <= {"-", " ", ":"}:
+            continue
+        yield line
+
+
 def _diagnose_gate(now_path: Path, notes: list[str], errors: list[str], gate_checker) -> None:
     now_text = now_path.read_text(encoding="utf-8")
     gates = gate_checker.GATE_LINE.findall(now_text)
@@ -158,6 +307,11 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
             gate_checker = None  # the framework running this doctor lacks the checker
         if gate_checker is not None:
             _diagnose_gate(now_path, notes, errors, gate_checker)
+    if now_path.is_file():
+        _diagnose_budget(now_path.read_text(encoding="utf-8"), notes)
+    ledger = root / "docs/operations/EVIDENCE_LEDGER.md"
+    if ledger.is_file():
+        _diagnose_ledger(ledger.read_text(encoding="utf-8"), notes, errors)
     _note_framework_version(root, notes)
     summary = root / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md"
     if summary.is_file() and "Charter version summarized: [version]" in summary.read_text(encoding="utf-8"):

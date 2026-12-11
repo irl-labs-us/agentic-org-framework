@@ -95,9 +95,11 @@ sources; it does not scrape private chats or customer systems automatically.
 
 - **In-app:** retain the authenticated server-side provenance already
   available; never trust user-supplied ownership or cohort metadata.
-- **Build chat:** when a customer or tester experience is discussed, the Build
-  agent creates or links a feedback record before treating the work as
-  complete.
+- **Build chat:** a request made in the Build chat is the principal's
+  decision; record it in `docs/operations/DECISIONS.md`. When the chat reports
+  what a real customer did or said, record that observation in
+  `docs/operations/EVIDENCE_LEDGER.md` with the customer as its source. A
+  `build_chat` or `synthetic_test` record is never customer evidence.
 - **Beta walkthrough/support:** export a summarized observation and
   intervention class with the matching source value; do not paste raw private
   material into the record.
