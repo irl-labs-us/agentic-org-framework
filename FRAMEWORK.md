@@ -21,7 +21,7 @@ This framework separates three things that RoleWise's own history shows get dang
 2. **Budget** — how much of the CEO's scarce capital (dollars, tokens, time, human attention) any piece of work is allowed to consume before it must justify itself again. Owned jointly by the CEO and a Strategy & Portfolio Lead.
 3. **Execution** — the organization of agents that turns a funded, budgeted piece of strategy into a shipped result, and the evaluation/debugging discipline that keeps that organization honest.
 
-Read this document top to bottom the first time you stand up a product. After that, treat Part I as something you revisit only when strategy changes, Part II as a living weekly ritual, and Parts III–V as the standing constitution your agents read before every assignment.
+Read this document top to bottom the first time you stand up a product. After that, treat Part I as something you revisit only when strategy changes and Part II as a living weekly ritual. Parts III–VI are the standing constitution, but agents open only the part their task needs, using the task index in the generated `docs/coordination/AGENT_STARTUP.md`; required startup reading stays short.
 
 ### Product lifecycle: who leads when?
 
@@ -882,7 +882,7 @@ sessions (`one` or `parallel`) separately, as described in III.8.
 7. **Write the first Mission Packet** using the lightweight template for a lightweight adoption or Appendix D/full template for solo and multi. Enforce the economic allocation and stop limits from the first piece of work.
 8. **Schedule the Weekly Portfolio Review** (Appendix A) from week one, even with one mission in it; include the governance-monitoring review for any deployed agent.
 9. **Adopt the coordination handshake and evaluation acknowledgement** (Appendix E) as the literal words every agent states before starting work.
-10. **Revisit Part I only when strategy changes; run Part II every week; treat Parts III–VI as the constitution every agent reads before every assignment.**
+10. **Revisit Part I only when strategy changes; run Part II every week; treat Parts III–VI as the constitution agents consult by task through the startup index, not reread before every assignment.**
 
 ---
 

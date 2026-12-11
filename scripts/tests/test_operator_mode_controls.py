@@ -145,3 +145,17 @@ def test_doctor_warns_when_only_the_workflow_is_named_product_checks(tmp_path: P
         "name: Product checks\njobs:\n  test:\n    runs-on: ubuntu-latest\n", encoding="utf-8"
     )
     assert "no job in .github/workflows/product-checks.yml is named" in doctor(target)
+
+
+def test_single_human_required_startup_reading_is_under_15_kb(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    startup = (target / "docs/coordination/AGENT_STARTUP.md").read_text(encoding="utf-8")
+    required_part = startup.split("## Read when the task needs it")[0]
+    assert "FRAMEWORK.md" not in required_part
+    assert "AGENT_GOVERNANCE.md" not in required_part
+    required = ["AGENTS.md", "docs/coordination/AGENT_STARTUP.md"] + [
+        line.split("`")[1] for line in required_part.splitlines() if line.startswith("- `")
+    ]
+    total = sum((target / path).stat().st_size for path in required)
+    assert total < 15_000, (total, required)
+    assert "`FRAMEWORK.md` §III.8" in startup
