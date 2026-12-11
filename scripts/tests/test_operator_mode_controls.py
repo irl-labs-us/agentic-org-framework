@@ -427,3 +427,49 @@ def test_ledger_rejects_compact_dates_and_split_tables(tmp_path: Path) -> None:
     assert "row 1: date must be a real YYYY-MM-DD date" in out
     assert "[review] evidence ledger: table rows after the ledger table are not checked" in out
     assert "ERROR: evidence ledger: table rows" not in out
+
+
+def _with_modules(tmp_path: Path, **modules: bool) -> Path:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    target = scaffold(tmp_path, "single-human")
+    config_path = target / ".agentic-org.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["modules"].update(modules)
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    subprocess.run([sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target), "--apply"],
+                   check=True, capture_output=True, text=True)
+    return target
+
+
+def test_optional_modules_are_off_by_default_and_install_when_enabled(tmp_path: Path) -> None:
+    (tmp_path / "default").mkdir()
+    target = scaffold(tmp_path / "default", "single-human")
+    for name in ("scripts/operating_records.py", "docs/operations/records.json", "scripts/conformance",
+                 "examples", "templates/assessment"):
+        assert not (target / name).exists(), name
+    enabled = _with_modules(tmp_path / "enabled", operating_records=True, conformance=True)
+    for name in ("scripts/operating_records.py", "docs/operations/records.json", "scripts/conformance/protocol.py",
+                 "scripts/tests/test_conformance.py"):
+        assert (enabled / name).exists(), name
+    assert "PASS" in doctor(enabled)
+
+
+def test_doctor_blocks_an_upgrade_that_would_break_ci(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    workflow = target / ".github/workflows/operating.yml"
+    workflow.write_text("jobs:\n  r:\n    steps:\n      - run: python scripts/operating_review.py\n", encoding="utf-8")
+    assert "runs scripts/operating_review.py but modules.operating_records is false" in doctor(target)
+
+
+def test_scaffold_refuses_to_remove_a_script_ci_still_runs(tmp_path: Path) -> None:
+    target = _with_modules(tmp_path, operating_records=True)
+    workflow = target / ".github/workflows/operating.yml"
+    workflow.write_text("jobs:\n  r:\n    steps:\n      - run: python scripts/operating_review.py\n", encoding="utf-8")
+    config_path = target / ".agentic-org.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["modules"]["operating_records"] = False
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    result = subprocess.run([sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target), "--apply"],
+                            capture_output=True, text=True)
+    assert result.returncode == 1 and "refusing to remove file(s) a workflow still runs" in result.stderr
+    assert (target / "scripts/operating_review.py").exists()

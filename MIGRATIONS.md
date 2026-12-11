@@ -1,3 +1,24 @@
+# Optional modules are off unless you turn them on
+
+Two new switches in `.agentic-org.json` default to `false`:
+
+- `modules.operating_records`: `scripts/operating_records.py`,
+  `scripts/operating_review.py`, `scripts/run_evaluations.py`, the operating
+  workflow templates, and the seed `docs/operations/records.json` and
+  `review-config.json`.
+- `modules.conformance`: `scripts/conformance/` and
+  `scripts/tests/test_conformance.py`.
+
+The scaffold also stops copying `examples/` and `templates/assessment/` into
+product repositories; they stay in the framework as reference.
+
+**Before upgrading**, if your CI runs any of these scripts, set the matching
+switch to `true`. Otherwise the upgrade removes them and CI breaks. The doctor
+reports a workflow that runs a disabled module's script as an error. Your
+`records.json` and `review-config.json` are seed-once and never removed.
+Adding the keys changes the configuration's policy revision, as in earlier
+upgrades.
+
 # Dollar budgets and a customer-only evidence ledger
 
 Rerunning the scaffold adds two seed-once files and keeps your `NOW.md`:

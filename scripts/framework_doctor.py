@@ -44,13 +44,37 @@ def _note_framework_version(root: Path, notes: list[str]) -> None:
         )
 
 
+MODULE_SCRIPTS = {
+    "operating_records": ("scripts/operating_records.py", "scripts/operating_review.py", "scripts/run_evaluations.py"),
+    "conformance": ("scripts/tests/test_conformance.py", "scripts/conformance/"),
+    "customer_feedback": ("scripts/customer_feedback_harness.py", "scripts/build_weekly_feedback_review.py"),
+}
+
+
+def _diagnose_disabled_modules(root: Path, config: FrameworkConfig, errors: list[str]) -> None:
+    """A workflow that runs a disabled module's scripts would break once an upgrade removes them."""
+
+    workflows = root / ".github/workflows"
+    if not workflows.is_dir():
+        return
+    for path in sorted(workflows.glob("*.y*ml")):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for module, scripts in MODULE_SCRIPTS.items():
+            if getattr(config.modules, module):
+                continue
+            used = [script for script in scripts if script in text]
+            if used:
+                errors.append(
+                    f"{path.relative_to(root)} runs {', '.join(used)} but modules.{module} is false; "
+                    f"set it to true in .agentic-org.json before upgrading, or remove that step"
+                )
+
+
 def expected_paths(config: FrameworkConfig) -> set[str]:
     paths = {
         ".agentic-org.json",
         "docs/strategy/STRATEGY.md",
         "docs/operations/CURRENT_CONTEXT.md",
-        "scripts/conformance/protocol.py",
-        "scripts/conformance/reference_adapter.py",
         "AGENTS.md",
         ".github/pull_request_template.md",
         "docs/CONTROL_MATRIX.md",
@@ -62,12 +86,12 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         "scripts/framework_config.py",
         "scripts/check_pr_readiness.py",
         ".github/workflows/product-checks.yml",
-        "scripts/operating_records.py",
-        "scripts/operating_review.py",
-        "scripts/run_evaluations.py",
-        "docs/operations/records.json",
-        "docs/operations/review-config.json",
     }
+    if config.modules.operating_records:
+        paths.update({"scripts/operating_records.py", "scripts/operating_review.py", "scripts/run_evaluations.py",
+                      "docs/operations/records.json", "docs/operations/review-config.json"})
+    if config.modules.conformance:
+        paths.update({"scripts/conformance/protocol.py", "scripts/conformance/reference_adapter.py"})
     if config.profile == "lightweight":
         paths.add("docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md")
     else:
@@ -313,6 +337,7 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
     if ledger.is_file():
         _diagnose_ledger(ledger.read_text(encoding="utf-8"), notes, errors)
     _note_framework_version(root, notes)
+    _diagnose_disabled_modules(root, config, errors)
     summary = root / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md"
     if summary.is_file() and "Charter version summarized: [version]" in summary.read_text(encoding="utf-8"):
         notes.append(
@@ -420,8 +445,9 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         "agent-governance",
         "runtime-boundaries",
         "runtime-continuity",
-        "runtime-conformance",
     }
+    if config.modules.conformance:
+        required_controls.add("runtime-conformance")
     if config.governed_mode:
         required_controls.update({"git-governance", "authorized-scope", "candidate-bound-review"})
     if config.multi_human_mode:

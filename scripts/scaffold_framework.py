@@ -34,6 +34,14 @@ ADOPTER_MERGED = {".claude/settings.json"}
 
 REPO_URL = "https://github.com/irl-labs-us/agentic-org-framework"
 SPECIFICATION_URL = REPO_URL + "/blob/main/"
+# Optional operating-records module: scripts and the two reference inputs they need.
+OPERATING_RECORDS = (
+    "scripts/operating_records.py",
+    "scripts/operating_review.py",
+    "scripts/run_evaluations.py",
+    "templates/github-workflows/operating-review.yml",
+    "templates/github-workflows/operating-evidence.yml",
+)
 CONFORMANCE = (
     "scripts/conformance/__init__.py",
     "scripts/conformance/README.md",
@@ -317,27 +325,8 @@ def _control_matrix(source: Path, config: FrameworkConfig) -> str:
 
 def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
     mapping = {
-        "examples/operations/README.md": "examples/operations/README.md",
-        "examples/operations/approved-records.json": "examples/operations/approved-records.json",
-        "examples/operations/learning-records.json": "examples/operations/learning-records.json",
-        'scripts/operating_records.py': 'scripts/operating_records.py',
-        'scripts/operating_review.py': 'scripts/operating_review.py',
-        'scripts/run_evaluations.py': 'scripts/run_evaluations.py',
-        'templates/github-workflows/operating-review.yml': 'templates/github-workflows/operating-review.yml',
-        'templates/github-workflows/operating-evidence.yml': 'templates/github-workflows/operating-evidence.yml',
-        'templates/assessment/IMPROVEMENT.md': 'templates/assessment/IMPROVEMENT.md',
-        'templates/assessment/INTAKE.md': 'templates/assessment/INTAKE.md',
-        'templates/assessment/ORGANIZATION.md': 'templates/assessment/ORGANIZATION.md',
-        'templates/assessment/REPORT.md': 'templates/assessment/REPORT.md',
-        'examples/operations/eval-outputs.json': 'examples/operations/eval-outputs.json',
-        'examples/operations/eval-regression.json': 'examples/operations/eval-regression.json',
-        'examples/operations/eval-suite.json': 'examples/operations/eval-suite.json',
-        'examples/operations/records.json': 'examples/operations/records.json',
-        'examples/operations/review-config.json': 'examples/operations/review-config.json',
 
         "templates/STRATEGY_TEMPLATE.md": "docs/strategy/STRATEGY.md",
-        **{name: name for name in CONFORMANCE},
-        "scripts/tests/test_conformance.py": "scripts/tests/test_conformance.py",
         "templates/AGENT_GOVERNANCE_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE.md",
         "templates/AGENT_GOVERNANCE_SUMMARY_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
         "templates/DECISIONS_TEMPLATE.md": "docs/operations/DECISIONS.md",
@@ -346,6 +335,11 @@ def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
         "scripts/check_pr_readiness.py": "scripts/check_pr_readiness.py",
         "templates/github-workflows/product-checks.yml": ".github/workflows/product-checks.yml",
     }
+    if config.modules.operating_records:
+        mapping.update({name: name for name in OPERATING_RECORDS})
+    if config.modules.conformance:
+        mapping.update({name: name for name in CONFORMANCE})
+        mapping["scripts/tests/test_conformance.py"] = "scripts/tests/test_conformance.py"
     if config.modules.evidence_gate:
         mapping.update(
             {
@@ -429,23 +423,31 @@ def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
 def desired_files(source: Path, config: FrameworkConfig) -> dict[str, bytes]:
     mapping = _file_mapping(config)
 
-    review_config = json.loads((source / "examples/operations/review-config.json").read_text())
-    review_config.update(enabled=False, owner=config.leadership.principal, sources=[])
+    review_line = (
+        "- Review: `python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json` after operational records are configured.\n"
+        if config.modules.operating_records
+        else ""
+    )
     result: dict[str, bytes] = {
-        "docs/operations/records.json": (json.dumps({"schema_version": 1, "current_mission": None, "versions": {}, "records": []}, indent=2) + "\n").encode(),
-        "docs/operations/review-config.json": (json.dumps(review_config, indent=2) + "\n").encode(),
         "docs/operations/CURRENT_CONTEXT.md": (
             "# Current operating context\n\nStatus: draft; no mission authorized.\n\n"
             "- Strategy: `docs/strategy/STRATEGY.md`\n"
             "- Current mission: unassigned; owner must link the authorized mission.\n"
             "- Unresolved decisions: strategy approval, mission owner, allocation, and evidence gates.\n"
-            "- Review: `python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json` after operational records are configured.\n\n"
+            + review_line + "\n"
             "Owner-maintained index: update links and decisions at each handoff; summaries do not grant authority.\n"
         ).encode(),
         "AGENTS.md": _agent_guidance(config).encode(),
         "docs/coordination/AGENT_STARTUP.md": _startup(config).encode(),
         "docs/CONTROL_MATRIX.md": _control_matrix(source, config).encode(),
     }
+    if config.modules.operating_records:
+        review_config = json.loads((source / "examples/operations/review-config.json").read_text())
+        review_config.update(enabled=False, owner=config.leadership.principal, sources=[])
+        result["docs/operations/records.json"] = (
+            json.dumps({"schema_version": 1, "current_mission": None, "versions": {}, "records": []}, indent=2) + "\n"
+        ).encode()
+        result["docs/operations/review-config.json"] = (json.dumps(review_config, indent=2) + "\n").encode()
     for source_name, destination in mapping.items():
         raw = (source / source_name).read_text(encoding="utf-8")
         replace_branches = Path(destination).suffix in {".md", ".yml", ".yaml"}
@@ -607,6 +609,19 @@ def apply_changes(
     hashes: dict[str, str],
     source_info: dict[str, str | None] | None = None,
 ) -> None:
+    workflows = target / ".github/workflows"
+    workflow_text = "".join(
+        path.read_text(encoding="utf-8", errors="ignore") for path in sorted(workflows.glob("*.y*ml"))
+    ) if workflows.is_dir() else ""
+    still_used = [
+        change.path for change in changes
+        if change.action == "remove" and change.path.startswith("scripts/") and change.path in workflow_text
+    ]
+    if still_used:
+        raise FrameworkConfigError(
+            "refusing to remove file(s) a workflow still runs: " + ", ".join(still_used)
+            + "; enable the module that installs them in .agentic-org.json, or remove the workflow step first"
+        )
     conflicts = [change.path for change in changes if change.action == "conflict"]
     if conflicts:
         raise FrameworkConfigError(
