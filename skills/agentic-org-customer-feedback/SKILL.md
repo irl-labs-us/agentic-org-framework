@@ -3,7 +3,7 @@ name: agentic-org-customer-feedback
 description: "Agentic Organization Framework §III.9: customer feedback and happy-path discipline. Use when recording customer evidence, maintaining happy paths, or running the weekly feedback review."
 ---
 
-<!-- Generated from FRAMEWORK.md (8eae6cc138e7) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (47f5004b4488) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.9 Customer feedback and happy-path discipline
 
@@ -24,8 +24,16 @@ proved out in production; the templates live in
   that is truncated, confusing, or unreliable is a regression, not a
   successful optimization, exactly as IV.3 treats added complexity without a
   named justification as a cost rather than free.
+- **Only a customer produces customer evidence.** Record each real customer
+  observation (a session, a message or a usage event) as one row of
+  `docs/operations/EVIDENCE_LEDGER.md`: date, anonymized source, what they did
+  or said, journey, decision and next step. A Build-chat request or the
+  principal's judgement is a decision, recorded in
+  `docs/operations/DECISIONS.md`. Agents never record a simulated customer,
+  persona or desk rehearsal as evidence; rehearsals stay labeled as rehearsals.
 - **Feedback becomes a normalized, privacy-safe record before it becomes an
-  input to Build.** A raw complaint, beta observation, or Build-chat aside is
+  input to Build.** Products with an in-app feedback pipeline may additionally
+  use the richer record below. A raw complaint, beta observation, or Build-chat aside is
   not yet usable evidence — it needs a source, an affected happy path, a
   severity/confidence pair, and an owner before an agent can act on it as
   more than anecdote. `templates/customer-feedback/feedback-record.md`

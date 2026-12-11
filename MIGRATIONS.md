@@ -1,3 +1,26 @@
+# Dollar budgets and a customer-only evidence ledger
+
+Rerunning the scaffold adds two seed-once files and keeps your `NOW.md`:
+
+- `docs/operations/EVIDENCE_LEDGER.md`: one six-field row (date, anonymized
+  source, what they did or said, journey, decision, next step) per real
+  customer observation. The doctor rejects rows with missing fields, a non-ISO
+  date, an email address, or a source such as a build chat, an AI agent, a
+  persona or a rehearsal.
+- `docs/operations/DECISIONS.md`: build-chat requests and the principal's own
+  decisions, which are not customer evidence.
+
+Move existing records accordingly: copy each real customer observation from
+your feedback JSONL into the ledger, and each `build_chat` record into
+`DECISIONS.md`. Synthetic records go in neither. The richer feedback record and
+its harness remain available for products with an in-app feedback pipeline.
+
+`NOW.md` is preserved, so add its budget block by hand (copy the `## Budget`
+section from `templates/NOW_TEMPLATE.md`), set the allocation in US dollars,
+and have a person enter spend to date from the agent tool's usage report at
+each handoff. The doctor reports the checkpoint the entered spend has reached;
+a mission with no dollar allocation does not start (`FRAMEWORK.md` §II.1).
+
 # Product repositories no longer carry a copy of the framework
 
 Rerun the scaffold from a current clone of the framework (or the installed

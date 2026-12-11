@@ -14,6 +14,15 @@ in the lines below.
 - Strategy objective: the ordered objective in `docs/strategy/STRATEGY.md` this gate serves
 - Set by and date: {CEO}, date not yet set
 
+## Budget
+
+Amounts in US dollars. A person enters spent-to-date from the agent tool's
+usage report at each handoff; agents never estimate it.
+
+- Allocation: not yet set
+- Spent to date: not yet entered
+- Entered by and date: not yet entered
+
 ## Open question
 
 One question the next evidence should answer.

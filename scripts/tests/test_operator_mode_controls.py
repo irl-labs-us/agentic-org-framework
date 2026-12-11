@@ -326,3 +326,44 @@ def test_revision_is_not_taken_from_an_enclosing_repository(tmp_path: Path) -> N
     subprocess.run(["git", "init", "-q", str(outer)], check=True)
     (copy / "FRAMEWORK.md").write_text("spec\n", encoding="utf-8")
     assert scaffold_framework.specification_source(copy, outer)["revision"] is None
+
+
+def _set_budget(target: Path, allocation: str, spent: str) -> None:
+    import re as _re
+
+    now = target / "docs/operations/NOW.md"
+    text = now.read_text(encoding="utf-8")
+    text = _re.sub(r"^- Allocation:.*$", f"- Allocation: {allocation}", text, flags=_re.M)
+    text = _re.sub(r"^- Spent to date:.*$", f"- Spent to date: {spent}", text, flags=_re.M)
+    now.write_text(text, encoding="utf-8")
+
+
+def test_doctor_reports_the_dollar_checkpoint_from_entered_spend(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    assert "[unconfigured] budget" in doctor(target)
+    _set_budget(target, "$400", "not yet entered")
+    assert "$400.00 allocated; no spend entered yet" in doctor(target)
+    _set_budget(target, "$400", "$310 (from the usage report)")
+    assert "(78%): freeze scope" in doctor(target)
+    _set_budget(target, "$400", "$1,000")
+    assert "[stop] budget" in doctor(target) and "phase has stopped" in doctor(target)
+
+
+def _ledger_row(target: Path, row: str) -> None:
+    ledger = target / "docs/operations/EVIDENCE_LEDGER.md"
+    ledger.write_text(ledger.read_text(encoding="utf-8") + row + "\n", encoding="utf-8")
+
+
+def test_ledger_accepts_only_complete_real_customer_rows(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    _ledger_row(target, "| 2026-12-10 | Customer A, owner-operator | Compared two sites by rent | Shortlist | Keep rent sort | Add rent filter |")
+    _ledger_row(target, "| 2026-12-09 | Customer D, real estate agent | Shared a shortlist | Share | Keep share | None needed |")
+    out = doctor(target)
+    assert "[checked] evidence ledger: 2 customer observation(s)" in out and "evidence ledger row" not in out
+    _ledger_row(target, "| 2026-12-11 | Build chat with the principal | Asked for a map | Map | Build it | Ship |")
+    _ledger_row(target, "| Dec 11 | Customer B | Said x@y.com | Map | None | None |")
+    _ledger_row(target, "| 2026-12-11 | Customer C | | Map | x | y |")
+    out = doctor(target)
+    assert "row 3: source 'Build chat with the principal' is not a customer" in out
+    assert "row 4: date must be YYYY-MM-DD" in out and "row 4: contains an email address" in out
+    assert "row 5: needs all six fields" in out

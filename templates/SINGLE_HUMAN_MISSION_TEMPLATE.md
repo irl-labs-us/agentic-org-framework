@@ -29,7 +29,11 @@ When a simulation could change the decision, name the owner, compare current pra
 - **Exit evidence and acceptance criteria:**
 - **Next owner and handoff acceptance:**
 - **Funded execution phase:**
-- **Maximum allocation and elapsed time:**
+- **Maximum allocation (US dollars; no allocation, no start) and elapsed time:**
+- **Spend log:** A person enters spend to date from the agent tool's usage report at each handoff
+
+| Date | Spend to date (USD) | Share of allocation | Entered by | Checkpoint action |
+| --- | --- | --- | --- | --- |
 - **Maximum attempts on one blocker:** Two
 - **90% rule:** Stop substantive work; only explicitly authorized verification may continue
 - **Reauthorization authority:** {CEO}; lifecycle advancement grants no additional funding

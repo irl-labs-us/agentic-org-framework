@@ -140,7 +140,9 @@ This is the part of the framework that RoleWise's postmortem shows was previousl
 
 ### II.1 Core principle: money and tokens are a scarce, staged resource, not a description of effort
 
-Funding is staged by execution phase (for example, discovery, definition, design, implementation, verification, staging, or pilot). These allocations sit within the product lifecycle (§III.12); they are not a mandatory one-to-one sequence of lifecycle stages. Passing one phase's gate does **not** authorize the next phase's budget — a technical or QA pass is evidence of quality, not a budget grant. This single rule, correctly enforced, would have stopped the memory-architecture overrun at its first corrective round instead of its fifth.
+Funding is staged by execution phase (for example, discovery, definition, design, implementation, verification, staging, or pilot).
+
+An allocation counts only if something measures it. State every allocation in dollars; a mission with no dollar allocation does not start. At each handoff a person reads actual spend from the agent tool's usage report and enters it (in `docs/operations/NOW.md` and the mission's spend log). Agents never estimate their own spend, and every checkpoint below is computed from the entered figure. Person-hours and token counts may be recorded beside it but do not trigger checkpoints. These allocations sit within the product lifecycle (§III.12); they are not a mandatory one-to-one sequence of lifecycle stages. Passing one phase's gate does **not** authorize the next phase's budget — a technical or QA pass is evidence of quality, not a budget grant. This single rule, correctly enforced, would have stopped the memory-architecture overrun at its first corrective round instead of its fifth.
 
 ### II.2 Circuit breakers (mandatory defaults; a mission packet may set stricter ones, never looser)
 
@@ -389,8 +391,16 @@ proved out in production; the templates live in
   that is truncated, confusing, or unreliable is a regression, not a
   successful optimization, exactly as IV.3 treats added complexity without a
   named justification as a cost rather than free.
+- **Only a customer produces customer evidence.** Record each real customer
+  observation (a session, a message or a usage event) as one row of
+  `docs/operations/EVIDENCE_LEDGER.md`: date, anonymized source, what they did
+  or said, journey, decision and next step. A Build-chat request or the
+  principal's judgement is a decision, recorded in
+  `docs/operations/DECISIONS.md`. Agents never record a simulated customer,
+  persona or desk rehearsal as evidence; rehearsals stay labeled as rehearsals.
 - **Feedback becomes a normalized, privacy-safe record before it becomes an
-  input to Build.** A raw complaint, beta observation, or Build-chat aside is
+  input to Build.** Products with an in-app feedback pipeline may additionally
+  use the richer record below. A raw complaint, beta observation, or Build-chat aside is
   not yet usable evidence — it needs a source, an affected happy path, a
   severity/confidence pair, and an owner before an agent can act on it as
   more than anecdote. `templates/customer-feedback/feedback-record.md`

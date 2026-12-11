@@ -83,10 +83,13 @@ review still apply. See `FRAMEWORK.md` §III.12.
 
 - **Funded execution phase:** Discovery / definition / design / implementation / verification / staging / pilot / other
 - **Immediate customer or company decision unlocked:**
-- **Maximum dollar or token allocation:**
+- **Maximum allocation (US dollars; no allocation, no start; tokens may be noted beside it):**
 - **Maximum elapsed time:**
 - **Maximum active and delegated agent count:**
-- **Spend measurement and reconciliation method:**
+- **Spend measurement and reconciliation method:** A person enters spend to date from the agent tool's usage report at each handoff, in the spend log below
+
+| Date | Spend to date (USD) | Share of allocation | Entered by | Checkpoint action |
+| --- | --- | --- | --- | --- |
 - **Circuit breakers:** 50% progress/forecast; 75% scope freeze and disposition; 90% stop except pre-authorized verification; 100% terminate, or stricter thresholds
 - **Reauthorization authority:** Accountable owner + {Strategy & Portfolio Lead}; {CEO} for material increase or portfolio tradeoff
 - **Next phase explicitly not authorized:**

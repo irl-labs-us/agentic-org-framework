@@ -3,7 +3,7 @@ name: agentic-org-budget
 description: "Agentic Organization Framework, Part II: funding, scoping and stopping work. Use when starting or sizing a mission, at a 50/75/90% budget checkpoint, after a second failed attempt, choosing priorities, setting or moving an evidence gate, or running the weekly portfolio review."
 ---
 
-<!-- Generated from FRAMEWORK.md (8eae6cc138e7) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (47f5004b4488) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part II — Budget & Portfolio Allocation
 
@@ -11,7 +11,9 @@ This is the part of the framework that RoleWise's postmortem shows was previousl
 
 ### II.1 Core principle: money and tokens are a scarce, staged resource, not a description of effort
 
-Funding is staged by execution phase (for example, discovery, definition, design, implementation, verification, staging, or pilot). These allocations sit within the product lifecycle (§III.12); they are not a mandatory one-to-one sequence of lifecycle stages. Passing one phase's gate does **not** authorize the next phase's budget — a technical or QA pass is evidence of quality, not a budget grant. This single rule, correctly enforced, would have stopped the memory-architecture overrun at its first corrective round instead of its fifth.
+Funding is staged by execution phase (for example, discovery, definition, design, implementation, verification, staging, or pilot).
+
+An allocation counts only if something measures it. State every allocation in dollars; a mission with no dollar allocation does not start. At each handoff a person reads actual spend from the agent tool's usage report and enters it (in `docs/operations/NOW.md` and the mission's spend log). Agents never estimate their own spend, and every checkpoint below is computed from the entered figure. Person-hours and token counts may be recorded beside it but do not trigger checkpoints. These allocations sit within the product lifecycle (§III.12); they are not a mandatory one-to-one sequence of lifecycle stages. Passing one phase's gate does **not** authorize the next phase's budget — a technical or QA pass is evidence of quality, not a budget grant. This single rule, correctly enforced, would have stopped the memory-architecture overrun at its first corrective round instead of its fifth.
 
 ### II.2 Circuit breakers (mandatory defaults; a mission packet may set stricter ones, never looser)
 
