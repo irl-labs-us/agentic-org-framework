@@ -1,0 +1,14 @@
+{
+  "name": "irl-labs",
+  "description": "IRL Labs plugins for Claude Code.",
+  "owner": {
+    "name": "IRL Labs"
+  },
+  "plugins": [
+    {
+      "name": "agentic-org",
+      "source": "./",
+      "description": "The Agentic Organization Framework as on-demand skills."
+    }
+  ]
+}

@@ -151,12 +151,28 @@ def check_scaffold_matrix() -> None:
                         )
 
 
+def check_plugin_skills() -> None:
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/build_plugin_skills.py"), "--check"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode:
+        raise QualityError(result.stdout.strip() or result.stderr.strip())
+    for name in ("plugin.json", "marketplace.json"):
+        manifest = json.loads((ROOT / ".claude-plugin" / name).read_text(encoding="utf-8"))
+        if not manifest.get("name"):
+            raise QualityError(f".claude-plugin/{name} needs a name")
+
+
 def main() -> int:
     checks = (
         ("JSON sources", check_json_sources),
         ("workflow syntax", check_workflow_syntax),
         ("Markdown links", check_local_markdown_links),
         ("scaffold/doctor matrix", check_scaffold_matrix),
+        ("plugin skills", check_plugin_skills),
     )
     try:
         for name, check in checks:

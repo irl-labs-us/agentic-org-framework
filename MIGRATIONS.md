@@ -1,3 +1,17 @@
+# One-page governance summary and the Claude Code plugin
+
+Rerunning the scaffold adds a seed-once
+`docs/governance/AGENT_GOVERNANCE_SUMMARY.md`. Agents now read that page before
+substantive work, and the full charter before production use, a high-risk
+change or a policy exception, or whenever the summary does not settle a
+question (`FRAMEWORK.md` §III.11). This narrows a policy, so the principal
+approves it: copy any product-specific rules from your charter's prohibited
+table into the summary, set its charter version, and update the summary with
+each charter version.
+
+Install the plugin to give agents the specification as on-demand skills:
+`/plugin install agentic-org --marketplace irl-labs-us/agentic-org-framework`.
+
 # Shorter startup reading
 
 Rerunning the scaffold regenerates `AGENTS.md` and

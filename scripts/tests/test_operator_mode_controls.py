@@ -163,14 +163,15 @@ def test_scaffold_contribution_to_single_human_startup_reading(tmp_path: Path) -
         line.split("`")[1] for line in required_part.splitlines() if line.startswith("- `")
     ]
     total = sum((target / path).stat().st_size for path in required)
-    # The governance charter (about 13 KB) stays required by FRAMEWORK.md §III.11.
-    assert total < 22_000, (total, required)
+    assert "AGENT_GOVERNANCE.md`" not in required_part
+    assert total < 15_000, (total, required)
 
 
 def test_safety_obligations_stay_in_required_reading(tmp_path: Path) -> None:
     for mode in ("single-human", "small-team"):
         required_part = _required_part(scaffold(tmp_path, mode))
-        assert "docs/governance/AGENT_GOVERNANCE.md" in required_part
+        assert "docs/governance/AGENT_GOVERNANCE_SUMMARY.md" in required_part
+        assert "at 100% the phase stops" in required_part
         assert "Appendix E" in required_part
         assert "Appendix B" in required_part
         assert "§II.2" in required_part
@@ -179,3 +180,28 @@ def test_safety_obligations_stay_in_required_reading(tmp_path: Path) -> None:
 def test_governed_modes_require_the_covenant_before_work(tmp_path: Path) -> None:
     assert "GIT_OPERATIONS_COVENANT.md" in _required_part(scaffold(tmp_path, "small-team"))
     assert "GIT_OPERATIONS_COVENANT.md" not in _required_part(scaffold(tmp_path, "single-human"))
+
+
+def test_plugin_skills_match_framework() -> None:
+    import build_plugin_skills
+
+    assert build_plugin_skills.main(["--check"]) == 0
+
+
+def test_skill_sections_are_complete_and_skip_fenced_headings() -> None:
+    import build_plugin_skills
+
+    text = (ROOT / "FRAMEWORK.md").read_text(encoding="utf-8")
+    git = build_plugin_skills.extract(text, "### III.8 ")
+    assert git.startswith("### III.8 ") and "### III.9 " not in git
+    strategy = build_plugin_skills.extract(text, "## Part I ")
+    assert "## Vision" in strategy and "## Part II " not in strategy
+
+
+def test_full_charter_is_indexed_for_production_and_high_risk(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    startup = (target / "docs/coordination/AGENT_STARTUP.md").read_text(encoding="utf-8")
+    index = startup.split("## Read when the task needs it")[1]
+    assert "`docs/governance/AGENT_GOVERNANCE.md`" in index
+    assert "high-risk change" in index
+    assert (target / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md").is_file()

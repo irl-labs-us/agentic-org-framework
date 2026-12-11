@@ -572,7 +572,7 @@ policy exception, and emergency containment does not authorize resumed use.
 Adopt this by copying `templates/AGENT_GOVERNANCE_TEMPLATE.md` to
 `docs/governance/AGENT_GOVERNANCE.md`, filling every owner and control field,
 obtaining the named approvals, and adding a pointer to it in the project's
-`AGENTS.md`/`CLAUDE.md`. Every agent in scope reads it before substantive work.
+`AGENTS.md`/`CLAUDE.md`. Every agent in scope reads its one-page summary (`docs/governance/AGENT_GOVERNANCE_SUMMARY.md`) before substantive work, and the full charter before production use, a high-risk change or a policy exception, or whenever the summary does not settle a question. The charter governs where they differ; update the summary with each charter version.
 
 ### III.12 Product lifecycle and phase leadership
 

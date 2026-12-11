@@ -22,6 +22,19 @@ and [OPERATIONS.md](OPERATIONS.md). The evidence-based assessment, specification
 implementation plan and validation for this increment are in
 [Operating maturity](docs/architecture/OPERATING_MATURITY.md).
 
+## Install the Claude Code plugin
+
+The specification is also packaged as a Claude Code plugin whose skills load
+only the part a task needs (`agentic-org:git`, `agentic-org:budget`,
+`agentic-org:debugging` and so on):
+
+```
+/plugin install agentic-org --marketplace irl-labs-us/agentic-org-framework
+```
+
+The skills are generated from `FRAMEWORK.md` by `scripts/build_plugin_skills.py`;
+CI fails when they drift from it.
+
 ## Quick start
 
 Point any capable agent — Claude, GPT, Gemini, whatever you're already using — at this repo and say:

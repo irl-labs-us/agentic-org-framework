@@ -34,6 +34,7 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         "docs/CONTROL_MATRIX.md",
         "docs/coordination/AGENT_STARTUP.md",
         "docs/governance/AGENT_GOVERNANCE.md",
+        "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
         "scripts/framework_config.py",
         "scripts/scaffold_framework.py",
         "scripts/framework_doctor.py",
