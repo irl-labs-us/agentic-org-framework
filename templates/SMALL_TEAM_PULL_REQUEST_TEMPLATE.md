@@ -20,6 +20,17 @@ missing, renamed, misplaced, or inconsistent with the current PR head.
 
 <!-- State the requester-owned outcome, not merely the files changed. -->
 
+<!-- evidence-gate:start -->
+## Evidence gate
+
+<!-- Name the gate in docs/operations/NOW.md that this work serves. Work outside the current gate needs an override approved by the principal; fill all three override lines. -->
+- Serves gate:
+- Override reason:
+- Override approved by:
+- Override date:
+
+<!-- evidence-gate:end -->
+
 ## Coordination and scope
 
 - Mission, issue, or ticket (claimed by):

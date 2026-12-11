@@ -12,6 +12,16 @@
       "status": "checked"
     },
     {
+      "id": "evidence-gate",
+      "module": "evidence_gate",
+      "control": "Current evidence gate and logged overrides",
+      "risk": "Work funded ahead of the evidence the strategy needs next",
+      "owner": "Principal",
+      "evidence": "docs/operations/NOW.md, the pull request's Evidence gate section and the Evidence gate check",
+      "failure": "The check fails a pull request that names neither the current gate nor a principal-approved override",
+      "status": "checked in CI; whether work truly serves the gate is a human judgment"
+    },
+    {
       "id": "repository-readiness",
       "module": [
         "single-human",

@@ -230,6 +230,18 @@ Use a simulation when a team faces a concrete choice and a short rehearsal could
 
 For example, the RoleWise branch rehearsal compared overlapping edits with independent edits. An early integration check surfaced the same two conflicting files sooner. Sequencing the shared edit avoided both conflicts. The open question for a live pair is how much time the second writer spends waiting and how much rework the handoff saves.
 
+### II.10 Evidence gates
+
+The strategy's ordered objectives are gates. Each gate names the evidence that opens the next one, such as a recorded customer session or a measured result. Work that does not serve the current gate waits, however cheap or useful it looks.
+
+1. **One current gate.** `docs/operations/NOW.md` holds a single `Current gate:` line with a short id, the evidence that opens the gate, the strategy objective it serves, the open question and the next three tasks. The principal sets and moves the gate; a pull request cannot move it for itself, because the check reads the gate from the trusted base.
+2. **Every pull request names its gate.** The `## Evidence gate` section states the gate the work serves. The `Evidence gate` check fails a pull request that names neither the current gate nor an override.
+3. **Overrides are the principal's.** Work outside the gate needs an override with a reason, the principal as approver and a date, in the pull request and copied to the override log in `NOW.md`. An agent never writes an override the principal has not given. Security fixes and incident containment are ordinary override reasons, not exceptions to the rule.
+4. **Agents check the gate before starting.** When a request does not serve the current gate, the agent says so and asks the principal before doing the work.
+5. **Review the gate weekly.** The Weekly Portfolio Review (§II.6) reports days at the current gate, overrides since the last review and work merged outside the gate. A gate that stays closed for weeks while overrides accumulate is a strategy question, not an execution one.
+
+The check verifies that each pull request makes a claim. Whether the work truly serves the gate stays a human judgment at merge.
+
 ---
 
 ## Part III — Organizational Structure
@@ -866,10 +878,11 @@ sessions (`one` or `parallel`) separately, as described in III.8.
 3. **Name the Build lanes you actually need** (at minimum Product+Delivery and an independent Assurance function; add Strategic Discovery only when you have a named future decision to research).
 4. **Name your customer-facing value-stream stages**, if the product has direct end users, and assign one accountable owner for the whole journey. If so, also adopt §III.9's customer-feedback and happy-path discipline (`templates/customer-feedback/`) — an internal-only tool can skip this.
 5. **Adopt and approve the Agent Governance Charter** (§III.11): acceptable use, prohibited data/uses, required human review, decision board and escalation, pre-launch/red-team gates, monitoring owners/thresholds/cadence, incident reporting, and outcome audits. Add it to agent startup instructions. No production use proceeds with required fields still `TBD`.
-6. **Write the first Mission Packet** using the lightweight template for a lightweight adoption or Appendix D/full template for solo and multi. Enforce the economic allocation and stop limits from the first piece of work.
-7. **Schedule the Weekly Portfolio Review** (Appendix A) from week one, even with one mission in it; include the governance-monitoring review for any deployed agent.
-8. **Adopt the coordination handshake and evaluation acknowledgement** (Appendix E) as the literal words every agent states before starting work.
-9. **Revisit Part I only when strategy changes; run Part II every week; treat Parts III–VI as the constitution every agent reads before every assignment.**
+6. **Set the first evidence gate** (§II.10) in `docs/operations/NOW.md`: the one piece of evidence the strategy's first objective needs.
+7. **Write the first Mission Packet** using the lightweight template for a lightweight adoption or Appendix D/full template for solo and multi. Enforce the economic allocation and stop limits from the first piece of work.
+8. **Schedule the Weekly Portfolio Review** (Appendix A) from week one, even with one mission in it; include the governance-monitoring review for any deployed agent.
+9. **Adopt the coordination handshake and evaluation acknowledgement** (Appendix E) as the literal words every agent states before starting work.
+10. **Revisit Part I only when strategy changes; run Part II every week; treat Parts III–VI as the constitution every agent reads before every assignment.**
 
 ---
 
@@ -878,6 +891,9 @@ sessions (`one` or `parallel`) separately, as described in III.8.
 ```markdown
 Week ending / Reviewers (CEO + Strategy Lead) / Strategy version
 Available allocation before review / Committed unspent / Uncommitted after review
+
+## Evidence gate (§II.10)
+Current gate / days at this gate / overrides since last review / work merged outside the gate / move, keep or revise the gate
 
 ## Portfolio table
 | Mission | Funded phase | Decision unlocked | Approved cap | Actual/estimated spend | % used | Corrective attempts | User-reachable evidence | Blocker | Disposition + next cap |

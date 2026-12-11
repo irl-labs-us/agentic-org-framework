@@ -1,3 +1,25 @@
+# Upgrading to the evidence gate
+
+The `evidence_gate` module is on by default, including for configurations that
+omit it. Rerunning the scaffold installs `docs/operations/NOW.md` (seed-once, so
+owner edits are kept), `scripts/check_evidence_gate.py` and
+`.github/workflows/evidence-gate.yml`, and adds an `## Evidence gate` section to
+the generated pull-request template.
+
+After applying:
+
+1. Set `Current gate:` in `docs/operations/NOW.md` to a short id and describe the
+   evidence that opens it. Until a gate is set, every pull request needs an
+   override approved by the principal.
+2. Merge the adoption pull request with an override (reason: adopting the
+   evidence gate). The workflow skips its check until the checker exists on the
+   base branch.
+3. Optionally add `Evidence gate` to the base branch's required status checks.
+
+To opt out, set `"evidence_gate": false` under `modules` in `.agentic-org.json`
+and rerun the scaffold. The section, workflow and checker are then not
+generated; remove previously installed copies yourself.
+
 # Upgrading to operational framework 0.2
 
 Review changes against the installed source version and keep a Git commit or
