@@ -386,7 +386,7 @@ def test_ledger_checks_format_and_flags_obvious_non_customers(tmp_path: Path) ->
     out = doctor(target)
     # A label screen cannot tell a cafe named Claude's from the assistant: it asks a person to review.
     assert "2 customer observation(s) passed" in out and "ERROR: evidence ledger" not in out
-    assert "[review] evidence ledger row 3: \"Claude's cafe owner\"" in out
+    assert "[review] evidence ledger row 3: source \"Claude's cafe owner\"" in out
     for row in (
         "| 2026-12-11 | Build chat with the principal | Asked for a map | Map | Build it | Ship |",
         "| 2026-13-45 | Customer B | Said x@y.com | Map | None | None |",
@@ -394,7 +394,7 @@ def test_ledger_checks_format_and_flags_obvious_non_customers(tmp_path: Path) ->
     ):
         _ledger_row(target, row)
     out = doctor(target)
-    assert "[review] evidence ledger row 4: 'Build chat with the principal'" in out
+    assert "[review] evidence ledger row 4: source 'Build chat with the principal'" in out
     assert "row 5: date must be a real YYYY-MM-DD date" in out and "row 5: contains an email address" in out
     assert "row 6: needs all six fields" in out
 
@@ -405,3 +405,24 @@ def test_ledger_ignores_other_tables(tmp_path: Path) -> None:
     ledger.write_text(ledger.read_text(encoding="utf-8") + "\n## Glossary\n\n| Term | Meaning |\n| --- | --- |\n| Journey | A path |\n", encoding="utf-8")
     out = doctor(target)
     assert "evidence ledger row" not in out and "0 customer observation(s)" in out
+
+
+@pytest.mark.parametrize("allocation,spent,expected", [
+    ("$9", "$8.10", "[stop] budget: $8.10 of $9.00 entered (90%)"),
+    ("$100", "$29", "(29%)"),
+    ("$100", "$57", "(57%): report progress"),
+])
+def test_budget_checkpoints_compare_exact_cents(tmp_path: Path, allocation: str, spent: str, expected: str) -> None:
+    target = scaffold(tmp_path, "single-human")
+    _set_budget(target, allocation, spent)
+    assert expected in doctor(target)
+
+
+def test_ledger_rejects_compact_dates_and_split_tables(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    _ledger_row(target, "| 20261210 | Customer A | Compared sites | Map | Keep | None |")
+    ledger = target / "docs/operations/EVIDENCE_LEDGER.md"
+    ledger.write_text(ledger.read_text(encoding="utf-8") + "\n| 2026-12-11 | Customer B | Shared | Map | Keep | None |\n", encoding="utf-8")
+    out = doctor(target)
+    assert "row 1: date must be a real YYYY-MM-DD date" in out
+    assert "table rows after a blank line are not checked" in out

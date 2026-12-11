@@ -124,10 +124,10 @@ BUDGET_KEYS = ("Allocation", "Spent to date")
 DOLLARS = re.compile(r"^\$?[ \t]*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(\.[0-9]{1,2})?[ \t]*(?:USD)?[ \t]*(?:\(.*\))?$")
 UNSET_VALUES = {"not yet set", "not yet entered", ""}
 CHECKPOINTS = (
-    (1.00, "the phase has stopped; only explicit reauthorization resumes it"),
-    (0.90, "stop substantive work; only a pre-authorized verification step may continue"),
-    (0.75, "freeze scope and choose complete, narrow, disable or hand off"),
-    (0.50, "report progress, evidence, remaining uncertainty and a forecast"),
+    (100, "the phase has stopped; only explicit reauthorization resumes it"),
+    (90, "stop substantive work; only a pre-authorized verification step may continue"),
+    (75, "freeze scope and choose complete, narrow, disable or hand off"),
+    (50, "report progress, evidence, remaining uncertainty and a forecast"),
 )
 
 
@@ -151,7 +151,7 @@ def _diagnose_budget(now_text: str, notes: list[str]) -> None:
         for key in BUDGET_KEYS:
             if line.startswith(f"- {key}:"):
                 raw[key].append(line.split(":", 1)[1].strip())
-    values: dict[str, float | None] = {}
+    values: dict[str, int | None] = {}  # whole cents, so checkpoints compare exactly
     for key, found in raw.items():
         if len(found) > 1:
             notes.append(f"[unconfigured] budget: {key} appears {len(found)} times in the ## Budget block; keep one")
@@ -164,20 +164,20 @@ def _diagnose_budget(now_text: str, notes: list[str]) -> None:
         if not match:
             notes.append(f"[unconfigured] budget: could not read {key} {value!r} as US dollars, such as $1,200.50")
             return
-        values[key] = float(match.group(1).replace(",", "") + (match.group(2) or ""))
+        cents = (match.group(2) or ".00")[1:].ljust(2, "0")
+        values[key] = int(match.group(1).replace(",", "")) * 100 + int(cents)
     allocation, spent = values.get("Allocation"), values.get("Spent to date")
     if not allocation:
         notes.append("[unconfigured] budget: set a dollar allocation above zero in docs/operations/NOW.md; no mission starts without one")
         return
     if spent is None:
-        notes.append(f"[checked] budget: ${allocation:,.2f} allocated; no spend entered yet")
+        notes.append(f"[checked] budget: ${allocation / 100:,.2f} allocated; no spend entered yet")
         return
-    share = spent / allocation
-    action = next((text for limit, text in CHECKPOINTS if share >= limit), None)
-    status = "[stop]" if share >= 0.90 else "[checked]"
-    shown = int(share * 100)  # floor, so the shown share agrees with the checkpoint
+    action = next((text for limit, text in CHECKPOINTS if spent * 100 >= limit * allocation), None)
+    status = "[stop]" if spent * 100 >= 90 * allocation else "[checked]"
+    shown = spent * 100 // allocation  # floor, so the shown share agrees with the checkpoint
     notes.append(
-        f"{status} budget: ${spent:,.2f} of ${allocation:,.2f} entered ({shown}%)" + (f": {action}" if action else "")
+        f"{status} budget: ${spent / 100:,.2f} of ${allocation / 100:,.2f} entered ({shown}%)" + (f": {action}" if action else "")
         + " (reported from NOW.md; the doctor does not enforce budgets)"
     )
 
@@ -186,7 +186,7 @@ def _diagnose_budget(now_text: str, notes: list[str]) -> None:
 # decides whether a source is a real customer, so a label match is a note to review.
 NOT_A_CUSTOMER = re.compile(
     r"build[ -]?chat|\bthe principal\b|product owner|\b(?:ai|coding|build) agents?\b|\bclaude\b|\bcodex\b|"
-    r"chatgpt|\bgpt\b|gemini|\bllm\b|synthetic|simulat|persona|role-?play|rehears|desk test|dogfood|"
+    r"chatgpt|ai-generated|\bgpt\b|gemini|\bllm\b|synthetic|simulat|persona|role-?play|rehears|desk test|dogfood|"
     r"\binternal\b|team member|\bfounder\b|\btest user\b|\bqa\b|\(me\)|^me$",
     re.I,
 )
@@ -223,6 +223,8 @@ def _diagnose_ledger(text: str, notes: list[str], errors: list[str]) -> None:
             errors.append(f"{where}: needs all six fields (date, source, what they did or said, journey, decision, next step)")
             continue
         try:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", cells[0]):
+                raise ValueError(cells[0])
             date.fromisoformat(cells[0])
         except ValueError:
             problems.append("date must be a real YYYY-MM-DD date")
@@ -230,20 +232,33 @@ def _diagnose_ledger(text: str, notes: list[str], errors: list[str]) -> None:
             problems.append("contains an email address; anonymize it")
         for problem in problems:
             errors.append(f"{where}: {problem}")
-        if NOT_A_CUSTOMER.search(cells[1]) or re.search(r"rehears|simulat|synthetic|persona", cells[2], re.I):
+        flagged = (
+            f"source {cells[1]!r}" if NOT_A_CUSTOMER.search(cells[1])
+            else f"what they did or said {cells[2]!r}" if re.search(r"rehears|simulat|synthetic|persona", cells[2], re.I)
+            else None
+        )
+        if flagged:
             notes.append(
-                f"[review] {where}: {cells[1]!r} looks like a non-customer source; if no real customer produced it, "
+                f"[review] {where}: {flagged} suggests a non-customer; if no real customer produced it, "
                 "move it to docs/operations/DECISIONS.md"
             )
         elif not problems:
             valid += 1
+    end = start + 1 + sum(1 for _ in _raw_table(lines, start + 1))
+    if any(line.lstrip().startswith("|") for line in lines[end:]):
+        errors.append("evidence ledger: table rows after a blank line are not checked; keep the ledger one table")
     notes.append(f"[checked] evidence ledger: {valid} customer observation(s) passed the format and label checks")
 
 
-def _table_rows(lines: list[str], index: int):
+def _raw_table(lines: list[str], index: int):
     for line in lines[index:]:
         if not line.lstrip().startswith("|"):
             return
+        yield line
+
+
+def _table_rows(lines: list[str], index: int):
+    for line in _raw_table(lines, index):
         if set(line.replace("|", "").strip()) <= {"-", " ", ":"}:
             continue
         yield line
