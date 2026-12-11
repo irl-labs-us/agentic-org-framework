@@ -38,6 +38,7 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         "scripts/scaffold_framework.py",
         "scripts/framework_doctor.py",
         "scripts/check_pr_readiness.py",
+        ".github/workflows/product-checks.yml",
         "scripts/operating_records.py",
         "scripts/operating_review.py",
         "scripts/run_evaluations.py",
@@ -98,6 +99,21 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
     return paths
 
 
+def _diagnose_gate(now_path: Path, notes: list[str], errors: list[str], gate_checker) -> None:
+    now_text = now_path.read_text(encoding="utf-8")
+    gates = gate_checker.GATE_LINE.findall(now_text)
+    if len(gates) == 1 and gates[0].strip().casefold() in gate_checker.UNSET:
+        notes.append(
+            "[unconfigured] evidence gate: docs/operations/NOW.md names no current gate; "
+            "every pull request needs a principal-approved override until the owner sets one"
+        )
+        return
+    try:
+        notes.append(f"[checked] evidence gate: current gate {gate_checker.current_gate(now_text)}")
+    except gate_checker.GateError as exc:
+        errors.append(f"docs/operations/NOW.md: {exc}")
+
+
 def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     notes = [
@@ -117,20 +133,18 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
 
     now_path = root / "docs/operations/NOW.md"
     if config.modules.evidence_gate and now_path.is_file():
-        from check_evidence_gate import UNSET, GATE_LINE, GateError, current_gate
-
-        now_text = now_path.read_text(encoding="utf-8")
-        gates = GATE_LINE.findall(now_text)
-        if len(gates) == 1 and gates[0].strip().casefold() in UNSET:
-            notes.append(
-                "[unconfigured] evidence gate: docs/operations/NOW.md names no current gate; "
-                "every pull request needs a principal-approved override until the owner sets one"
-            )
-        else:
-            try:
-                notes.append(f"[checked] evidence gate: current gate {current_gate(now_text)}")
-            except GateError as exc:
-                errors.append(f"docs/operations/NOW.md: {exc}")
+        try:
+            import check_evidence_gate as gate_checker
+        except ImportError:
+            gate_checker = None  # reported above as a missing required file
+        if gate_checker is not None:
+            _diagnose_gate(now_path, notes, errors, gate_checker)
+    product_checks = root / ".github/workflows/product-checks.yml"
+    if product_checks.is_file() and "# product-checks: not configured" in product_checks.read_text(encoding="utf-8"):
+        notes.append(
+            "[unconfigured] product checks: replace the configuration step in "
+            ".github/workflows/product-checks.yml with the product's test and lint commands"
+        )
 
     git_root = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
@@ -289,6 +303,36 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
     return errors, notes
 
 
+def _require_checks(
+    config: FrameworkConfig, branch: str, required: list[str], errors: list[str], notes: list[str]
+) -> None:
+    result = subprocess.run(
+        ["gh", "api", f"repos/{config.repository.slug}/branches/{branch}/protection"],
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    if result.returncode:
+        errors.append(
+            f"{branch} has no readable branch protection ({result.stderr.strip()}); "
+            f"require status check(s): {', '.join(required)}"
+        )
+        return
+    try:
+        checks = json.loads(result.stdout).get("required_status_checks") or {}
+    except json.JSONDecodeError:
+        errors.append(f"GitHub returned invalid branch protection data for {branch}")
+        return
+    contexts = set(checks.get("contexts") or [])
+    contexts.update(item.get("context") for item in checks.get("checks") or [] if item.get("context"))
+    missing = [name for name in required if name not in contexts]
+    if missing:
+        errors.append(f"{branch} does not require status check(s): {', '.join(missing)}")
+    else:
+        notes.append(f"[enforced] GitHub protection: {branch} requires {', '.join(required)}")
+
+
 def diagnose_github(config: FrameworkConfig) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     notes: list[str] = []
@@ -296,6 +340,8 @@ def diagnose_github(config: FrameworkConfig) -> tuple[list[str], list[str]]:
         notes.append(
             "[manual] single-human operator mode: no Git governance status check or lease ledger required"
         )
+        required = ["Product checks"] + (["Evidence gate"] if config.modules.evidence_gate else [])
+        _require_checks(config, config.repository.integration_branch, required, errors, notes)
         return errors, notes
     if config.small_team_mode:
         notes.append(

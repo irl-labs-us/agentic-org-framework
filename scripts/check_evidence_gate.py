@@ -31,7 +31,8 @@ GATE_LINE = re.compile(r"^Current gate:[ \t]*(?P<gate>.*?)[ \t]*$", re.MULTILINE
 GATE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
 UNSET = {"", "unset", "none", "tbd", "n/a"}
 FIELD = re.compile(r"^[-*][ \t]+(?P<name>[^:]+):[ \t]*(?P<value>.*)$")
-DECORATION = " \t`*_"
+DECORATION = " \t`*"
+CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 FIELDS = ("serves gate", "override reason", "override approved by", "override date")
 
@@ -67,14 +68,16 @@ def current_gate(now_text: str) -> str:
 
 def _meaningful(value: str) -> str:
     value = value.strip(DECORATION)
-    if value.casefold() in UNSET or (value.startswith("<") and value.endswith(">")):
+    if len(value) > 2 and value.startswith("_") and value.endswith("_"):
+        value = value[1:-1].strip()
+    if value.casefold() in UNSET or set(value) <= {"_"} or (value.startswith("<") and value.endswith(">")):
         return ""
     return value
 
 
 def section_fields(body: str) -> dict[str, str]:
     text = COMMENT.sub("", body.replace("\r\n", "\n").replace("\r", "\n"))
-    if "<!--" in text:
+    if "<!--" in CODE.sub("", text):
         raise GateError(
             "pull-request body has an unclosed '<!--' comment, which hides the text "
             "after it from reviewers; close or remove it"
