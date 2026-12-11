@@ -668,21 +668,44 @@ def _import_pattern(path: str) -> re.Pattern[str]:
     return re.compile("|".join(alternatives))
 
 
-def blocked_removals(target: Path, changes: list[PlannedChange]) -> list[tuple[str, str]]:
-    """Runnable scripts a planned removal would take away from CI, a build file or remaining code."""
+# Workflows earlier framework versions installed; removing one of these is a framework decision.
+RETIRED_WORKFLOWS = {"template-quality.yml", "feature-pr-manifest-sync.yml", "release-pr-sync.yml",
+                     "operating-review.yml", "operating-evidence.yml"}
 
-    removed = {change.path for change in changes if change.action == "remove"}
+
+def _framework_workflow_names() -> set[str]:
+    source = Path(__file__).resolve().parents[1]
+    shipped = {path.name for folder in (".github/workflows", "templates/github-workflows")
+               for path in (source / folder).glob("*.y*ml")}
+    return shipped | RETIRED_WORKFLOWS
+
+
+def blocked_removals(
+    target: Path, changes: list[PlannedChange], allowed: frozenset[str] | set[str] = frozenset()
+) -> list[tuple[str, str]]:
+    """Active workflows, and scripts still used by CI, build files or remaining code, that a removal would take."""
+
+    removed = {change.path for change in changes if change.action == "remove"} - set(allowed)
+    blocked = [
+        (path, "an active workflow the framework never shipped, so it is the product's own; "
+               "keep it with --preserve-existing PATH, or confirm removal with --allow-remove PATH")
+        for path in sorted(removed)
+        if path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))
+        and Path(path).name not in _framework_workflow_names()
+    ]
+    # A blocked workflow stays, so the scripts it runs still count as used.
+    removed -= {path for path, _ in blocked}
     guarded = sorted(
         path for path in removed
         if path.startswith("scripts/") and path.endswith((".py", ".sh")) and Path(path).name != "__init__.py"
     )
     if not guarded:
-        return []
+        return blocked
     uses = [(where, text) for where, text in _uses(target) if where not in removed]
-    blocked = []
     for path in guarded:
         by_path = re.compile(rf"(?<![\w./-]){re.escape(path)}(?![\w.])")
-        by_file = re.compile(rf"(?<![\w./-]){re.escape(Path(path).name)}(?![\w.])")
+        # A trusted-base checkout runs it as e.g. trusted-policy/scripts/x.py, so allow a leading folder.
+        by_file = re.compile(rf"(?<![\w.-]){re.escape(Path(path).name)}(?![\w.])")
         by_import = _import_pattern(path)
         users = [
             where for where, text in uses
@@ -708,8 +731,9 @@ def apply_changes(
     changes: list[PlannedChange],
     hashes: dict[str, str],
     source_info: dict[str, str | None] | None = None,
+    allowed: frozenset[str] | set[str] = frozenset(),
 ) -> None:
-    blocked = blocked_removals(target, changes)
+    blocked = blocked_removals(target, changes, allowed)
     if blocked:
         raise FrameworkConfigError(
             "refusing to remove file(s) still in use: " + "; ".join(f"{path} ({reason})" for path, reason in blocked)
@@ -757,6 +781,13 @@ def main() -> None:
         metavar="PATH",
         help="Keep an existing required file human-owned; repeat for multiple paths",
     )
+    parser.add_argument(
+        "--allow-remove",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="Confirm removing a file the guard reports as BLOCKED; repeat for multiple paths",
+    )
     args = parser.parse_args()
     target = args.target.expanduser().resolve()
     source = Path(__file__).resolve().parent.parent
@@ -776,12 +807,13 @@ def main() -> None:
             bootstrap_hashes=canonical_bootstrap_hashes(source, config),
             preserve_existing=set(args.preserve_existing),
         )
-        blocked = dict(blocked_removals(target, changes))
+        allowed = set(args.allow_remove)
+        blocked = dict(blocked_removals(target, changes, allowed))
         for change in changes:
             action = "BLOCKED" if change.path in blocked else change.action.upper()
             print(f"{action:9} {change.path}" + (f"  ({blocked[change.path]})" if change.path in blocked else ""))
         if args.apply:
-            apply_changes(target, changes, hashes, specification_source(source, target))
+            apply_changes(target, changes, hashes, specification_source(source, target), allowed)
             print(f"APPLIED: {sum(c.action in {'create', 'update', 'remove'} for c in changes)} change(s)")
             install_hooks(target)
         else:

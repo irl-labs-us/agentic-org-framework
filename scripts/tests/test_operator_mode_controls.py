@@ -486,6 +486,7 @@ def test_scaffold_refuses_to_remove_a_script_ci_still_runs(tmp_path: Path) -> No
     ("scripts/tests/test_mine.py", "import scripts.operating_records\n"),
     (".github/workflows/x.yml", "run: python -m scripts.operating_review\n"),
     (".github/workflows/x.yml", "run: cd scripts && python operating_review.py\n"),
+    (".github/workflows/x.yml", "run: python3 -I trusted-policy/scripts/operating_review.py\n"),
     ("tools/run.sh", "python scripts/operating_review.py\n"),
 ])
 def test_guard_sees_indirect_uses(tmp_path: Path, use: tuple[str, str]) -> None:
@@ -538,3 +539,20 @@ def test_guard_sees_qualified_package_imports(tmp_path: Path) -> None:
     for text in ("from conformance.fixtures import X\n", "from conformance import protocol, fixtures\n"):
         (target / "tests/test_x.py").write_text(text, encoding="utf-8")
         assert scaffold_framework.blocked_removals(target, changes), text
+
+
+def test_guard_blocks_removing_an_active_workflow_and_its_scripts(tmp_path: Path) -> None:
+    import scaffold_framework
+
+    target = _with_modules(tmp_path, operating_records=True)
+    (target / ".github/workflows/guard.yml").write_text("run: python scripts/verify_x.py\n", encoding="utf-8")
+    (target / "scripts/verify_x.py").write_text("print(1)\n", encoding="utf-8")
+    changes = [scaffold_framework.PlannedChange("remove", path)
+               for path in (".github/workflows/guard.yml", "scripts/verify_x.py")]
+    blocked = dict(scaffold_framework.blocked_removals(target, changes))
+    assert set(blocked) == {".github/workflows/guard.yml", "scripts/verify_x.py"}
+    assert "--allow-remove" in blocked[".github/workflows/guard.yml"]
+    framework_owned = [scaffold_framework.PlannedChange("remove", ".github/workflows/template-quality.yml")]
+    assert scaffold_framework.blocked_removals(target, framework_owned) == []
+    allowed = {".github/workflows/guard.yml", "scripts/verify_x.py"}
+    assert scaffold_framework.blocked_removals(target, changes, allowed) == []

@@ -22,7 +22,11 @@ reference, or keep the file as your own with `--preserve-existing`. A retired
 framework test (under `scripts/tests/`) depends on framework files the upgrade
 removes, so delete the CI step that runs it rather than keeping it.
 `BLOCKED` lines can appear in rounds: keeping one file can reveal another it
-imports, so rerun the dry run until none remain.
+imports, so rerun the dry run until none remain. Removing an active workflow
+the framework never shipped (one your repository added, even if an earlier
+scaffold recorded it as generated) is also `BLOCKED`, since that can drop a
+required check or gate: keep it with `--preserve-existing PATH`, or confirm removal with
+`--allow-remove PATH`. The scripts a blocked workflow runs stay protected.
 
 Your `records.json` and `review-config.json` are seed-once and never removed,
 though the manifest no longer lists them. `docs/operations/CURRENT_CONTEXT.md`
