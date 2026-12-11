@@ -102,3 +102,30 @@ def test_italic_value_is_unwrapped_and_lone_underscore_is_empty() -> None:
     assert gate.check(NOW, "## Evidence gate\n- Serves gate: _G1_\n").gate == "G1"
     with pytest.raises(gate.GateError, match="names no gate"):
         gate.check(NOW, "## Evidence gate\n- Serves gate: _\n")
+
+
+def test_triple_backticks_cannot_hide_an_override() -> None:
+    body = (
+        "## Evidence gate\n\n- Serves gate: G9\nsee ```x\n<!--\n- Override reason: hidden\n"
+        "- Override approved by: Owner\n- Override date: 2026-12-11\n```\n"
+    )
+    with pytest.raises(gate.GateError, match="unclosed"):
+        gate.check(NOW, body, principal="Owner")
+
+
+def test_comment_opener_inside_a_fenced_block_is_allowed() -> None:
+    for fence in ("```", "~~~~"):
+        body = f"## Evidence gate\n\n- Serves gate: G1\n\n{fence}\n<!--\n{fence}\n"
+        assert gate.check(NOW, body).gate == "G1"
+
+
+def test_inline_comment_opener_mid_line_renders_as_text() -> None:
+    assert gate.check(NOW, "## Evidence gate\n- Serves gate: G1\nsee <!-- here\n").gate == "G1"
+
+
+def test_doctor_warns_when_product_checks_job_is_misnamed(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    (target / ".github/workflows/product-checks.yml").write_text(
+        "name: CI\njobs:\n  test:\n    runs-on: ubuntu-latest\n", encoding="utf-8"
+    )
+    assert "no job in .github/workflows/product-checks.yml is named" in doctor(target)

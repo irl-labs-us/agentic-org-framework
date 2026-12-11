@@ -140,11 +140,18 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         if gate_checker is not None:
             _diagnose_gate(now_path, notes, errors, gate_checker)
     product_checks = root / ".github/workflows/product-checks.yml"
-    if product_checks.is_file() and "# product-checks: not configured" in product_checks.read_text(encoding="utf-8"):
-        notes.append(
-            "[unconfigured] product checks: replace the configuration step in "
-            ".github/workflows/product-checks.yml with the product's test and lint commands"
-        )
+    if product_checks.is_file():
+        product_text = product_checks.read_text(encoding="utf-8")
+        if "# product-checks: not configured" in product_text:
+            notes.append(
+                "[unconfigured] product checks: replace the configuration step in "
+                ".github/workflows/product-checks.yml with the product's test and lint commands"
+            )
+        elif not re.search(r"^\s*name:\s*[\"']?Product checks[\"']?\s*$", product_text, re.MULTILINE):
+            notes.append(
+                "[warning] product checks: no job in .github/workflows/product-checks.yml is named "
+                "'Product checks', so a required status check of that name never reports"
+            )
 
     git_root = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--show-toplevel"],

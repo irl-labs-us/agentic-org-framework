@@ -9,28 +9,37 @@ After applying the scaffold:
 
 1. Replace the configuration step in `.github/workflows/product-checks.yml`
    with the product's test and lint commands. Until then the check fails on
-   purpose, and `framework_doctor.py` reports it as unconfigured.
+   purpose, and `framework_doctor.py` reports it as unconfigured. An existing
+   file at that path is kept; its job must be named `Product checks`, or a
+   required check of that name never reports.
 2. Protect the integration branch so `Product checks` and `Evidence gate` must
    pass before merge, for example:
 
    ```sh
    gh api -X PUT repos/OWNER/REPO/branches/BRANCH/protection --input - <<'JSON'
    {"required_status_checks": {"strict": false, "contexts": ["Product checks", "Evidence gate"]},
-    "enforce_admins": false, "required_pull_request_reviews": null, "restrictions": null}
+    "enforce_admins": true, "required_pull_request_reviews": null, "restrictions": null}
    JSON
    python3 scripts/framework_doctor.py --repo . --github
    ```
 
+   `enforce_admins: true` keeps an agent running with an admin token from
+   merging past failing checks. Branch protection does not limit who merges;
+   that stays the principal's job by agreement.
+
 3. If the repository inherited the covenant from the GitHub template, remove
    what single-human mode no longer uses: `.github/workflows/git-governance.yml`,
    `docs/coordination/GIT_OPERATIONS_COVENANT.md`,
-   `scripts/check_git_governance.py`, `scripts/refresh_pr_review.py`,
+   `scripts/check_git_governance.py`, `scripts/create_feature_worktree.py`,
+   `scripts/create_release_pr.py`, `scripts/refresh_pr_review.py`,
    `scripts/governance_preflight.py`, `.githooks/pre-push` and the preflight
    hook entries in `.claude/settings.json`; then run
    `git config --unset core.hooksPath` in each clone. Remove `Git operations
    covenant` and `Independent review` from required checks if they were set.
    The doctor already reports an inherited covenant workflow as an error in
-   single-human mode.
+   single-human mode. If the scaffold reports `CONFLICT` for
+   `scripts/refresh_pr_review.py` because the installed copy was edited,
+   delete it and rerun the scaffold.
 
 High-risk changes still get a fresh-context review before push, recorded on
 the pull request's `Independent review, when high risk` line.
