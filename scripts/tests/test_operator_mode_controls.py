@@ -554,5 +554,5 @@ def test_guard_blocks_removing_an_active_workflow_and_its_scripts(tmp_path: Path
     assert "--allow-remove" in blocked[".github/workflows/guard.yml"]
     framework_owned = [scaffold_framework.PlannedChange("remove", ".github/workflows/template-quality.yml")]
     assert scaffold_framework.blocked_removals(target, framework_owned) == []
-    allowed = {".github/workflows/guard.yml", "scripts/verify_x.py"}
-    assert scaffold_framework.blocked_removals(target, changes, allowed) == []
+    # Allowing the workflow's removal also frees the script only it ran.
+    assert scaffold_framework.blocked_removals(target, changes, {".github/workflows/guard.yml"}) == []

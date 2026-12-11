@@ -685,7 +685,8 @@ def blocked_removals(
 ) -> list[tuple[str, str]]:
     """Active workflows, and scripts still used by CI, build files or remaining code, that a removal would take."""
 
-    removed = {change.path for change in changes if change.action == "remove"} - set(allowed)
+    planned = {change.path for change in changes if change.action == "remove"}
+    removed = planned - set(allowed)
     blocked = [
         (path, "an active workflow the framework never shipped, so it is the product's own; "
                "keep it with --preserve-existing PATH, or confirm removal with --allow-remove PATH")
@@ -701,7 +702,9 @@ def blocked_removals(
     )
     if not guarded:
         return blocked
-    uses = [(where, text) for where, text in _uses(target) if where not in removed]
+    # Every planned removal that is not blocked will be gone, including allowed ones.
+    gone = planned - {path for path, _ in blocked}
+    uses = [(where, text) for where, text in _uses(target) if where not in gone]
     for path in guarded:
         by_path = re.compile(rf"(?<![\w./-]){re.escape(path)}(?![\w.])")
         # A trusted-base checkout runs it as e.g. trusted-policy/scripts/x.py, so allow a leading folder.
@@ -721,7 +724,7 @@ def blocked_removals(
             fix = ("a retired framework test that depends on files this upgrade removes; "
                    "delete the step that runs it rather than keeping the file")
         else:
-            fix = "the framework no longer ships it; remove the reference, or keep it as your own with --preserve-existing"
+            fix = "this framework does not ship it; remove the reference, or keep it as your own with --preserve-existing"
         blocked.append((path, f"used by {', '.join(sorted(users)[:3])}; {fix}"))
     return blocked
 
