@@ -508,3 +508,33 @@ def test_guard_ignores_comments_and_lookalikes(tmp_path: Path, text: str) -> Non
     (target / ".github/workflows/x.yml").write_text(text, encoding="utf-8")
     changes = [scaffold_framework.PlannedChange("remove", path) for path in scaffold_framework.OPERATING_RECORDS]
     assert scaffold_framework.blocked_removals(target, changes) == []
+
+
+@pytest.mark.parametrize("use", [
+    ("backend/tests/test_x.py", "from fixtures.synthetic_personas import P\n"),
+    (".github/workflows/x.yml", "paths-ignore: [README.md]\n"),
+    (".github/workflows/x.yml", "run: echo hi  # was python scripts/operating_review.py\n"),
+    (".venv/lib/site-packages/x/fixtures.py", "import fixtures\n"),
+])
+def test_guard_ignores_unrelated_names_and_virtualenvs(tmp_path: Path, use: tuple[str, str]) -> None:
+    import scaffold_framework
+
+    target = _with_modules(tmp_path, operating_records=True, conformance=True)
+    where, text = use
+    (target / where).parent.mkdir(parents=True, exist_ok=True)
+    (target / where).write_text(text, encoding="utf-8")
+    removing = [*scaffold_framework.CONFORMANCE, *scaffold_framework.OPERATING_RECORDS,
+                "scripts/tests/test_conformance.py"]
+    changes = [scaffold_framework.PlannedChange("remove", path) for path in removing]
+    assert scaffold_framework.blocked_removals(target, changes) == [], use
+
+
+def test_guard_sees_qualified_package_imports(tmp_path: Path) -> None:
+    import scaffold_framework
+
+    target = _with_modules(tmp_path, conformance=True)
+    (target / "tests").mkdir()
+    changes = [scaffold_framework.PlannedChange("remove", "scripts/conformance/fixtures.py")]
+    for text in ("from conformance.fixtures import X\n", "from conformance import protocol, fixtures\n"):
+        (target / "tests/test_x.py").write_text(text, encoding="utf-8")
+        assert scaffold_framework.blocked_removals(target, changes), text

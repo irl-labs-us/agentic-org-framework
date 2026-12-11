@@ -44,7 +44,7 @@ def _note_framework_version(root: Path, notes: list[str]) -> None:
         )
 
 
-def _diagnose_disabled_modules(root: Path, config: FrameworkConfig, errors: list[str]) -> None:
+def _diagnose_disabled_modules(root: Path, config: FrameworkConfig, errors: list[str], notes: list[str]) -> None:
     """Report what an upgrade from this framework would refuse to remove because something still uses it."""
 
     from scaffold_framework import blocked_removals, desired_files, plan_changes
@@ -52,7 +52,8 @@ def _diagnose_disabled_modules(root: Path, config: FrameworkConfig, errors: list
     source = Path(__file__).resolve().parents[1]
     try:
         changes, _ = plan_changes(root, desired_files(source, config))
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        notes.append(f"[unchecked] could not plan an upgrade to check for scripts still in use: {exc}")
         return
     for path, reason in blocked_removals(root, changes):
         errors.append(f"upgrade would remove {path}, which is still in use: {reason}")
@@ -325,7 +326,7 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
     if ledger.is_file():
         _diagnose_ledger(ledger.read_text(encoding="utf-8"), notes, errors)
     _note_framework_version(root, notes)
-    _diagnose_disabled_modules(root, config, errors)
+    _diagnose_disabled_modules(root, config, errors, notes)
     summary = root / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md"
     if summary.is_file() and "Charter version summarized: [version]" in summary.read_text(encoding="utf-8"):
         notes.append(

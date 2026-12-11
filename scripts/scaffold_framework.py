@@ -612,47 +612,94 @@ MODULE_OF = {
 }
 
 
+SKIP_DIRS = {".git", ".venv", "venv", "env", "node_modules", "site-packages", "__pycache__", "build", "dist"}
+SCANNED = re.compile(r"(^|/)(\.github/.*\.ya?ml|Makefile|[^/]*\.mk|[^/]*\.sh|[^/]*\.py|pyproject\.toml)$")
+
+
+def _candidate_files(target: Path) -> list[str]:
+    """Tracked and untracked-but-not-ignored files, so virtualenvs and caches are never read."""
+
+    listed = subprocess.run(
+        ["git", "-C", str(target), "ls-files", "-co", "--exclude-standard"],
+        capture_output=True, text=True,
+    )
+    if listed.returncode == 0 and listed.stdout:
+        names = listed.stdout.splitlines()
+    else:
+        names = [
+            path.relative_to(target).as_posix() for path in target.rglob("*")
+            if path.is_file() and not SKIP_DIRS.intersection(path.relative_to(target).parts)
+        ]
+    return [name for name in names if SCANNED.search(name) and not SKIP_DIRS.intersection(name.split("/"))]
+
+
 def _uses(target: Path) -> list[tuple[str, str]]:
-    """(where, text) for CI, build and remaining Python files that could run or import a script."""
+    """(where, text) for CI, build and Python files that could run or import a script, comments removed."""
 
     found: list[tuple[str, str]] = []
-    patterns = (".github/**/*.yml", ".github/**/*.yaml", "Makefile", "*.mk", "**/*.sh", "**/*.py", "pyproject.toml")
-    seen: set[Path] = set()
-    for pattern in patterns:
-        for path in target.glob(pattern):
-            if path in seen or not path.is_file() or ".git/" in path.as_posix() or "node_modules" in path.parts:
+    for name in _candidate_files(target):
+        path = target / name
+        if not path.is_file():
+            continue
+        kept = []
+        for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.lstrip().startswith("#"):
                 continue
-            seen.add(path)
-            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
-            text = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
-            found.append((path.relative_to(target).as_posix(), text))
+            if not name.endswith(".py"):
+                line = re.split(r"\s#", line, maxsplit=1)[0]
+            kept.append(line)
+        found.append((name, "\n".join(kept)))
     return found
 
 
-def blocked_removals(target: Path, changes: list[PlannedChange]) -> list[tuple[str, str]]:
-    """Scripts a planned removal would take away from CI, a build file or remaining code."""
+def _import_pattern(path: str) -> re.Pattern[str]:
+    """Imports of the module itself: by bare name for a top-level script, qualified inside a package."""
 
-    removing = [change.path for change in changes if change.action == "remove" and change.path.startswith("scripts/")]
-    if not removing:
-        return []
+    parts = Path(path).with_suffix("").parts[1:]  # drop the leading "scripts"
+    names = {".".join(parts[i:]) for i in range(len(parts))} if len(parts) == 1 else {".".join(parts)}
+    alternatives = []
+    for name in sorted(names):
+        dotted = re.escape(name)
+        alternatives.append(rf"(?:from|import)\s+(?:scripts\.)?{dotted}(?![\w.])")
+        alternatives.append(rf"-m\s+(?:scripts\.)?{dotted}(?![\w.])")
+    if len(parts) > 1:
+        package, leaf = ".".join(parts[:-1]), re.escape(parts[-1])
+        alternatives.append(rf"from\s+(?:scripts\.)?{re.escape(package)}\s+import\s+[^\n]*(?<![\w.]){leaf}(?![\w.])")
+    return re.compile("|".join(alternatives))
+
+
+def blocked_removals(target: Path, changes: list[PlannedChange]) -> list[tuple[str, str]]:
+    """Runnable scripts a planned removal would take away from CI, a build file or remaining code."""
+
     removed = {change.path for change in changes if change.action == "remove"}
+    guarded = sorted(
+        path for path in removed
+        if path.startswith("scripts/") and path.endswith((".py", ".sh")) and Path(path).name != "__init__.py"
+    )
+    if not guarded:
+        return []
     uses = [(where, text) for where, text in _uses(target) if where not in removed]
     blocked = []
-    for path in removing:
-        stem = Path(path).stem
+    for path in guarded:
         by_path = re.compile(rf"(?<![\w./-]){re.escape(path)}(?![\w.])")
-        by_file = re.compile(rf"(?<![\w.-]){re.escape(Path(path).name)}(?![\w.])")
-        by_module = re.compile(rf"(?:^|\s)(?:from|import)\s+(?:scripts\.)?{re.escape(stem)}\b|-m\s+(?:scripts\.)?{re.escape(stem)}\b", re.M)
+        by_file = re.compile(rf"(?<![\w./-]){re.escape(Path(path).name)}(?![\w.])")
+        by_import = _import_pattern(path)
         users = [
             where for where, text in uses
             # In Python only an import or `-m` is a use; a path inside a string (a risk list) is not.
-            if by_module.search(text) or (not where.endswith(".py") and (by_path.search(text) or by_file.search(text)))
+            if by_import.search(text) or (not where.endswith(".py") and (by_path.search(text) or by_file.search(text)))
         ]
-        if users and stem != "__init__":
-            module = MODULE_OF.get(path)
-            fix = (f"set modules.{module} to true" if module
-                   else "the framework no longer ships it; remove the reference or keep it with --preserve-existing")
-            blocked.append((path, f"used by {', '.join(sorted(users)[:3])}; {fix}"))
+        if not users:
+            continue
+        module = MODULE_OF.get(path)
+        if module:
+            fix = f"set modules.{module} to true"
+        elif "/tests/" in path:
+            fix = ("a retired framework test that depends on files this upgrade removes; "
+                   "delete the step that runs it rather than keeping the file")
+        else:
+            fix = "the framework no longer ships it; remove the reference, or keep it as your own with --preserve-existing"
+        blocked.append((path, f"used by {', '.join(sorted(users)[:3])}; {fix}"))
     return blocked
 
 

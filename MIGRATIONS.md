@@ -18,7 +18,11 @@ still uses, and `--apply` refuses to proceed while any remain; the doctor
 reports the same. For a module script, set the named switch to `true`. For a
 file the framework no longer ships (such as an in-repository
 `scripts/framework_doctor.py` left from before the clone route), remove the
-reference, or keep the file as your own with `--preserve-existing`.
+reference, or keep the file as your own with `--preserve-existing`. A retired
+framework test (under `scripts/tests/`) depends on framework files the upgrade
+removes, so delete the CI step that runs it rather than keeping it.
+`BLOCKED` lines can appear in rounds: keeping one file can reveal another it
+imports, so rerun the dry run until none remain.
 
 Your `records.json` and `review-config.json` are seed-once and never removed,
 though the manifest no longer lists them. `docs/operations/CURRENT_CONTEXT.md`
