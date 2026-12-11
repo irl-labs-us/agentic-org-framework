@@ -1,3 +1,27 @@
+# One-page governance summary and the Claude Code plugin
+
+Rerunning the scaffold adds a seed-once
+`docs/governance/AGENT_GOVERNANCE_SUMMARY.md`. Agents now read that page before
+substantive work, and the full charter before production use, a high-risk
+change or a policy exception, or whenever the summary does not settle a
+question (`FRAMEWORK.md` §III.11). This narrows a policy, so the principal
+approves it:
+
+1. In `docs/governance/AGENT_GOVERNANCE.md` (kept as the owner wrote it),
+   replace the closing paragraph that begins "Before substantive work, each
+   agent confirms it has read the current charter" with the new paragraph from
+   `templates/AGENT_GOVERNANCE_TEMPLATE.md`, and record the change as a new
+   charter version in its version table. Until then the charter, which governs,
+   still requires the full read.
+2. Copy the charter's product-specific prohibited rows into the summary, set
+   "Charter version summarized" and keep it current with each charter version.
+   The doctor reports the summary as unconfigured until its version is set.
+
+Install the skills to give agents the specification on demand: the
+`agentic-org` plugin in Claude Code, or
+`python3 scripts/install_skills.py --dest <skills folder>` for Codex and any
+other agent that reads a skills folder (see README, "Install the skills in any agent").
+
 # Shorter startup reading
 
 Rerunning the scaffold regenerates `AGENTS.md` and

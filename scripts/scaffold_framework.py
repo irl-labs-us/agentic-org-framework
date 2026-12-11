@@ -18,6 +18,7 @@ MANIFEST_NAME = ".agentic-org.generated.json"
 BUNDLE_DIR = ".agentic-org-scaffold"
 SEED_ONCE = {
     "docs/governance/AGENT_GOVERNANCE.md",
+    "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
     "docs/strategy/STRATEGY.md",
     "docs/operations/CURRENT_CONTEXT.md",
     "docs/operations/NOW.md",
@@ -55,6 +56,7 @@ BUNDLE_SOURCES = (
     "FRAMEWORK.md",
     "templates/STRATEGY_TEMPLATE.md",
     "templates/NOW_TEMPLATE.md",
+    "templates/AGENT_GOVERNANCE_SUMMARY_TEMPLATE.md",
     "templates/github-workflows/product-checks.yml",
     "templates/github-workflows/evidence-gate.yml",
     "scripts/check_evidence_gate.py",
@@ -190,7 +192,7 @@ def _startup(config: FrameworkConfig) -> str:
         )
     lines.append("- `docs/operations/CURRENT_CONTEXT.md` (current mission and unresolved decisions)")
     lines.append(
-        "- `docs/governance/AGENT_GOVERNANCE.md` (risk tiers, required gates and escalation; FRAMEWORK.md §III.11 requires every in-scope agent to read it)"
+        "- `docs/governance/AGENT_GOVERNANCE_SUMMARY.md` (one-page risk tiers, gates and escalation; the full charter governs, FRAMEWORK.md §III.11)"
     )
     if config.governed_mode:
         lines.append("- `docs/coordination/GIT_OPERATIONS_COVENANT.md` (required before repository work in this operator mode)")
@@ -201,13 +203,13 @@ def _startup(config: FrameworkConfig) -> str:
             "",
             "## Always",
             "",
-            "- Before substantive work, state the coordination handshake in `FRAMEWORK.md` Appendix E, including your risk tier from the governance charter, its required gates and your escalation owner.",
+            "- Before substantive work, state the coordination handshake in `FRAMEWORK.md` Appendix E, including your risk tier from the governance summary, its required gates and your escalation owner.",
             "- A blocker gets at most two materially distinct attempts. Before a third, stop and send the escalation packet in `FRAMEWORK.md` Appendix B (§II.3).",
-            "- Obey the mission's budget checkpoints at 50%, 75% and 90% (§II.2).",
+            "- Obey the mission's budget checkpoints at 50%, 75% and 90%; at 100% the phase stops. Sub-agents, retries and rescues draw from the same allocation (§II.2).",
             "",
             "## Read when the task needs it",
             "",
-            "Open only the part that applies; do not reread the whole specification before each assignment.",
+            "Open only the part that applies; do not reread the whole specification before each assignment. If the framework's skills are installed (the `agentic-org` plugin for Claude Code, or `scripts/install_skills.py` for Codex and any agent that reads a skills folder), the matching skill, such as `agentic-org-git` or `agentic-org-debugging`, loads the same section.",
             "",
             "| When you are | Read |",
             "| --- | --- |",
@@ -217,7 +219,7 @@ def _startup(config: FrameworkConfig) -> str:
             "| Designing a new app's first interface | `FRAMEWORK.md` §III.12 |",
             "| Evaluating or reviewing agent work | `FRAMEWORK.md` Part IV |",
             "| Proposing foundational or platform work | `FRAMEWORK.md` Part VI |",
-            "| Deploying or operating an agent in production | `FRAMEWORK.md` §III.11 and §III.13 |",
+            "| Deploying an agent to production, making a high-risk change or seeking a policy exception, or when the governance summary does not settle a question | `docs/governance/AGENT_GOVERNANCE.md`, `FRAMEWORK.md` §III.11 and §III.13 |",
             "| Checking which controls are enforced | `docs/CONTROL_MATRIX.md` |",
         ]
     )
@@ -396,6 +398,7 @@ def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
         **{name: name for name in BUNDLE_SOURCES if name.startswith("scripts/conformance/")},
         "scripts/tests/test_conformance.py": "scripts/tests/test_conformance.py",
         "templates/AGENT_GOVERNANCE_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE.md",
+        "templates/AGENT_GOVERNANCE_SUMMARY_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
         "scripts/framework_config.py": "scripts/framework_config.py",
         "scripts/scaffold_framework.py": "scripts/scaffold_framework.py",
         "scripts/framework_doctor.py": "scripts/framework_doctor.py",

@@ -204,5 +204,9 @@ Every policy change increments this charter's version and records:
 |---|---:|---|---|---|---|
 | [date] | [version] | [change] | [evidence] | [name / role] | [date] |
 
-Before substantive work, each agent confirms it has read the current charter,
-states its risk tier and applicable gates, and identifies the escalation owner.
+Before substantive work, each agent confirms it has read the current one-page
+summary (`docs/governance/AGENT_GOVERNANCE_SUMMARY.md`), states its risk tier
+and applicable gates, and identifies the escalation owner. It reads this full
+charter before production use, a high-risk change or a policy exception, or
+whenever the summary does not settle a question. Update the summary whenever
+this charter's version changes.

@@ -216,8 +216,10 @@ Work through one layer at a time; do not ask all questions at once.
 6. **Complete the generated charter.** Fill the policy, decision, control, and
    version tables in `docs/governance/AGENT_GOVERNANCE.md`. Confirm
    `docs/coordination/AGENT_STARTUP.md` links it and the project's
-   `AGENTS.md`/`CLAUDE.md` links that startup file, so every in-scope agent reads
-   it before substantive work.
+   `AGENTS.md`/`CLAUDE.md` links that startup file. Update
+   `docs/governance/AGENT_GOVERNANCE_SUMMARY.md` to match the charter: every
+   in-scope agent reads the summary before substantive work and the full charter
+   before production use, high-risk changes or exceptions.
 7. **Approval state.** Mark the charter `Proposed` until the CEO and independent
    Assurance owner accept their respective gates. Record any open fields and
    state plainly that production use is blocked until all required fields are

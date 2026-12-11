@@ -163,14 +163,15 @@ def test_scaffold_contribution_to_single_human_startup_reading(tmp_path: Path) -
         line.split("`")[1] for line in required_part.splitlines() if line.startswith("- `")
     ]
     total = sum((target / path).stat().st_size for path in required)
-    # The governance charter (about 13 KB) stays required by FRAMEWORK.md §III.11.
-    assert total < 22_000, (total, required)
+    assert "AGENT_GOVERNANCE.md`" not in required_part
+    assert total < 15_000, (total, required)
 
 
 def test_safety_obligations_stay_in_required_reading(tmp_path: Path) -> None:
     for mode in ("single-human", "small-team"):
         required_part = _required_part(scaffold(tmp_path, mode))
-        assert "docs/governance/AGENT_GOVERNANCE.md" in required_part
+        assert "docs/governance/AGENT_GOVERNANCE_SUMMARY.md" in required_part
+        assert "at 100% the phase stops" in required_part
         assert "Appendix E" in required_part
         assert "Appendix B" in required_part
         assert "§II.2" in required_part
@@ -179,3 +180,106 @@ def test_safety_obligations_stay_in_required_reading(tmp_path: Path) -> None:
 def test_governed_modes_require_the_covenant_before_work(tmp_path: Path) -> None:
     assert "GIT_OPERATIONS_COVENANT.md" in _required_part(scaffold(tmp_path, "small-team"))
     assert "GIT_OPERATIONS_COVENANT.md" not in _required_part(scaffold(tmp_path, "single-human"))
+
+
+def test_plugin_skills_match_framework() -> None:
+    import build_plugin_skills
+
+    assert build_plugin_skills.main(["--check"]) == 0
+
+
+def test_skill_sections_are_complete_and_skip_fenced_headings() -> None:
+    import build_plugin_skills
+
+    text = (ROOT / "FRAMEWORK.md").read_text(encoding="utf-8")
+    git = build_plugin_skills.extract(text, "### III.8 ")
+    assert git.startswith("### III.8 ") and "### III.9 " not in git
+    strategy = build_plugin_skills.extract(text, "## Part I ")
+    assert "## Vision" in strategy and "## Part II " not in strategy
+
+
+def test_full_charter_is_indexed_for_production_and_high_risk(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    startup = (target / "docs/coordination/AGENT_STARTUP.md").read_text(encoding="utf-8")
+    index = startup.split("## Read when the task needs it")[1]
+    assert "`docs/governance/AGENT_GOVERNANCE.md`" in index
+    assert "high-risk change" in index
+    assert (target / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md").is_file()
+
+
+def test_skill_frontmatter_is_strict_yaml_compatible() -> None:
+    import json as _json
+
+    for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
+        lines = path.read_text(encoding="utf-8").split("\n")
+        assert lines[0] == "---" and lines[3] == "---", path
+        assert lines[1].startswith("name: ") and ":" not in lines[1][len("name: "):], path
+        key, value = lines[2].split(": ", 1)
+        assert key == "description" and isinstance(_json.loads(value), str), path
+
+
+def test_handshake_matches_the_summary_policy() -> None:
+    for name in ("FRAMEWORK.md", "templates/MISSION_PACKET_TEMPLATE.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert "I have read the current Agent Governance Charter" not in text, name
+        assert "agent governance summary" in text, name
+
+
+def test_summary_keeps_every_baseline_prohibition() -> None:
+    summary = (ROOT / "templates/AGENT_GOVERNANCE_SUMMARY_TEMPLATE.md").read_text(encoding="utf-8")
+    for phrase in ("sensitive", "manipulate a person", "high-impact", "fine-tune",
+                   "privacy, security and legal review", "formal policy amendment",
+                   "Missing evidence never counts as a pass"):
+        assert phrase in summary, phrase
+
+
+def test_skills_are_portable_across_agents(tmp_path: Path) -> None:
+    import install_skills
+
+    names = install_skills.install(tmp_path / "skills")
+    assert len(names) == 11 and all(name.startswith("agentic-org-") for name in names)
+    for name in names:
+        text = (tmp_path / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        assert f"\nname: {name}\n" in text
+        assert "](../" not in text and "](OPERATIONS" not in text
+    assert install_skills.install(tmp_path / "skills") == names
+    (tmp_path / "skills/agentic-org-git/SKILL.md").write_text("---\nname: mine\n---\n")
+    with pytest.raises(SystemExit):
+        install_skills.install(tmp_path / "skills")
+
+
+def test_plugin_manifests_agree() -> None:
+    import json as _json
+
+    claude = _json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    codex = _json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+    assert claude["name"] == codex["name"] == "agentic-org"
+    assert claude["version"] == codex["version"] and claude["license"] == codex["license"] == "MIT"
+    assert codex["skills"] == "./skills/"
+    for path in (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"):
+        entries = _json.loads((ROOT / path).read_text(encoding="utf-8"))["plugins"]
+        assert [entry["name"] for entry in entries] == ["agentic-org"], path
+
+
+def test_installer_checks_everything_before_writing(tmp_path: Path) -> None:
+    import install_skills
+
+    dest = tmp_path / "skills"
+    (dest / "agentic-org-git").mkdir(parents=True)
+    (dest / "agentic-org-git/SKILL.md").write_text("---\nname: mine\n---\n")
+    (dest / "agentic-org-adopt").symlink_to(tmp_path)
+    with pytest.raises(SystemExit):
+        install_skills.install(dest)
+    assert sorted(path.name for path in dest.iterdir()) == ["agentic-org-adopt", "agentic-org-git"]
+
+
+def test_installer_removes_its_own_stale_skills(tmp_path: Path) -> None:
+    import install_skills
+
+    dest = tmp_path / "skills"
+    install_skills.install(dest)
+    stale = dest / "agentic-org-old"
+    stale.mkdir()
+    (stale / "SKILL.md").write_text(f"---\nname: agentic-org-old\n---\n{install_skills.MARKER}\n")
+    install_skills.install(dest)
+    assert not stale.exists()

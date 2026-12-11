@@ -22,6 +22,30 @@ and [OPERATIONS.md](OPERATIONS.md). The evidence-based assessment, specification
 implementation plan and validation for this increment are in
 [Operating maturity](docs/architecture/OPERATING_MATURITY.md).
 
+## Install the skills in any agent
+
+The specification is also packaged as skills that load only the part a task
+needs (`agentic-org-git`, `agentic-org-budget`, `agentic-org-debugging` and so
+on). They use the shared `SKILL.md` format, so the same files work in each
+agent:
+
+- **Claude Code:** `/plugin marketplace add irl-labs-us/agentic-org-framework`,
+  then `/plugin install agentic-org@irl-labs`.
+- **Codex:** `python3 scripts/install_skills.py` installs the skills into
+  `~/.agents/skills`, which Codex reads. A Codex plugin manifest
+  (`.codex-plugin/plugin.json`) and marketplace
+  (`.agents/plugins/marketplace.json`) are included but not yet tested with
+  `codex plugin marketplace add`.
+- **Any other agent that reads a skills folder:**
+  `python3 scripts/install_skills.py --dest <its skills folder>`.
+- **Agents without skills:** nothing to install. The generated
+  `docs/coordination/AGENT_STARTUP.md` indexes the same `FRAMEWORK.md` sections
+  by task.
+
+The skills are generated from `FRAMEWORK.md` by `scripts/build_plugin_skills.py`;
+CI fails when they drift from it. Use one route per agent; installing both the
+Claude Code plugin and a copy in `~/.claude/skills` shows every skill twice.
+
 ## Quick start
 
 Point any capable agent — Claude, GPT, Gemini, whatever you're already using — at this repo and say:
