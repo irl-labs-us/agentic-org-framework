@@ -34,6 +34,14 @@ ADOPTER_MERGED = {".claude/settings.json"}
 
 REPO_URL = "https://github.com/irl-labs-us/agentic-org-framework"
 SPECIFICATION_URL = REPO_URL + "/blob/main/"
+# Optional operating-records module: its scripts and its two workflow templates.
+OPERATING_RECORDS = (
+    "scripts/operating_records.py",
+    "scripts/operating_review.py",
+    "scripts/run_evaluations.py",
+    "templates/github-workflows/operating-review.yml",
+    "templates/github-workflows/operating-evidence.yml",
+)
 CONFORMANCE = (
     "scripts/conformance/__init__.py",
     "scripts/conformance/README.md",
@@ -280,7 +288,8 @@ def _control_matrix(source: Path, config: FrameworkConfig) -> str:
     }
     enabled.update(
         name
-        for name in ("customer_feedback", "ai_output_discipline", "manifest_sync", "evidence_gate")
+        for name in ("customer_feedback", "ai_output_discipline", "manifest_sync", "evidence_gate",
+                     "operating_records", "conformance")
         if getattr(config.modules, name)
     )
     rows = [
@@ -317,27 +326,8 @@ def _control_matrix(source: Path, config: FrameworkConfig) -> str:
 
 def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
     mapping = {
-        "examples/operations/README.md": "examples/operations/README.md",
-        "examples/operations/approved-records.json": "examples/operations/approved-records.json",
-        "examples/operations/learning-records.json": "examples/operations/learning-records.json",
-        'scripts/operating_records.py': 'scripts/operating_records.py',
-        'scripts/operating_review.py': 'scripts/operating_review.py',
-        'scripts/run_evaluations.py': 'scripts/run_evaluations.py',
-        'templates/github-workflows/operating-review.yml': 'templates/github-workflows/operating-review.yml',
-        'templates/github-workflows/operating-evidence.yml': 'templates/github-workflows/operating-evidence.yml',
-        'templates/assessment/IMPROVEMENT.md': 'templates/assessment/IMPROVEMENT.md',
-        'templates/assessment/INTAKE.md': 'templates/assessment/INTAKE.md',
-        'templates/assessment/ORGANIZATION.md': 'templates/assessment/ORGANIZATION.md',
-        'templates/assessment/REPORT.md': 'templates/assessment/REPORT.md',
-        'examples/operations/eval-outputs.json': 'examples/operations/eval-outputs.json',
-        'examples/operations/eval-regression.json': 'examples/operations/eval-regression.json',
-        'examples/operations/eval-suite.json': 'examples/operations/eval-suite.json',
-        'examples/operations/records.json': 'examples/operations/records.json',
-        'examples/operations/review-config.json': 'examples/operations/review-config.json',
 
         "templates/STRATEGY_TEMPLATE.md": "docs/strategy/STRATEGY.md",
-        **{name: name for name in CONFORMANCE},
-        "scripts/tests/test_conformance.py": "scripts/tests/test_conformance.py",
         "templates/AGENT_GOVERNANCE_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE.md",
         "templates/AGENT_GOVERNANCE_SUMMARY_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
         "templates/DECISIONS_TEMPLATE.md": "docs/operations/DECISIONS.md",
@@ -346,6 +336,11 @@ def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
         "scripts/check_pr_readiness.py": "scripts/check_pr_readiness.py",
         "templates/github-workflows/product-checks.yml": ".github/workflows/product-checks.yml",
     }
+    if config.modules.operating_records:
+        mapping.update({name: name for name in OPERATING_RECORDS})
+    if config.modules.conformance:
+        mapping.update({name: name for name in CONFORMANCE})
+        mapping["scripts/tests/test_conformance.py"] = "scripts/tests/test_conformance.py"
     if config.modules.evidence_gate:
         mapping.update(
             {
@@ -429,23 +424,31 @@ def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
 def desired_files(source: Path, config: FrameworkConfig) -> dict[str, bytes]:
     mapping = _file_mapping(config)
 
-    review_config = json.loads((source / "examples/operations/review-config.json").read_text())
-    review_config.update(enabled=False, owner=config.leadership.principal, sources=[])
+    review_line = (
+        "- Review: `python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json` after operational records are configured.\n"
+        if config.modules.operating_records
+        else ""
+    )
     result: dict[str, bytes] = {
-        "docs/operations/records.json": (json.dumps({"schema_version": 1, "current_mission": None, "versions": {}, "records": []}, indent=2) + "\n").encode(),
-        "docs/operations/review-config.json": (json.dumps(review_config, indent=2) + "\n").encode(),
         "docs/operations/CURRENT_CONTEXT.md": (
             "# Current operating context\n\nStatus: draft; no mission authorized.\n\n"
             "- Strategy: `docs/strategy/STRATEGY.md`\n"
             "- Current mission: unassigned; owner must link the authorized mission.\n"
             "- Unresolved decisions: strategy approval, mission owner, allocation, and evidence gates.\n"
-            "- Review: `python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json` after operational records are configured.\n\n"
+            + review_line + "\n"
             "Owner-maintained index: update links and decisions at each handoff; summaries do not grant authority.\n"
         ).encode(),
         "AGENTS.md": _agent_guidance(config).encode(),
         "docs/coordination/AGENT_STARTUP.md": _startup(config).encode(),
         "docs/CONTROL_MATRIX.md": _control_matrix(source, config).encode(),
     }
+    if config.modules.operating_records:
+        review_config = json.loads((source / "examples/operations/review-config.json").read_text())
+        review_config.update(enabled=False, owner=config.leadership.principal, sources=[])
+        result["docs/operations/records.json"] = (
+            json.dumps({"schema_version": 1, "current_mission": None, "versions": {}, "records": []}, indent=2) + "\n"
+        ).encode()
+        result["docs/operations/review-config.json"] = (json.dumps(review_config, indent=2) + "\n").encode()
     for source_name, destination in mapping.items():
         raw = (source / source_name).read_text(encoding="utf-8")
         replace_branches = Path(destination).suffix in {".md", ".yml", ".yaml"}
@@ -601,12 +604,116 @@ def specification_source(source: Path, target: Path | None = None) -> dict[str, 
     }
 
 
+MODULE_OF = {
+    **{path: "operating_records" for path in OPERATING_RECORDS},
+    **{path: "conformance" for path in (*CONFORMANCE, "scripts/tests/test_conformance.py")},
+    "scripts/customer_feedback_harness.py": "customer_feedback",
+    "scripts/build_weekly_feedback_review.py": "customer_feedback",
+}
+
+
+SKIP_DIRS = {".git", ".venv", "venv", "env", "node_modules", "site-packages", "__pycache__", "build", "dist"}
+SCANNED = re.compile(r"(^|/)(\.github/.*\.ya?ml|Makefile|[^/]*\.mk|[^/]*\.sh|[^/]*\.py|pyproject\.toml)$")
+
+
+def _candidate_files(target: Path) -> list[str]:
+    """Tracked and untracked-but-not-ignored files, so virtualenvs and caches are never read."""
+
+    listed = subprocess.run(
+        ["git", "-C", str(target), "ls-files", "-co", "--exclude-standard"],
+        capture_output=True, text=True,
+    )
+    if listed.returncode == 0 and listed.stdout:
+        names = listed.stdout.splitlines()
+    else:
+        names = [
+            path.relative_to(target).as_posix() for path in target.rglob("*")
+            if path.is_file() and not SKIP_DIRS.intersection(path.relative_to(target).parts)
+        ]
+    return [name for name in names if SCANNED.search(name) and not SKIP_DIRS.intersection(name.split("/"))]
+
+
+def _uses(target: Path) -> list[tuple[str, str]]:
+    """(where, text) for CI, build and Python files that could run or import a script, comments removed."""
+
+    found: list[tuple[str, str]] = []
+    for name in _candidate_files(target):
+        path = target / name
+        if not path.is_file():
+            continue
+        kept = []
+        for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            if not name.endswith(".py"):
+                line = re.split(r"\s#", line, maxsplit=1)[0]
+            kept.append(line)
+        found.append((name, "\n".join(kept)))
+    return found
+
+
+def _import_pattern(path: str) -> re.Pattern[str]:
+    """Imports of the module itself: by bare name for a top-level script, qualified inside a package."""
+
+    parts = Path(path).with_suffix("").parts[1:]  # drop the leading "scripts"
+    names = {".".join(parts[i:]) for i in range(len(parts))} if len(parts) == 1 else {".".join(parts)}
+    alternatives = []
+    for name in sorted(names):
+        dotted = re.escape(name)
+        alternatives.append(rf"(?:from|import)\s+(?:scripts\.)?{dotted}(?![\w.])")
+        alternatives.append(rf"-m\s+(?:scripts\.)?{dotted}(?![\w.])")
+    if len(parts) > 1:
+        package, leaf = ".".join(parts[:-1]), re.escape(parts[-1])
+        alternatives.append(rf"from\s+(?:scripts\.)?{re.escape(package)}\s+import\s+[^\n]*(?<![\w.]){leaf}(?![\w.])")
+    return re.compile("|".join(alternatives))
+
+
+def blocked_removals(target: Path, changes: list[PlannedChange]) -> list[tuple[str, str]]:
+    """Runnable scripts a planned removal would take away from CI, a build file or remaining code."""
+
+    removed = {change.path for change in changes if change.action == "remove"}
+    guarded = sorted(
+        path for path in removed
+        if path.startswith("scripts/") and path.endswith((".py", ".sh")) and Path(path).name != "__init__.py"
+    )
+    if not guarded:
+        return []
+    uses = [(where, text) for where, text in _uses(target) if where not in removed]
+    blocked = []
+    for path in guarded:
+        by_path = re.compile(rf"(?<![\w./-]){re.escape(path)}(?![\w.])")
+        by_file = re.compile(rf"(?<![\w./-]){re.escape(Path(path).name)}(?![\w.])")
+        by_import = _import_pattern(path)
+        users = [
+            where for where, text in uses
+            # In Python only an import or `-m` is a use; a path inside a string (a risk list) is not.
+            if by_import.search(text) or (not where.endswith(".py") and (by_path.search(text) or by_file.search(text)))
+        ]
+        if not users:
+            continue
+        module = MODULE_OF.get(path)
+        if module:
+            fix = f"set modules.{module} to true"
+        elif "/tests/" in path:
+            fix = ("a retired framework test that depends on files this upgrade removes; "
+                   "delete the step that runs it rather than keeping the file")
+        else:
+            fix = "the framework no longer ships it; remove the reference, or keep it as your own with --preserve-existing"
+        blocked.append((path, f"used by {', '.join(sorted(users)[:3])}; {fix}"))
+    return blocked
+
+
 def apply_changes(
     target: Path,
     changes: list[PlannedChange],
     hashes: dict[str, str],
     source_info: dict[str, str | None] | None = None,
 ) -> None:
+    blocked = blocked_removals(target, changes)
+    if blocked:
+        raise FrameworkConfigError(
+            "refusing to remove file(s) still in use: " + "; ".join(f"{path} ({reason})" for path, reason in blocked)
+        )
     conflicts = [change.path for change in changes if change.action == "conflict"]
     if conflicts:
         raise FrameworkConfigError(
@@ -669,8 +776,10 @@ def main() -> None:
             bootstrap_hashes=canonical_bootstrap_hashes(source, config),
             preserve_existing=set(args.preserve_existing),
         )
+        blocked = dict(blocked_removals(target, changes))
         for change in changes:
-            print(f"{change.action.upper():9} {change.path}")
+            action = "BLOCKED" if change.path in blocked else change.action.upper()
+            print(f"{action:9} {change.path}" + (f"  ({blocked[change.path]})" if change.path in blocked else ""))
         if args.apply:
             apply_changes(target, changes, hashes, specification_source(source, target))
             print(f"APPLIED: {sum(c.action in {'create', 'update', 'remove'} for c in changes)} change(s)")

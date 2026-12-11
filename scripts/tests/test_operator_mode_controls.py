@@ -427,3 +427,114 @@ def test_ledger_rejects_compact_dates_and_split_tables(tmp_path: Path) -> None:
     assert "row 1: date must be a real YYYY-MM-DD date" in out
     assert "[review] evidence ledger: table rows after the ledger table are not checked" in out
     assert "ERROR: evidence ledger: table rows" not in out
+
+
+def _with_modules(tmp_path: Path, **modules: bool) -> Path:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    target = scaffold(tmp_path, "single-human")
+    config_path = target / ".agentic-org.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["modules"].update(modules)
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    subprocess.run([sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target), "--apply"],
+                   check=True, capture_output=True, text=True)
+    return target
+
+
+def test_optional_modules_are_off_by_default_and_install_when_enabled(tmp_path: Path) -> None:
+    (tmp_path / "default").mkdir()
+    target = scaffold(tmp_path / "default", "single-human")
+    for name in ("scripts/operating_records.py", "docs/operations/records.json", "scripts/conformance",
+                 "examples", "templates/assessment"):
+        assert not (target / name).exists(), name
+    enabled = _with_modules(tmp_path / "enabled", operating_records=True, conformance=True)
+    for name in ("scripts/operating_records.py", "docs/operations/records.json", "scripts/conformance/protocol.py",
+                 "scripts/tests/test_conformance.py"):
+        assert (enabled / name).exists(), name
+    assert "PASS" in doctor(enabled)
+
+
+def test_doctor_blocks_an_upgrade_that_would_break_ci(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    workflow = target / ".github/workflows/operating.yml"
+    workflow.write_text("jobs:\n  r:\n    steps:\n      - run: python scripts/operating_review.py\n", encoding="utf-8")
+    # The module is off, so nothing installed it; once installed and then disabled, the doctor warns.
+    assert "still in use" not in doctor(target)
+
+
+def test_scaffold_refuses_to_remove_a_script_ci_still_runs(tmp_path: Path) -> None:
+    target = _with_modules(tmp_path, operating_records=True)
+    workflow = target / ".github/workflows/operating.yml"
+    workflow.write_text("jobs:\n  r:\n    steps:\n      - run: python scripts/operating_review.py\n", encoding="utf-8")
+    config_path = target / ".agentic-org.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["modules"]["operating_records"] = False
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    result = subprocess.run([sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target), "--apply"],
+                            capture_output=True, text=True)
+    assert result.returncode == 1 and "refusing to remove file(s) still in use" in result.stderr
+    assert "set modules.operating_records to true" in result.stderr
+    assert "upgrade would remove scripts/operating_review.py" in doctor(target)
+    dry = subprocess.run([sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target)],
+                         capture_output=True, text=True)
+    assert "BLOCKED   scripts/operating_review.py" in dry.stdout
+    assert (target / "scripts/operating_review.py").exists()
+
+
+@pytest.mark.parametrize("use", [
+    ("scripts/tests/test_mine.py", "from operating_records import load\n"),
+    ("scripts/tests/test_mine.py", "import scripts.operating_records\n"),
+    (".github/workflows/x.yml", "run: python -m scripts.operating_review\n"),
+    (".github/workflows/x.yml", "run: cd scripts && python operating_review.py\n"),
+    ("tools/run.sh", "python scripts/operating_review.py\n"),
+])
+def test_guard_sees_indirect_uses(tmp_path: Path, use: tuple[str, str]) -> None:
+    import scaffold_framework
+
+    target = _with_modules(tmp_path, operating_records=True)
+    where, text = use
+    (target / where).parent.mkdir(parents=True, exist_ok=True)
+    (target / where).write_text(text, encoding="utf-8")
+    changes = [scaffold_framework.PlannedChange("remove", path) for path in
+               ("scripts/operating_records.py", "scripts/operating_review.py")]
+    assert scaffold_framework.blocked_removals(target, changes), use
+
+
+@pytest.mark.parametrize("text", ["# run: python scripts/operating_review.py\n", "cp scripts/operating_review.py.bak x\n"])
+def test_guard_ignores_comments_and_lookalikes(tmp_path: Path, text: str) -> None:
+    import scaffold_framework
+
+    target = _with_modules(tmp_path, operating_records=True)
+    (target / ".github/workflows/x.yml").write_text(text, encoding="utf-8")
+    changes = [scaffold_framework.PlannedChange("remove", path) for path in scaffold_framework.OPERATING_RECORDS]
+    assert scaffold_framework.blocked_removals(target, changes) == []
+
+
+@pytest.mark.parametrize("use", [
+    ("backend/tests/test_x.py", "from fixtures.synthetic_personas import P\n"),
+    (".github/workflows/x.yml", "paths-ignore: [README.md]\n"),
+    (".github/workflows/x.yml", "run: echo hi  # was python scripts/operating_review.py\n"),
+    (".venv/lib/site-packages/x/fixtures.py", "import fixtures\n"),
+])
+def test_guard_ignores_unrelated_names_and_virtualenvs(tmp_path: Path, use: tuple[str, str]) -> None:
+    import scaffold_framework
+
+    target = _with_modules(tmp_path, operating_records=True, conformance=True)
+    where, text = use
+    (target / where).parent.mkdir(parents=True, exist_ok=True)
+    (target / where).write_text(text, encoding="utf-8")
+    removing = [*scaffold_framework.CONFORMANCE, *scaffold_framework.OPERATING_RECORDS,
+                "scripts/tests/test_conformance.py"]
+    changes = [scaffold_framework.PlannedChange("remove", path) for path in removing]
+    assert scaffold_framework.blocked_removals(target, changes) == [], use
+
+
+def test_guard_sees_qualified_package_imports(tmp_path: Path) -> None:
+    import scaffold_framework
+
+    target = _with_modules(tmp_path, conformance=True)
+    (target / "tests").mkdir()
+    changes = [scaffold_framework.PlannedChange("remove", "scripts/conformance/fixtures.py")]
+    for text in ("from conformance.fixtures import X\n", "from conformance import protocol, fixtures\n"):
+        (target / "tests/test_x.py").write_text(text, encoding="utf-8")
+        assert scaffold_framework.blocked_removals(target, changes), text

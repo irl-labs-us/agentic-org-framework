@@ -223,13 +223,15 @@ def test_learning_stays_advisory_and_verified_requires_decision_and_passed_regre
 def test_installed_validator_and_learning_example_work_together(tmp_path):
     from template_quality import matrix_config
     config = matrix_config('lightweight', 'single-human', 'custom')
+    config['modules']['operating_records'] = True
     (tmp_path / '.agentic-org.json').write_text(json.dumps(config))
     installed = subprocess.run(
         [sys.executable, str(ROOT / 'scripts/scaffold_framework.py'),
          '--target', str(tmp_path), '--apply'], capture_output=True, text=True)
     assert installed.returncode == 0, installed.stdout + installed.stderr
-    fixture = tmp_path / 'examples/operations/learning-records.json'
-    assert fixture.exists()
+    assert not (tmp_path / 'examples').exists()  # reference examples stay in the framework
+    fixture = tmp_path / 'learning-records.json'
+    fixture.write_text((ROOT / 'examples/operations/learning-records.json').read_text())
     command = [sys.executable, str(tmp_path / 'scripts/operating_records.py'),
                'validate', '--records', str(fixture)]
     checked = subprocess.run(command, capture_output=True, text=True)

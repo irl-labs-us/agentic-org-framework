@@ -1,3 +1,35 @@
+# Optional modules are off unless you turn them on
+
+Two new switches in `.agentic-org.json` default to `false`:
+
+- `modules.operating_records`: `scripts/operating_records.py`,
+  `scripts/operating_review.py`, `scripts/run_evaluations.py`, the operating
+  workflow templates, and the seed `docs/operations/records.json` and
+  `review-config.json`.
+- `modules.conformance`: `scripts/conformance/` and
+  `scripts/tests/test_conformance.py`.
+
+The scaffold also stops copying `examples/` and `templates/assessment/` into
+product repositories; they stay in the framework as reference.
+
+**Before upgrading**, run the scaffold's dry run. A `BLOCKED` line names a
+script that a workflow, build file, shell script or remaining Python import
+still uses, and `--apply` refuses to proceed while any remain; the doctor
+reports the same. For a module script, set the named switch to `true`. For a
+file the framework no longer ships (such as an in-repository
+`scripts/framework_doctor.py` left from before the clone route), remove the
+reference, or keep the file as your own with `--preserve-existing`. A retired
+framework test (under `scripts/tests/`) depends on framework files the upgrade
+removes, so delete the CI step that runs it rather than keeping it.
+`BLOCKED` lines can appear in rounds: keeping one file can reveal another it
+imports, so rerun the dry run until none remain.
+
+Your `records.json` and `review-config.json` are seed-once and never removed,
+though the manifest no longer lists them. `docs/operations/CURRENT_CONTEXT.md`
+is also seed-once, so delete its `operating_review.py` line if you leave the
+module off. The policy revision changes on upgrade even if you edit nothing,
+because the configuration now records the two new switches.
+
 # Dollar budgets and a customer-only evidence ledger
 
 Rerunning the scaffold adds two seed-once files and keeps your `NOW.md`:
