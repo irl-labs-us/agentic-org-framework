@@ -139,7 +139,7 @@ def _startup(config: FrameworkConfig) -> str:
             "",
             "## Always",
             "",
-            "- Before substantive work, state the coordination handshake (`FRAMEWORK.md` Appendix E): your team name, role and lane; the assignment you own and whether it is standing or a mission overlay; how it supports the strategy; who will accept and use the result; the work and owners it depends on or affects; that you route ownership, scope and strategy conflicts through the Strategy Lead; that you have read the governance summary (and the full charter where it requires); and your risk tier, required gates and escalation owner.",
+            "- Before substantive work, state the coordination handshake (`FRAMEWORK.md` Appendix E): your team name, role and lane; the assignment you own and whether it is standing or a mission overlay; how it supports the strategy; who will accept and use the result; the work and owners it depends on or affects; that you route ownership, scope and strategy conflicts through the Strategy Lead and escalate proposed strategy changes rather than adopting them; that you optimize first for strategy alignment, authorized goal completion, evidence, safety, quality and low correction burden, then efficiency; that you prefer the smallest sufficient solution and justify added complexity; that you will not hide problems or avoid required review to improve a metric; that you have read the governance summary (and the full charter where it requires); and your risk tier, required gates and escalation owner.",
             "- A blocker gets at most two materially distinct attempts. Before a third, stop and send an escalation packet (`FRAMEWORK.md` Appendix B, §II.3): the failing gate or blocker stated precisely; hypotheses tried in order and why each was rejected; commands and tests run with their outputs; files or state changed; spend across every agent, evaluator and retry; remaining options ranked, including disabling or narrowing; and the smallest safe handoff a new owner could pick up.",
             "- Obey the mission's budget checkpoints at 50%, 75% and 90%; at 100% the phase stops. Sub-agents, retries and rescues draw from the same allocation (§II.2).",
             "",
@@ -568,12 +568,21 @@ def install_hooks(target: Path) -> None:
 def specification_source(source: Path, target: Path | None = None) -> dict[str, str | None]:
     """Name the specification an installation follows, since it is no longer copied in."""
 
+    def git(*args: str) -> str | None:
+        result = subprocess.run(["git", "-C", str(source), *args], capture_output=True, text=True, check=False)
+        return result.stdout.strip() if result.returncode == 0 else None
+
     revision = None
-    if target is None or source.resolve() != target.resolve():
-        result = subprocess.run(
-            ["git", "-C", str(source), "rev-parse", "HEAD"], capture_output=True, text=True, check=False
-        )
-        revision = result.stdout.strip() or None if result.returncode == 0 else None
+    top = git("rev-parse", "--show-toplevel")
+    # Only the framework's own clean checkout names a revision; a copy inside another
+    # repository, or a clone with local edits, would record the wrong one.
+    if (
+        top
+        and Path(top).resolve() == source.resolve()
+        and (target is None or source.resolve() != target.resolve())
+        and git("status", "--porcelain") == ""
+    ):
+        revision = git("rev-parse", "HEAD")
     version = None
     manifest = source / ".claude-plugin/plugin.json"
     if manifest.is_file():

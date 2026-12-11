@@ -296,7 +296,8 @@ def test_startup_rules_are_complete_without_the_specification(tmp_path: Path) ->
         assert phrase in required, phrase
     assert not (target / "FRAMEWORK.md").exists()
     manifest = json.loads((target / ".agentic-org.generated.json").read_text(encoding="utf-8"))
-    assert manifest["source"]["version"] and len(manifest["source"]["revision"] or "") == 40
+    assert manifest["source"]["version"]
+    assert manifest["source"]["revision"] is None or len(manifest["source"]["revision"]) == 40
 
 
 def test_doctor_notes_a_repository_generated_from_another_version(tmp_path: Path) -> None:
@@ -305,4 +306,23 @@ def test_doctor_notes_a_repository_generated_from_another_version(tmp_path: Path
     manifest = json.loads(path.read_text(encoding="utf-8"))
     manifest["source"]["version"] = "0.0.1"
     path.write_text(json.dumps(manifest), encoding="utf-8")
-    assert "[behind] generated from framework 0.0.1" in doctor(target)
+    assert "[differs] generated from framework 0.0.1" in doctor(target)
+
+
+def test_inline_startup_rules_still_match_the_specification() -> None:
+    spec = (ROOT / "FRAMEWORK.md").read_text(encoding="utf-8")
+    for phrase in ("will accept and use the result", "escalate proposed strategy changes rather than adopting them",
+                   "Hypotheses tried, in order", "prefer the smallest sufficient solution and justify any added complexity",
+                   "will not hide problems or avoid required review to improve a metric", "smallest safe handoff", "Spend consumed across every agent"):
+        assert phrase in spec, phrase
+
+
+def test_revision_is_not_taken_from_an_enclosing_repository(tmp_path: Path) -> None:
+    import scaffold_framework
+
+    outer = tmp_path / "product"
+    copy = outer / "tools/framework"
+    copy.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(outer)], check=True)
+    (copy / "FRAMEWORK.md").write_text("spec\n", encoding="utf-8")
+    assert scaffold_framework.specification_source(copy, outer)["revision"] is None

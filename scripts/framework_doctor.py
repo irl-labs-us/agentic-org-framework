@@ -30,14 +30,19 @@ def _note_framework_version(root: Path, notes: list[str]) -> None:
         return
     try:
         current = json.loads(framework.read_text(encoding="utf-8")).get("version")
-        recorded = (json.loads(generated.read_text(encoding="utf-8")).get("source") or {}).get("version")
+        source = json.loads(generated.read_text(encoding="utf-8")).get("source") or {}
     except (json.JSONDecodeError, AttributeError):
         return
-    if recorded != current:
+    spec = framework.parents[1] / "FRAMEWORK.md"
+    current_hash = hashlib.sha256(spec.read_bytes()).hexdigest() if spec.is_file() else None
+    recorded = source.get("version")
+    if recorded != current or (source.get("sha256") and source.get("sha256") != current_hash):
         notes.append(
-            f"[behind] generated from framework {recorded or 'an unrecorded version'}; this doctor is {current}. "
-            "Rerun the scaffold from this framework to upgrade; checks use this framework's rules."
+            f"[differs] generated from framework {recorded or 'an unrecorded version'} "
+            f"(specification {str(source.get('sha256') or 'unrecorded')[:12]}); this doctor is {current} "
+            f"({str(current_hash)[:12]}). Rerun the scaffold from the intended framework; checks use this framework's rules."
         )
+
 
 def expected_paths(config: FrameworkConfig) -> set[str]:
     paths = {
