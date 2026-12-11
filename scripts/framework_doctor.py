@@ -24,7 +24,6 @@ PLACEHOLDERS = re.compile(
 def expected_paths(config: FrameworkConfig) -> set[str]:
     paths = {
         ".agentic-org.json",
-        "FRAMEWORK.md",
         "docs/strategy/STRATEGY.md",
         "docs/operations/CURRENT_CONTEXT.md",
         "scripts/conformance/protocol.py",
@@ -36,8 +35,6 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         "docs/governance/AGENT_GOVERNANCE.md",
         "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
         "scripts/framework_config.py",
-        "scripts/scaffold_framework.py",
-        "scripts/framework_doctor.py",
         "scripts/check_pr_readiness.py",
         ".github/workflows/product-checks.yml",
         "scripts/operating_records.py",
@@ -45,8 +42,6 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         "scripts/run_evaluations.py",
         "docs/operations/records.json",
         "docs/operations/review-config.json",
-        "OPERATIONS.md",
-        "ASSESS.md",
     }
     if config.profile == "lightweight":
         paths.add("docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md")
@@ -127,7 +122,7 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         if not path.is_file():
             errors.append(f"missing required file: {relative}")
             continue
-        if relative != "FRAMEWORK.md" and path.suffix in {".md", ".yml", ".yaml"}:
+        if path.suffix in {".md", ".yml", ".yaml"}:
             match = PLACEHOLDERS.search(path.read_text(encoding="utf-8"))
             if match:
                 errors.append(f"unresolved placeholder {match.group(0)!r} in {relative}")

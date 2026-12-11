@@ -8,13 +8,7 @@ import unittest
 from pathlib import Path
 
 
-INSTALL_ROOT = Path(__file__).resolve().parents[2]
-SOURCE_ROOT = (
-    INSTALL_ROOT
-    if INSTALL_ROOT.name == ".agentic-org-scaffold"
-    or (INSTALL_ROOT / ".agentic-org.example.json").exists()
-    else INSTALL_ROOT / ".agentic-org-scaffold"
-)
+SOURCE_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SOURCE_ROOT / "scripts"))
 
 import framework_config  # noqa: E402

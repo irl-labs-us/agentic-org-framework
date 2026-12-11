@@ -15,7 +15,6 @@ from pathlib import Path
 from framework_config import FrameworkConfig, FrameworkConfigError, load_framework_config
 
 MANIFEST_NAME = ".agentic-org.generated.json"
-BUNDLE_DIR = ".agentic-org-scaffold"
 SEED_ONCE = {
     "docs/governance/AGENT_GOVERNANCE.md",
     "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
@@ -31,79 +30,13 @@ SEED_ONCE = {
 # framework_doctor reports when it lacks the framework's entries.
 ADOPTER_MERGED = {".claude/settings.json"}
 
-BUNDLE_SOURCES = (
-    "MIGRATIONS.md",
-    "examples/operations/README.md",
-    "examples/operations/approved-records.json",
-    "examples/operations/learning-records.json",
-    'ASSESS.md',
-    'OPERATIONS.md',
-    'scripts/operating_records.py',
-    'scripts/operating_review.py',
-    'scripts/run_evaluations.py',
-    'templates/github-workflows/operating-review.yml',
-    'templates/github-workflows/operating-evidence.yml',
-    'templates/assessment/IMPROVEMENT.md',
-    'templates/assessment/INTAKE.md',
-    'templates/assessment/ORGANIZATION.md',
-    'templates/assessment/REPORT.md',
-    'examples/operations/eval-outputs.json',
-    'examples/operations/eval-regression.json',
-    'examples/operations/eval-suite.json',
-    'examples/operations/records.json',
-    'examples/operations/review-config.json',
-
-    "FRAMEWORK.md",
-    "templates/STRATEGY_TEMPLATE.md",
-    "templates/NOW_TEMPLATE.md",
-    "templates/AGENT_GOVERNANCE_SUMMARY_TEMPLATE.md",
-    "templates/github-workflows/product-checks.yml",
-    "templates/github-workflows/evidence-gate.yml",
-    "scripts/check_evidence_gate.py",
+SPECIFICATION_URL = "https://github.com/irl-labs-us/agentic-org-framework/blob/main/"
+CONFORMANCE = (
     "scripts/conformance/__init__.py",
     "scripts/conformance/README.md",
     "scripts/conformance/fixtures.py",
     "scripts/conformance/protocol.py",
     "scripts/conformance/reference_adapter.py",
-    "scripts/tests/test_conformance.py",
-    "AGENTS.md",
-    ".github/pull_request_template.md",
-    ".github/workflows/git-governance.yml",
-    ".github/workflows/template-quality.yml",
-    "scripts/framework_config.py",
-    "scripts/scaffold_framework.py",
-    "scripts/framework_doctor.py",
-    "scripts/check_git_governance.py",
-    "scripts/check_pr_readiness.py",
-    "scripts/create_feature_worktree.py",
-    "scripts/create_release_pr.py",
-    "scripts/sync_pr_manifest.py",
-    "scripts/refresh_pr_review.py",
-    "scripts/governance_preflight.py",
-    ".githooks/pre-push",
-    ".claude/settings.json",
-    "scripts/customer_feedback_harness.py",
-    "scripts/build_weekly_feedback_review.py",
-    "scripts/tests/test_agentic_org_framework.py",
-    "templates/GIT_OPERATIONS_COVENANT.md",
-    "templates/AGENT_GOVERNANCE_TEMPLATE.md",
-    "templates/LIGHTWEIGHT_MISSION_TEMPLATE.md",
-    "templates/MISSION_PACKET_TEMPLATE.md",
-    "templates/SINGLE_HUMAN_MISSION_TEMPLATE.md",
-    "templates/SINGLE_HUMAN_PULL_REQUEST_TEMPLATE.md",
-    "templates/SMALL_TEAM_PULL_REQUEST_TEMPLATE.md",
-    "templates/SHAREABLE_AGENT_ORG_AND_COMMUNICATION_BUS.md",
-    "templates/GIT_WORK_REGISTRY.md",
-    "templates/AI_OUTPUT_DISCIPLINE_TEMPLATE.md",
-    "templates/control-matrix.json",
-    "templates/github-workflows/release-pr-sync.yml",
-    "templates/github-workflows/feature-pr-manifest-sync.yml",
-    "templates/customer-feedback/FEEDBACK_HARNESS_TEMPLATE.md",
-    "templates/customer-feedback/BUILD_AGENT_INSTRUCTIONS_TEMPLATE.md",
-    "templates/customer-feedback/HAPPY_PATH_REGISTRY_TEMPLATE.md",
-    "templates/customer-feedback/feedback-record.md",
-    "templates/customer-feedback/happy-path.md",
-    "templates/customer-feedback/weekly-review.md",
 )
 
 
@@ -209,6 +142,8 @@ def _startup(config: FrameworkConfig) -> str:
             "",
             "## Read when the task needs it",
             "",
+            f"`FRAMEWORK.md`, `OPERATIONS.md`, `ASSESS.md` and `MIGRATIONS.md` are not copied into this repository; read them in the framework repository ({SPECIFICATION_URL[:-len('blob/main/')]}).",
+            "",
             "Open only the part that applies; do not reread the whole specification before each assignment. If the framework's skills are installed (the `agentic-org` plugin for Claude Code, or `scripts/install_skills.py` for Codex and any agent that reads a skills folder), the matching skill, such as `agentic-org-git` or `agentic-org-debugging`, loads the same section.",
             "",
             "| When you are | Read |",
@@ -229,7 +164,13 @@ def _startup(config: FrameworkConfig) -> str:
         lines.append("| Producing AI-generated user-facing output | `docs/design/AI_OUTPUT_DISCIPLINE.md` |")
     lines.extend(["", "## How this repository is operated", ""])
     lines.extend(_operating_rules(config))
-    lines.extend(["", "This file is generated from `.agentic-org.json`.", ""])
+    lines.extend(
+        [
+            "",
+            "This file is generated from `.agentic-org.json`. To upgrade or check this repository, run the framework's scripts against it from a clone of the framework or the installed plugin's folder: `python3 <framework>/scripts/scaffold_framework.py --target .` and `python3 <framework>/scripts/framework_doctor.py --repo .`.",
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -372,12 +313,9 @@ def _control_matrix(source: Path, config: FrameworkConfig) -> str:
 
 def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
     mapping = {
-        "MIGRATIONS.md": "MIGRATIONS.md",
         "examples/operations/README.md": "examples/operations/README.md",
         "examples/operations/approved-records.json": "examples/operations/approved-records.json",
         "examples/operations/learning-records.json": "examples/operations/learning-records.json",
-        'ASSESS.md': 'ASSESS.md',
-        'OPERATIONS.md': 'OPERATIONS.md',
         'scripts/operating_records.py': 'scripts/operating_records.py',
         'scripts/operating_review.py': 'scripts/operating_review.py',
         'scripts/run_evaluations.py': 'scripts/run_evaluations.py',
@@ -393,18 +331,14 @@ def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
         'examples/operations/records.json': 'examples/operations/records.json',
         'examples/operations/review-config.json': 'examples/operations/review-config.json',
 
-        "FRAMEWORK.md": "FRAMEWORK.md",
         "templates/STRATEGY_TEMPLATE.md": "docs/strategy/STRATEGY.md",
-        **{name: name for name in BUNDLE_SOURCES if name.startswith("scripts/conformance/")},
+        **{name: name for name in CONFORMANCE},
         "scripts/tests/test_conformance.py": "scripts/tests/test_conformance.py",
         "templates/AGENT_GOVERNANCE_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE.md",
         "templates/AGENT_GOVERNANCE_SUMMARY_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",
         "scripts/framework_config.py": "scripts/framework_config.py",
-        "scripts/scaffold_framework.py": "scripts/scaffold_framework.py",
-        "scripts/framework_doctor.py": "scripts/framework_doctor.py",
         "scripts/check_pr_readiness.py": "scripts/check_pr_readiness.py",
         "templates/github-workflows/product-checks.yml": ".github/workflows/product-checks.yml",
-        "scripts/tests/test_agentic_org_framework.py": "scripts/tests/test_agentic_org_framework.py",
     }
     if config.modules.evidence_gate:
         mapping.update(
@@ -506,14 +440,12 @@ def desired_files(source: Path, config: FrameworkConfig) -> dict[str, bytes]:
         "docs/coordination/AGENT_STARTUP.md": _startup(config).encode(),
         "docs/CONTROL_MATRIX.md": _control_matrix(source, config).encode(),
     }
-    for relative in BUNDLE_SOURCES:
-        result[f"{BUNDLE_DIR}/{relative}"] = (source / relative).read_bytes()
     for source_name, destination in mapping.items():
         raw = (source / source_name).read_text(encoding="utf-8")
         replace_branches = Path(destination).suffix in {".md", ".yml", ".yaml"}
         rendered = (
             raw
-            if Path(destination).suffix == ".py" or destination == "FRAMEWORK.md"
+            if Path(destination).suffix == ".py"
             else _render(raw, config, replace_branches=replace_branches)
         )
         result[destination] = rendered.encode()
@@ -632,7 +564,27 @@ def install_hooks(target: Path) -> None:
     print("HOOKS     core.hooksPath set to .githooks (governance preflight)")
 
 
-def apply_changes(target: Path, changes: list[PlannedChange], hashes: dict[str, str]) -> None:
+def specification_source(source: Path) -> dict[str, str | None]:
+    """Name the specification an installation follows, since it is no longer copied in."""
+
+    version = None
+    manifest = source / ".claude-plugin/plugin.json"
+    if manifest.is_file():
+        version = json.loads(manifest.read_text(encoding="utf-8")).get("version")
+    spec = source / "FRAMEWORK.md"
+    return {
+        "specification": SPECIFICATION_URL + "FRAMEWORK.md",
+        "version": version,
+        "sha256": _hash(spec.read_bytes()) if spec.is_file() else None,
+    }
+
+
+def apply_changes(
+    target: Path,
+    changes: list[PlannedChange],
+    hashes: dict[str, str],
+    source_info: dict[str, str | None] | None = None,
+) -> None:
     conflicts = [change.path for change in changes if change.action == "conflict"]
     if conflicts:
         raise FrameworkConfigError(
@@ -647,13 +599,18 @@ def apply_changes(target: Path, changes: list[PlannedChange], hashes: dict[str, 
                 path.chmod(0o755)
         elif change.action == "remove":
             path.unlink()
+            # Drop folders the removal emptied, such as the old .agentic-org-scaffold bundle.
+            parent = path.parent
+            while parent != target and parent.is_dir() and not any(parent.iterdir()):
+                parent.rmdir()
+                parent = parent.parent
     preserved = sorted(change.path for change in changes if change.action == "preserve")
     manifest = {
         "schema_version": 1,
         "files": dict(sorted(hashes.items())),
         "preserved": preserved,
         "seed_once": sorted(SEED_ONCE),
-        "source": {"specification": "FRAMEWORK.md", "sha256": hashes.get("FRAMEWORK.md")},
+        "source": source_info or {"specification": SPECIFICATION_URL + "FRAMEWORK.md"},
     }
     (target / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
@@ -673,9 +630,13 @@ def main() -> None:
     args = parser.parse_args()
     target = args.target.expanduser().resolve()
     source = Path(__file__).resolve().parent.parent
-    bundled_source = source / BUNDLE_DIR
-    if bundled_source.is_dir():
-        source = bundled_source
+    if not (source / "FRAMEWORK.md").is_file() or not (source / "templates").is_dir():
+        print(
+            "FAIL: run this scaffold from a clone of the framework or the installed plugin's folder; "
+            "adopter repositories no longer carry a copy of the framework",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
     try:
         config = load_framework_config(repo=target, path=args.config, required=True)
         desired = desired_files(source, config)
@@ -688,7 +649,7 @@ def main() -> None:
         for change in changes:
             print(f"{change.action.upper():9} {change.path}")
         if args.apply:
-            apply_changes(target, changes, hashes)
+            apply_changes(target, changes, hashes, specification_source(source))
             print(f"APPLIED: {sum(c.action in {'create', 'update', 'remove'} for c in changes)} change(s)")
             install_hooks(target)
         else:

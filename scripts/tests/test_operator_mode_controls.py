@@ -36,7 +36,7 @@ def scaffold(tmp_path: Path, operator_mode: str) -> Path:
 
 def doctor(target: Path) -> str:
     return subprocess.run(
-        [sys.executable, str(target / "scripts/framework_doctor.py"), "--repo", str(target)],
+        [sys.executable, str(ROOT / "scripts/framework_doctor.py"), "--repo", str(target)],
         check=False,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,

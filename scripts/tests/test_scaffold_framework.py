@@ -17,6 +17,7 @@ from scaffold_framework import (  # noqa: E402
     canonical_bootstrap_hashes,
     desired_files,
     plan_changes,
+    specification_source,
 )
 
 
@@ -55,7 +56,7 @@ def write_config(
 def install(target: Path) -> None:
     config = load_framework_config(repo=target, required=True)
     changes, hashes = plan_changes(target, desired_files(SOURCE, config))
-    apply_changes(target, changes, hashes)
+    apply_changes(target, changes, hashes, specification_source(SOURCE))
 
 
 def test_scaffold_is_idempotent_and_uses_custom_branches(tmp_path: Path) -> None:
@@ -71,12 +72,18 @@ def test_scaffold_is_idempotent_and_uses_custom_branches(tmp_path: Path) -> None
     assert "branches-ignore: [develop, production]" in feature
 
 
-def test_installed_scaffold_is_self_contained(tmp_path: Path) -> None:
+def test_adopter_carries_no_framework_copy_and_upgrades_from_the_framework(tmp_path: Path) -> None:
     write_config(tmp_path)
     install(tmp_path)
+    for name in (".agentic-org-scaffold", "FRAMEWORK.md", "OPERATIONS.md", "ASSESS.md", "MIGRATIONS.md",
+                 "scripts/scaffold_framework.py", "scripts/framework_doctor.py",
+                 "scripts/tests/test_agentic_org_framework.py"):
+        assert not (tmp_path / name).exists(), name
+    source = json.loads((tmp_path / ".agentic-org.generated.json").read_text())["source"]
+    assert source["specification"].endswith("/FRAMEWORK.md") and source["sha256"]
 
     result = subprocess.run(
-        [sys.executable, "scripts/scaffold_framework.py", "--target", "."],
+        [sys.executable, str(SOURCE / "scripts/scaffold_framework.py"), "--target", "."],
         cwd=tmp_path,
         check=False,
         text=True,
@@ -152,7 +159,7 @@ def test_installed_mission_offers_optional_decision_rehearsal(tmp_path: Path, pr
     files = desired_files(SOURCE, load_framework_config(repo=tmp_path, required=True))
     name = "LIGHTWEIGHT_MISSION_TEMPLATE.md" if profile == "lightweight" else "MISSION_PACKET_TEMPLATE.md"
     assert b"## Decision rehearsal (optional)" in files[f"docs/coordination/{name}"]
-    assert b"### II.9 Decision rehearsal (optional)" in files["FRAMEWORK.md"]
+    assert "### II.9 Decision rehearsal (optional)" in (SOURCE / "FRAMEWORK.md").read_text()
 
 
 def test_multi_profile_retains_lease_contract(tmp_path: Path) -> None:
@@ -393,8 +400,27 @@ def test_installation_does_not_claim_mission_readiness(tmp_path):
     install(tmp_path)
     assert diagnose(tmp_path, load_framework_config(repo=tmp_path, required=True))[0] == []
     assert diagnose_readiness(tmp_path, "mission")[0]
-    assert (tmp_path / "FRAMEWORK.md").read_bytes() == (SOURCE / "FRAMEWORK.md").read_bytes()
+    assert not (tmp_path / "FRAMEWORK.md").exists()
     assert (tmp_path / "scripts/conformance/reference_adapter.py").exists()
     mission = (tmp_path / "docs/coordination/MISSION_PACKET_TEMPLATE.md").read_text()
     assert "upstream/develop" in mission
     assert "origin/" not in mission
+
+
+def test_upgrade_removes_an_old_bundle_and_its_folders(tmp_path: Path) -> None:
+    write_config(tmp_path)
+    install(tmp_path)
+    manifest_path = tmp_path / ".agentic-org.generated.json"
+    manifest = json.loads(manifest_path.read_text())
+    old = tmp_path / ".agentic-org-scaffold/scripts/conformance/protocol.py"
+    old.parent.mkdir(parents=True)
+    old.write_text("old bundle copy\n")
+    spec = tmp_path / "FRAMEWORK.md"
+    spec.write_text("old spec copy\n")
+    import hashlib
+    for path in (old, spec):
+        manifest["files"][str(path.relative_to(tmp_path))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest))
+    install(tmp_path)
+    assert not (tmp_path / ".agentic-org-scaffold").exists()
+    assert not spec.exists()

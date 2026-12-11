@@ -129,7 +129,7 @@ def check_scaffold_matrix() -> None:
                     )
                     doctor = run(
                         sys.executable,
-                        str(target / "scripts/framework_doctor.py"),
+                        str(ROOT / "scripts/framework_doctor.py"),
                         "--repo",
                         str(target),
                     )
