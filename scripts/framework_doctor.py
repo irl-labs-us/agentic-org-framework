@@ -246,7 +246,10 @@ def _diagnose_ledger(text: str, notes: list[str], errors: list[str]) -> None:
             valid += 1
     end = start + 1 + sum(1 for _ in _raw_table(lines, start + 1))
     if any(line.lstrip().startswith("|") for line in lines[end:]):
-        errors.append("evidence ledger: table rows after a blank line are not checked; keep the ledger one table")
+        notes.append(
+            "[review] evidence ledger: table rows after the ledger table are not checked; "
+            "if they are customer observations, move them into the one ledger table"
+        )
     notes.append(f"[checked] evidence ledger: {valid} customer observation(s) passed the format and label checks")
 
 

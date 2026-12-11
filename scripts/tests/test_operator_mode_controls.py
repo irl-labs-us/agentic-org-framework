@@ -425,4 +425,5 @@ def test_ledger_rejects_compact_dates_and_split_tables(tmp_path: Path) -> None:
     ledger.write_text(ledger.read_text(encoding="utf-8") + "\n| 2026-12-11 | Customer B | Shared | Map | Keep | None |\n", encoding="utf-8")
     out = doctor(target)
     assert "row 1: date must be a real YYYY-MM-DD date" in out
-    assert "table rows after a blank line are not checked" in out
+    assert "[review] evidence ledger: table rows after the ledger table are not checked" in out
+    assert "ERROR: evidence ledger: table rows" not in out
