@@ -31,6 +31,7 @@ GATE_LINE = re.compile(r"^Current gate:[ \t]*(?P<gate>.*?)[ \t]*$", re.MULTILINE
 GATE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
 UNSET = {"", "unset", "none", "tbd", "n/a"}
 FIELD = re.compile(r"^[-*][ \t]+(?P<name>[^:]+):[ \t]*(?P<value>.*)$")
+DECORATION = " \t`*_"
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 FIELDS = ("serves gate", "override reason", "override approved by", "override date")
 
@@ -65,14 +66,20 @@ def current_gate(now_text: str) -> str:
 
 
 def _meaningful(value: str) -> str:
-    value = value.strip()
+    value = value.strip(DECORATION)
     if value.casefold() in UNSET or (value.startswith("<") and value.endswith(">")):
         return ""
     return value
 
 
 def section_fields(body: str) -> dict[str, str]:
-    lines = COMMENT.sub("", body.replace("\r\n", "\n")).split("\n")
+    text = COMMENT.sub("", body.replace("\r\n", "\n").replace("\r", "\n"))
+    if "<!--" in text:
+        raise GateError(
+            "pull-request body has an unclosed '<!--' comment, which hides the text "
+            "after it from reviewers; close or remove it"
+        )
+    lines = text.split("\n")
     start = next(
         (
             index
@@ -90,7 +97,7 @@ def section_fields(body: str) -> dict[str, str]:
         match = FIELD.match(line.strip())
         if not match:
             continue
-        name = match.group("name").strip().casefold()
+        name = match.group("name").strip(DECORATION).casefold()
         if name not in FIELDS:
             continue
         if name in fields:

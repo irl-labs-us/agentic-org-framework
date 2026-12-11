@@ -15,10 +15,17 @@ After applying:
    evidence gate). The workflow skips its check until the checker exists on the
    base branch.
 3. Optionally add `Evidence gate` to the base branch's required status checks.
+4. The content-derived policy revision changes, because the configuration now
+   includes `modules.evidence_gate`. Refresh `Policy/config version` on open
+   pull requests with `python3 scripts/framework_config.py --repo .` from the
+   upgraded base, and re-issue operating approval records that pin the old
+   revision. This is a policy change, not a mechanical update.
 
 To opt out, set `"evidence_gate": false` under `modules` in `.agentic-org.json`
 and rerun the scaffold. The section, workflow and checker are then not
-generated; remove previously installed copies yourself.
+generated; remove previously installed copies yourself. If `Evidence gate` is a
+required status check, remove it from branch protection first, or pull requests
+wait for a check that never reports.
 
 # Upgrading to operational framework 0.2
 

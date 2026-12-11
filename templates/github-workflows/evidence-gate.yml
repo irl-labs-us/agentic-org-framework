@@ -17,8 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # The gate and the checker come from the trusted base, so a pull request
-      # cannot move the gate or weaken the check to pass itself.
+      # The gate and the checker come from the base commit, so a pull request
+      # cannot move the gate or weaken the checker to pass itself. GitHub runs
+      # this workflow file from the pull request, so an edit to it is not
+      # blocked here; it shows in the diff as a high-risk change for the
+      # merging human to judge.
       - name: Check out the trusted base
         uses: actions/checkout@v4
         with:

@@ -156,3 +156,18 @@ def test_scaffold_keeps_or_drops_the_template_block() -> None:
     dropped = scaffold_framework._module_blocks(text, "evidence-gate", False)
     assert "## Evidence gate" in kept and "evidence-gate:" not in kept
     assert "Evidence gate" not in dropped and "## Scope" in dropped
+
+
+def test_unclosed_comment_fails() -> None:
+    with pytest.raises(gate.GateError, match="unclosed"):
+        gate.check(NOW, "## Evidence gate\n<!--\n- Serves gate: G1\n")
+
+
+def test_markdown_decoration_and_bare_cr_are_accepted() -> None:
+    assert gate.check(NOW, "## Evidence gate\r- **Serves gate:** `G1`\r").gate == "G1"
+
+
+def test_checker_script_is_high_risk() -> None:
+    import framework_config
+
+    assert "scripts/check_evidence_gate.py" in framework_config.MANDATORY_HIGH_RISK_PATHS

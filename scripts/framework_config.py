@@ -35,7 +35,7 @@ MANDATORY_HIGH_RISK_PATHS = (
     "scripts/create_release_pr.py", "scripts/sync_pr_manifest.py",
     "scripts/framework_doctor.py", "scripts/scaffold_framework.py",
     "scripts/operating_records.py", "scripts/operating_review.py",
-    "scripts/run_evaluations.py", "docs/governance/", "docs/strategy/",
+    "scripts/run_evaluations.py", "scripts/check_evidence_gate.py", "docs/governance/", "docs/strategy/",
     "docs/operations/", "docs/coordination/GIT_OPERATIONS_COVENANT.md",
     "docs/coordination/GIT_WORK_REGISTRY.md", ".github/",
 )

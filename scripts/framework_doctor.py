@@ -117,16 +117,20 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
 
     now_path = root / "docs/operations/NOW.md"
     if config.modules.evidence_gate and now_path.is_file():
-        gates = re.findall(r"^Current gate:[ \t]*(.*?)[ \t]*$", now_path.read_text(encoding="utf-8"), re.MULTILINE)
-        if len(gates) != 1:
-            errors.append("docs/operations/NOW.md must contain exactly one 'Current gate:' line")
-        elif gates[0].casefold() in {"", "unset", "none", "tbd", "n/a"}:
+        from check_evidence_gate import UNSET, GATE_LINE, GateError, current_gate
+
+        now_text = now_path.read_text(encoding="utf-8")
+        gates = GATE_LINE.findall(now_text)
+        if len(gates) == 1 and gates[0].strip().casefold() in UNSET:
             notes.append(
                 "[unconfigured] evidence gate: docs/operations/NOW.md names no current gate; "
                 "every pull request needs a principal-approved override until the owner sets one"
             )
         else:
-            notes.append(f"[checked] evidence gate: current gate {gates[0]}")
+            try:
+                notes.append(f"[checked] evidence gate: current gate {current_gate(now_text)}")
+            except GateError as exc:
+                errors.append(f"docs/operations/NOW.md: {exc}")
 
     git_root = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
