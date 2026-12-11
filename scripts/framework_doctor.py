@@ -21,6 +21,24 @@ PLACEHOLDERS = re.compile(
 )
 
 
+def _note_framework_version(root: Path, notes: list[str]) -> None:
+    """Say when this repository was generated from a different framework version."""
+
+    framework = Path(__file__).resolve().parents[1] / ".claude-plugin/plugin.json"
+    generated = root / ".agentic-org.generated.json"
+    if not framework.is_file() or not generated.is_file():
+        return
+    try:
+        current = json.loads(framework.read_text(encoding="utf-8")).get("version")
+        recorded = (json.loads(generated.read_text(encoding="utf-8")).get("source") or {}).get("version")
+    except (json.JSONDecodeError, AttributeError):
+        return
+    if recorded != current:
+        notes.append(
+            f"[behind] generated from framework {recorded or 'an unrecorded version'}; this doctor is {current}. "
+            "Rerun the scaffold from this framework to upgrade; checks use this framework's rules."
+        )
+
 def expected_paths(config: FrameworkConfig) -> set[str]:
     paths = {
         ".agentic-org.json",
@@ -132,9 +150,10 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         try:
             import check_evidence_gate as gate_checker
         except ImportError:
-            gate_checker = None  # reported above as a missing required file
+            gate_checker = None  # the framework running this doctor lacks the checker
         if gate_checker is not None:
             _diagnose_gate(now_path, notes, errors, gate_checker)
+    _note_framework_version(root, notes)
     summary = root / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md"
     if summary.is_file() and "Charter version summarized: [version]" in summary.read_text(encoding="utf-8"):
         notes.append(

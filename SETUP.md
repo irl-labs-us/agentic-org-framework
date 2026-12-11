@@ -2,6 +2,14 @@
 
 **This file is written as direct instructions to you, the AI agent.** It works with any agent capable of a back-and-forth conversation and (ideally, but not required) reading/writing files — Claude, GPT, Gemini, a local model, whatever the user brought. Read this whole file before asking the first question.
 
+## Where files go
+
+Run this interview from a clone of the framework, but write every output
+(`.agentic-org.json`, `docs/strategy/STRATEGY.md` and every other document
+below) into the **product repository**, the folder later passed as
+`--target <product>`. Paths below are relative to the product repository.
+Nothing is written into the framework clone.
+
 ## For the human reading this instead
 
 Point any capable agent at this file and say something like: *"Read SETUP.md in this repo and walk me through setting up the Agentic Organization Framework for my project."*

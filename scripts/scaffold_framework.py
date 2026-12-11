@@ -30,7 +30,8 @@ SEED_ONCE = {
 # framework_doctor reports when it lacks the framework's entries.
 ADOPTER_MERGED = {".claude/settings.json"}
 
-SPECIFICATION_URL = "https://github.com/irl-labs-us/agentic-org-framework/blob/main/"
+REPO_URL = "https://github.com/irl-labs-us/agentic-org-framework"
+SPECIFICATION_URL = REPO_URL + "/blob/main/"
 CONFORMANCE = (
     "scripts/conformance/__init__.py",
     "scripts/conformance/README.md",
@@ -115,6 +116,8 @@ def _startup(config: FrameworkConfig) -> str:
     lines = [
         "# Agent startup",
         "",
+        f"The framework's specification (`FRAMEWORK.md`, `OPERATIONS.md`, `ASSESS.md`, `MIGRATIONS.md`) is not copied into this repository. It lives at {REPO_URL}; `.agentic-org.generated.json` records the version and revision this repository was generated from. The rules below are complete without it.",
+        "",
         "Read these before substantive work. They are short on purpose:",
         "",
         "- `docs/strategy/STRATEGY.md` (owner-approved strategy; drafts authorize no work)",
@@ -136,13 +139,11 @@ def _startup(config: FrameworkConfig) -> str:
             "",
             "## Always",
             "",
-            "- Before substantive work, state the coordination handshake in `FRAMEWORK.md` Appendix E, including your risk tier from the governance summary, its required gates and your escalation owner.",
-            "- A blocker gets at most two materially distinct attempts. Before a third, stop and send the escalation packet in `FRAMEWORK.md` Appendix B (§II.3).",
+            "- Before substantive work, state the coordination handshake (`FRAMEWORK.md` Appendix E): your team name, role and lane; the assignment you own and whether it is standing or a mission overlay; how it supports the strategy; who will accept and use the result; the work and owners it depends on or affects; that you route ownership, scope and strategy conflicts through the Strategy Lead; that you have read the governance summary (and the full charter where it requires); and your risk tier, required gates and escalation owner.",
+            "- A blocker gets at most two materially distinct attempts. Before a third, stop and send an escalation packet (`FRAMEWORK.md` Appendix B, §II.3): the failing gate or blocker stated precisely; hypotheses tried in order and why each was rejected; commands and tests run with their outputs; files or state changed; spend across every agent, evaluator and retry; remaining options ranked, including disabling or narrowing; and the smallest safe handoff a new owner could pick up.",
             "- Obey the mission's budget checkpoints at 50%, 75% and 90%; at 100% the phase stops. Sub-agents, retries and rescues draw from the same allocation (§II.2).",
             "",
             "## Read when the task needs it",
-            "",
-            f"`FRAMEWORK.md`, `OPERATIONS.md`, `ASSESS.md` and `MIGRATIONS.md` are not copied into this repository; read them in the framework repository ({SPECIFICATION_URL[:-len('blob/main/')]}).",
             "",
             "Open only the part that applies; do not reread the whole specification before each assignment. If the framework's skills are installed (the `agentic-org` plugin for Claude Code, or `scripts/install_skills.py` for Codex and any agent that reads a skills folder), the matching skill, such as `agentic-org-git` or `agentic-org-debugging`, loads the same section.",
             "",
@@ -564,9 +565,15 @@ def install_hooks(target: Path) -> None:
     print("HOOKS     core.hooksPath set to .githooks (governance preflight)")
 
 
-def specification_source(source: Path) -> dict[str, str | None]:
+def specification_source(source: Path, target: Path | None = None) -> dict[str, str | None]:
     """Name the specification an installation follows, since it is no longer copied in."""
 
+    revision = None
+    if target is None or source.resolve() != target.resolve():
+        result = subprocess.run(
+            ["git", "-C", str(source), "rev-parse", "HEAD"], capture_output=True, text=True, check=False
+        )
+        revision = result.stdout.strip() or None if result.returncode == 0 else None
     version = None
     manifest = source / ".claude-plugin/plugin.json"
     if manifest.is_file():
@@ -575,6 +582,7 @@ def specification_source(source: Path) -> dict[str, str | None]:
     return {
         "specification": SPECIFICATION_URL + "FRAMEWORK.md",
         "version": version,
+        "revision": revision,
         "sha256": _hash(spec.read_bytes()) if spec.is_file() else None,
     }
 
@@ -588,7 +596,8 @@ def apply_changes(
     conflicts = [change.path for change in changes if change.action == "conflict"]
     if conflicts:
         raise FrameworkConfigError(
-            "refusing to overwrite locally edited file(s): " + ", ".join(conflicts)
+            "refusing to overwrite or remove locally edited file(s): " + ", ".join(conflicts)
+            + "; keep your edits elsewhere, or pass --preserve-existing PATH to keep a file as yours"
         )
     for change in changes:
         path = target / change.path
@@ -649,7 +658,7 @@ def main() -> None:
         for change in changes:
             print(f"{change.action.upper():9} {change.path}")
         if args.apply:
-            apply_changes(target, changes, hashes, specification_source(source))
+            apply_changes(target, changes, hashes, specification_source(source, target))
             print(f"APPLIED: {sum(c.action in {'create', 'update', 'remove'} for c in changes)} change(s)")
             install_hooks(target)
         else:

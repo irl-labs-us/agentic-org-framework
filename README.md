@@ -39,8 +39,8 @@ agent:
 - **Any other agent that reads a skills folder:**
   `python3 scripts/install_skills.py --dest <its skills folder>`.
 - **Agents without skills:** nothing to install. The generated
-  `docs/coordination/AGENT_STARTUP.md` indexes the same `FRAMEWORK.md` sections
-  by task.
+  `docs/coordination/AGENT_STARTUP.md` carries the rules every agent must
+  follow and links each `FRAMEWORK.md` section, by task, in this repository.
 
 The skills are generated from `FRAMEWORK.md` by `scripts/build_plugin_skills.py`;
 CI fails when they drift from it. Use one route per agent; installing both the
@@ -72,7 +72,8 @@ python3 ~/agentic-org-framework/scripts/framework_doctor.py --repo . --github   
 To upgrade, pull the framework clone and rerun the scaffold. The scaffold and
 doctor are not copied into product repositories, and neither are `FRAMEWORK.md`,
 `OPERATIONS.md`, `ASSESS.md` or `MIGRATIONS.md`: the generated startup file links
-them here.
+them here. With the Claude Code plugin installed, the framework is also at
+`~/.claude/plugins/cache/irl-labs/agentic-org/<version>/`.
 
 The scaffold owns only files listed in `.agentic-org.generated.json`. Re-running it is idempotent; it updates files that still match their prior generated hash and stops before overwriting local edits. Configuration drives branch names, remote, agent profile, operator mode, risk paths, and optional modules across the scripts and workflows.
 
@@ -178,7 +179,7 @@ If you'd rather not run the interview, `SETUP.md`'s sections map directly onto t
 
 1. Clone this repository next to your product repository (not inside it). Run the scripts below from the clone with `--target`/`--repo` pointing at the product.
 2. Fill in Part I's Strategy Constitution (`FRAMEWORK.md` §I.3) and save it as `docs/strategy/STRATEGY.md`. Name your two leadership roles (§III.2) and adapt the value-stream stages in §III.4 to your product.
-3. Copy `.agentic-org.example.json` to `.agentic-org.json`. Choose the agent profile independently from `git_governance.operator_mode`; enter the real product, repository, remote, branch, and leadership values.
+3. Copy `.agentic-org.example.json` to `<product>/.agentic-org.json` (every output goes into the product repository, never into the framework clone). Choose the agent profile independently from `git_governance.operator_mode`; enter the real product, repository, remote, branch, and leadership values.
 4. **Multi-human only:** create and pin the Git-work Lease Ledger issue described in `SETUP.md` §5, then put its numeric issue URL in `git_governance.ledger_url`. Single-human mode uses `null` and disables `manifest_sync`.
 5. Run `python3 <framework>/scripts/scaffold_framework.py --target <product>`, review the dry run, then rerun with `--apply`. This renders names and branches, installs the profile-appropriate documents, and enables only selected modules.
 6. Review the concise generated `AGENTS.md`, which links the configuration, control matrix, startup instructions, and profile-appropriate mission packet. A pre-existing customized `AGENTS.md` produces a scaffold conflict instead of being overwritten.

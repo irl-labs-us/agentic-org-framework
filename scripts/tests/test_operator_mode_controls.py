@@ -283,3 +283,26 @@ def test_installer_removes_its_own_stale_skills(tmp_path: Path) -> None:
     (stale / "SKILL.md").write_text(f"---\nname: agentic-org-old\n---\n{install_skills.MARKER}\n")
     install_skills.install(dest)
     assert not stale.exists()
+
+
+def test_startup_rules_are_complete_without_the_specification(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    startup = (target / "docs/coordination/AGENT_STARTUP.md").read_text(encoding="utf-8")
+    head, rest = startup.split("Read these before substantive work", 1)
+    assert "is not copied into this repository" in head
+    required = rest.split("## Read when the task needs it")[0]
+    for phrase in ("who will accept and use the result", "risk tier", "escalation owner",
+                   "hypotheses tried in order", "smallest safe handoff"):
+        assert phrase in required, phrase
+    assert not (target / "FRAMEWORK.md").exists()
+    manifest = json.loads((target / ".agentic-org.generated.json").read_text(encoding="utf-8"))
+    assert manifest["source"]["version"] and len(manifest["source"]["revision"] or "") == 40
+
+
+def test_doctor_notes_a_repository_generated_from_another_version(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    path = target / ".agentic-org.generated.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["source"]["version"] = "0.0.1"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert "[behind] generated from framework 0.0.1" in doctor(target)
