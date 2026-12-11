@@ -205,3 +205,29 @@ def test_full_charter_is_indexed_for_production_and_high_risk(tmp_path: Path) ->
     assert "`docs/governance/AGENT_GOVERNANCE.md`" in index
     assert "high-risk change" in index
     assert (target / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md").is_file()
+
+
+def test_skill_frontmatter_is_strict_yaml_compatible() -> None:
+    import json as _json
+
+    for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
+        lines = path.read_text(encoding="utf-8").split("\n")
+        assert lines[0] == "---" and lines[3] == "---", path
+        assert lines[1].startswith("name: ") and ":" not in lines[1][len("name: "):], path
+        key, value = lines[2].split(": ", 1)
+        assert key == "description" and isinstance(_json.loads(value), str), path
+
+
+def test_handshake_matches_the_summary_policy() -> None:
+    for name in ("FRAMEWORK.md", "templates/MISSION_PACKET_TEMPLATE.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert "I have read the current Agent Governance Charter" not in text, name
+        assert "agent governance summary" in text, name
+
+
+def test_summary_keeps_every_baseline_prohibition() -> None:
+    summary = (ROOT / "templates/AGENT_GOVERNANCE_SUMMARY_TEMPLATE.md").read_text(encoding="utf-8")
+    for phrase in ("sensitive", "manipulate a person", "high-impact", "fine-tune",
+                   "privacy, security and legal review", "formal policy amendment",
+                   "Missing evidence never counts as a pass"):
+        assert phrase in summary, phrase

@@ -55,6 +55,7 @@ def check_local_markdown_links() -> None:
     paths = [ROOT / name for name in ("README.md", "SETUP.md", "FRAMEWORK.md", "ASSESS.md", "OPERATIONS.md", "MIGRATIONS.md")]
     paths += sorted((ROOT / "templates").rglob("*.md"))
     paths += sorted((ROOT / "docs/architecture").rglob("*.md"))
+    paths += sorted((ROOT / "skills").rglob("*.md"))
     failures: list[str] = []
     pattern = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
     for path in paths:

@@ -140,6 +140,12 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
             gate_checker = None  # reported above as a missing required file
         if gate_checker is not None:
             _diagnose_gate(now_path, notes, errors, gate_checker)
+    summary = root / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md"
+    if summary.is_file() and "Charter version summarized: [version]" in summary.read_text(encoding="utf-8"):
+        notes.append(
+            "[unconfigured] governance summary: set its charter version and copy product-specific "
+            "prohibitions from docs/governance/AGENT_GOVERNANCE.md"
+        )
     product_checks = root / ".github/workflows/product-checks.yml"
     if product_checks.is_file():
         product_text = product_checks.read_text(encoding="utf-8")

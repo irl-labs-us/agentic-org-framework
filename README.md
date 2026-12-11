@@ -29,7 +29,8 @@ only the part a task needs (`agentic-org:git`, `agentic-org:budget`,
 `agentic-org:debugging` and so on):
 
 ```
-/plugin install agentic-org --marketplace irl-labs-us/agentic-org-framework
+/plugin marketplace add irl-labs-us/agentic-org-framework
+/plugin install agentic-org@irl-labs
 ```
 
 The skills are generated from `FRAMEWORK.md` by `scripts/build_plugin_skills.py`;

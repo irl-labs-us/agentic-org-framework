@@ -1,9 +1,9 @@
 ---
 name: evaluation
-description: Agentic Organization Framework, Part IV: evaluating agent work. Use when reviewing or scoring an agent's work, or judging whether added complexity is justified.
+description: "Agentic Organization Framework, Part IV: evaluating agent work. Use when reviewing or scoring an agent's work, or judging whether added complexity is justified."
 ---
 
-<!-- Generated from FRAMEWORK.md (248bdecaef65) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (8eae6cc138e7) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part IV — Agent Evaluation
 

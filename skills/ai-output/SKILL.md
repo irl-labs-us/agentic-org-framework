@@ -1,9 +1,9 @@
 ---
 name: ai-output
-description: Agentic Organization Framework §III.10: AI-generated output discipline. Use when a mission produces user-facing creative or generated output.
+description: "Agentic Organization Framework §III.10: AI-generated output discipline. Use when a mission produces user-facing creative or generated output."
 ---
 
-<!-- Generated from FRAMEWORK.md (248bdecaef65) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (8eae6cc138e7) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.10 AI-generated output discipline (optional — any mission producing user-facing creative output)
 

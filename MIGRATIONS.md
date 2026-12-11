@@ -5,12 +5,21 @@ Rerunning the scaffold adds a seed-once
 substantive work, and the full charter before production use, a high-risk
 change or a policy exception, or whenever the summary does not settle a
 question (`FRAMEWORK.md` §III.11). This narrows a policy, so the principal
-approves it: copy any product-specific rules from your charter's prohibited
-table into the summary, set its charter version, and update the summary with
-each charter version.
+approves it:
+
+1. In `docs/governance/AGENT_GOVERNANCE.md` (kept as the owner wrote it),
+   replace the closing paragraph that begins "Before substantive work, each
+   agent confirms it has read the current charter" with the new paragraph from
+   `templates/AGENT_GOVERNANCE_TEMPLATE.md`, and record the change as a new
+   charter version in its version table. Until then the charter, which governs,
+   still requires the full read.
+2. Copy the charter's product-specific prohibited rows into the summary, set
+   "Charter version summarized" and keep it current with each charter version.
+   The doctor reports the summary as unconfigured until its version is set.
 
 Install the plugin to give agents the specification as on-demand skills:
-`/plugin install agentic-org --marketplace irl-labs-us/agentic-org-framework`.
+`/plugin marketplace add irl-labs-us/agentic-org-framework`, then
+`/plugin install agentic-org@irl-labs`.
 
 # Shorter startup reading
 

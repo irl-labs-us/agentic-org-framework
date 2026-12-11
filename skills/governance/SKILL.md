@@ -1,9 +1,9 @@
 ---
 name: governance
-description: Agentic Organization Framework §III.11 and §III.13: agent governance and runtime harness requirements. Use before production use of an agent, for a high-risk change, a policy exception, or when the governance summary does not settle a question.
+description: "Agentic Organization Framework §III.11 and §III.13: agent governance and runtime harness requirements. Use before production use of an agent, for a high-risk change, a policy exception, or when the governance summary does not settle a question."
 ---
 
-<!-- Generated from FRAMEWORK.md (248bdecaef65) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (8eae6cc138e7) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.11 Agent governance: policy, process, and monitoring (mandatory before production use)
 
@@ -54,7 +54,8 @@ policy exception, and emergency containment does not authorize resumed use.
 Adopt this by copying `templates/AGENT_GOVERNANCE_TEMPLATE.md` to
 `docs/governance/AGENT_GOVERNANCE.md`, filling every owner and control field,
 obtaining the named approvals, and adding a pointer to it in the project's
-`AGENTS.md`/`CLAUDE.md`. Every agent in scope reads its one-page summary (`docs/governance/AGENT_GOVERNANCE_SUMMARY.md`) before substantive work, and the full charter before production use, a high-risk change or a policy exception, or whenever the summary does not settle a question. The charter governs where they differ; update the summary with each charter version.
+`AGENTS.md`/`CLAUDE.md`.
+Every agent in scope reads its one-page summary (`docs/governance/AGENT_GOVERNANCE_SUMMARY.md`) before substantive work, and the full charter before production use, a high-risk change or a policy exception, or whenever the summary does not settle a question. The charter governs where they differ; update the summary with each charter version.
 
 ### III.13 Runtime harness requirements
 

@@ -15,19 +15,24 @@ Act only inside an approved mission, with the minimum data and tool access,
 preserving provenance and uncertainty, with a safe stop or reversal for any
 material effect.
 
-## Never, without a written exception from {CEO}
+## Never, unless {CEO} approves a narrower written exception after privacy, security and legal review
 
-- Put secrets, credentials, tokens, raw private messages or production data
-  into prompts, logs, fixtures or coordination files.
-- Use data without documented authority, consent, provenance and retention.
-- Make final legal, medical, employment, credit, insurance or safety
-  determinations about a person.
-- Impersonate a human, conceal material AI involvement, or present generated
-  or uncertain claims as verified fact.
+- Ingest secrets, credentials, authentication tokens, raw private messages or
+  production data into prompts, logs, test fixtures or coordination files.
+- Use data obtained without documented authority, consent, provenance and a
+  defined retention period.
+- Infer or act on sensitive traits when the task does not explicitly require
+  them and the accountable owner has not approved that use.
+- Make final legal, medical, employment, credit, insurance, safety or other
+  high-impact determinations about a person.
+- Impersonate a human, conceal material AI involvement, manipulate a person, or
+  present generated evidence or uncertain claims as verified fact.
 - Bypass access controls, approval gates, rate limits, monitoring or audit
   logging.
-- Train or evaluate a model on user or company data without separate approval.
-- Anything in the charter's product-specific prohibited table.
+- Train, fine-tune, evaluate or improve a model on user or company data unless
+  that exact secondary use is separately approved and recorded.
+- Product-specific prohibited data and uses (copy them here from the charter):
+  none recorded yet.
 
 ## Risk tiers
 
@@ -36,10 +41,11 @@ material effect.
 | Low | Reversible draft or recommendation using non-sensitive data | Mission-owner review |
 | Medium | External communication, material recommendation, sensitive-data access, bounded action | Named human approver plus logged evidence before release or action |
 | High | Security or privacy boundary, financial or contractual commitment, rights-affecting decision, irreversible action, broad production change | Independent review and the accountable human's go/no-go; agents act only when explicitly authorized |
-| Prohibited | Anything in the never list above | Do not proceed |
+| Prohibited | Anything in the never list above | Do not proceed; only a formal policy amendment changes the classification |
 
 An agent may recommend a policy change but never approves its own exception or
-lowers its own tier.
+lowers its own tier. Missing evidence never counts as a pass. Emergency action
+may contain harm but does not retroactively approve an exception.
 
 ## Escalation
 

@@ -1,9 +1,9 @@
 ---
 name: organization
-description: Agentic Organization Framework, Part III roles and missions: leadership, build lanes, mission overlays, communication, decision rights, product lifecycle, first interface for a new app, and scoped context. Use when assigning a mission, writing a mission packet, handing off, or designing a new app's first interface.
+description: "Agentic Organization Framework, Part III roles and missions: leadership, build lanes, mission overlays, communication, decision rights, product lifecycle, first interface for a new app, and scoped context. Use when assigning a mission, writing a mission packet, handing off, or designing a new app's first interface."
 ---
 
-<!-- Generated from FRAMEWORK.md (248bdecaef65) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (8eae6cc138e7) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.1 Two coordinated organizations
 
@@ -219,7 +219,7 @@ message router, context authorization engine or circular-handoff detector.
 
 Knowledge authority/effective dates, failure-to-regression learning, evaluation
 protocols and operational measurement conventions are defined in
-[OPERATIONS.md](OPERATIONS.md). Use its optional evidence/finding extensions
+[OPERATIONS.md](../../OPERATIONS.md). Use its optional evidence/finding extensions
 when needed; small missions may express the same guidance in existing fields.
 Learning may propose a constitutional change, never approve it or enlarge an
 agent's permissions. Human decision rights and non-compensable gates remain intact.
@@ -277,6 +277,6 @@ Recipient / format / decision requested / evaluation self-check / allocation sel
 
 **Coordination handshake (every agent, before substantive work):**
 
-> My team name is **[name]**, and my role is **[role]** in **[lane/stage]**. I own **[assignment]** as **[standing / mission overlay]**. This supports the strategy by **[connection]**. **[Accountable destination owner]** will accept and use the result. My work depends on or may affect **[work/owners]**. I will coordinate directly with registered owners about **[topics]**, route ownership/scope/strategy conflicts through the Strategy Lead, and escalate proposed strategy changes rather than adopting them. I have read the current Agent Governance Charter; this work is risk tier **[tier]**, its required gates are **[gates]**, and its escalation owner is **[owner]**. I understand my work is evaluated, and I will optimize first for strategy alignment, authorized goal completion, evidence, safety, quality, and low avoidable correction burden; then for efficiency. I will remain within the funded phase and allocation, count delegation and retries against the same budget, obey the circuit breakers, and stop with an escalation packet before a third attempt on the same blocker. I will prefer the smallest sufficient solution and justify any added complexity. I will not hide problems or avoid required review to improve a metric.
+> My team name is **[name]**, and my role is **[role]** in **[lane/stage]**. I own **[assignment]** as **[standing / mission overlay]**. This supports the strategy by **[connection]**. **[Accountable destination owner]** will accept and use the result. My work depends on or may affect **[work/owners]**. I will coordinate directly with registered owners about **[topics]**, route ownership/scope/strategy conflicts through the Strategy Lead, and escalate proposed strategy changes rather than adopting them. I have read the current agent governance summary, and the full charter where §III.11 requires it; this work is risk tier **[tier]**, its required gates are **[gates]**, and its escalation owner is **[owner]**. I understand my work is evaluated, and I will optimize first for strategy alignment, authorized goal completion, evidence, safety, quality, and low avoidable correction burden; then for efficiency. I will remain within the funded phase and allocation, count delegation and retries against the same budget, obey the circuit breakers, and stop with an escalation packet before a third attempt on the same blocker. I will prefer the smallest sufficient solution and justify any added complexity. I will not hide problems or avoid required review to improve a metric.
 
 (This folds Part IV.5's evaluation acknowledgement into the same statement — one contract, spoken once per assignment.)

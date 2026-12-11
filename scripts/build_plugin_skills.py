@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import sys
 from dataclasses import dataclass
@@ -90,7 +91,7 @@ SKILLS = (
     Skill(
         "adopt",
         "Agentic Organization Framework, Part VII: adopting or upgrading the framework in a repository. Use when setting up the framework, choosing a profile or operator mode, or running the scaffold and doctor.",
-        ("## Part VII ",),
+        ("## Part VII ", "## Operational entry points"),
     ),
 )
 
@@ -124,11 +125,20 @@ def extract(text: str, prefix: str) -> str:
     raise SystemExit(f"FRAMEWORK.md has no heading starting with {prefix!r}")
 
 
+LINK = re.compile(r"\]\((?!https?://|mailto:|#|/)([^)\s]+)\)")
+
+
+def _relink(text: str) -> str:
+    """Point repository-relative links at the plugin root, two levels up."""
+
+    return LINK.sub(lambda match: f"](../../{match.group(1)})", text)
+
+
 def render(skill: Skill, text: str) -> str:
     digest = hashlib.sha256(text.encode()).hexdigest()[:12]
-    parts = "\n\n".join(extract(text, prefix) for prefix in skill.sections)
+    parts = _relink("\n\n".join(extract(text, prefix) for prefix in skill.sections))
     return (
-        f"---\nname: {skill.name}\ndescription: {skill.description}\n---\n\n"
+        f"---\nname: {skill.name}\ndescription: {json.dumps(skill.description, ensure_ascii=False)}\n---\n\n"
         f"<!-- Generated from FRAMEWORK.md ({digest}) by scripts/build_plugin_skills.py. Do not edit. -->\n\n"
         f"{parts}\n"
     )
