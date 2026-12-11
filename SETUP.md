@@ -128,7 +128,7 @@ This is the part with real mechanical setup, not just Q&A. Walk through it in or
    - `git_governance.agent_sessions: one` if each operator runs one agent session at a time; `parallel` if anyone runs several at once. When unsure, choose `parallel`; it only adds controls.
    - **If multi-human:** continue with the ledger and activation steps below.
    - **If small-team:** use `ledger_url: null`, set `operators` and `operators_approver`, skip the ledger step, and do the activation step. Ask which tracker holds the tickets operators assign themselves to claim work (GitHub issues, Jira, Linear, or similar) and note it in the covenant's Small-team mode section.
-   - **If single-human:** use `ledger_url: null`, set `modules.manifest_sync` to `false`, and skip the ledger and governance-workflow setup.
+   - **If single-human:** use `ledger_url: null`, set `modules.manifest_sync` to `false`, and skip the ledger and governance-workflow setup. To hold agents to the trusted-base covenant anyway (PR template sections, changed-file manifest, candidate-bound review), also set `git_governance.covenant_workflow: true`; the principal still merges.
 4. **Create the live Git-work lease ledger** (multi-human only). This is a single pinned GitHub issue that acts as the source of truth for who holds which worktree/branch. Tell the user to create it now — give them this to paste in:
 
    ```

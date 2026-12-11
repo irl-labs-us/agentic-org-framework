@@ -286,6 +286,8 @@ def _control_matrix(source: Path, config: FrameworkConfig) -> str:
         config.git_governance.operator_mode,
         f"{config.git_governance.agent_sessions}-sessions",
     }
+    if config.governed_mode:
+        enabled.add("covenant")
     enabled.update(
         name
         for name in ("customer_feedback", "ai_output_discipline", "manifest_sync", "evidence_gate",
@@ -371,6 +373,10 @@ def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
         mapping[".github/pull_request_template.md"] = ".github/pull_request_template.md"
     elif config.small_team_mode:
         mapping["templates/SMALL_TEAM_PULL_REQUEST_TEMPLATE.md"] = (
+            ".github/pull_request_template.md"
+        )
+    elif config.governed_mode:  # single-human with the covenant workflow
+        mapping["templates/SINGLE_HUMAN_COVENANT_PULL_REQUEST_TEMPLATE.md"] = (
             ".github/pull_request_template.md"
         )
     else:

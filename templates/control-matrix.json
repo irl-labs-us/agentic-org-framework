@@ -46,10 +46,7 @@
     },
     {
       "id": "git-governance",
-      "module": [
-        "small-team",
-        "multi-human"
-      ],
+      "module": "covenant",
       "control": "Trusted-base Git operations covenant",
       "risk": "Stale, stacked, reused, or unauthorized integration",
       "owner": "CI and the merging operator or Merge Steward",
@@ -59,10 +56,7 @@
     },
     {
       "id": "authorized-scope",
-      "module": [
-        "small-team",
-        "multi-human"
-      ],
+      "module": "covenant",
       "control": "Changed files remain inside approved scope",
       "risk": "Undeclared scope expansion",
       "owner": "CI and accountable owner",
@@ -72,10 +66,7 @@
     },
     {
       "id": "candidate-bound-review",
-      "module": [
-        "small-team",
-        "multi-human"
-      ],
+      "module": "covenant",
       "control": "Structured review bound to current head",
       "risk": "Stale or incomplete approval evidence",
       "owner": "CI and named reviewer",

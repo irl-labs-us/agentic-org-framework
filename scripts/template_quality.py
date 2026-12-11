@@ -72,6 +72,7 @@ def check_local_markdown_links() -> None:
 def matrix_config(
     profile: str, operator_mode: str, branch_case: str, agent_sessions: str = "parallel",
     optional_modules: bool = False,
+    covenant_workflow: bool = False,
 ) -> dict:
     raw = json.loads((ROOT / ".agentic-org.example.json").read_text(encoding="utf-8"))
     integration, release, remote = BRANCH_CASES[branch_case]
@@ -99,6 +100,8 @@ def matrix_config(
         raw["git_governance"]["operators"] = ["Quality Owner", "Quality Peer"]
         raw["git_governance"]["operators_approver"] = "Quality Owner"
     raw["modules"]["manifest_sync"] = operator_mode != "single-human"
+    if covenant_workflow and operator_mode == "single-human":
+        raw["git_governance"]["covenant_workflow"] = True
     raw["modules"]["operating_records"] = optional_modules
     raw["modules"]["conformance"] = optional_modules
     return raw
@@ -118,6 +121,7 @@ def check_scaffold_matrix() -> None:
                             matrix_config(
                                 profile, operator_mode, branch_case, agent_sessions,
                                 optional_modules=index == 0,
+                                covenant_workflow=index == 1,
                             ),
                             indent=2,
                         )

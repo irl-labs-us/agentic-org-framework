@@ -556,3 +556,32 @@ def test_guard_blocks_removing_an_active_workflow_and_its_scripts(tmp_path: Path
     assert scaffold_framework.blocked_removals(target, framework_owned) == []
     # Allowing the workflow's removal also frees the script only it ran.
     assert scaffold_framework.blocked_removals(target, changes, {".github/workflows/guard.yml"}) == []
+
+
+def test_single_human_covenant_opt_in_installs_the_covenant(tmp_path: Path) -> None:
+    from framework_config import FrameworkConfigError, load_framework_config
+
+    target = scaffold(tmp_path, "single-human")
+    assert not (target / ".github/workflows/git-governance.yml").exists()
+    config_path = target / ".agentic-org.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["git_governance"]["covenant_workflow"] = True
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    subprocess.run([sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target), "--apply"],
+                   check=True, capture_output=True, text=True)
+    for name in (".github/workflows/git-governance.yml", "scripts/check_git_governance.py",
+                 "docs/coordination/GIT_OPERATIONS_COVENANT.md"):
+        assert (target / name).exists(), name
+    template = (target / ".github/pull_request_template.md").read_text(encoding="utf-8")
+    assert "## Risk and review evidence" in template and "single-human mode" in template
+    report = doctor(target)
+    assert "PASS" in report and "must not install coordination workflow" not in report
+    assert "| git-governance |" in (target / "docs/CONTROL_MATRIX.md").read_text(encoding="utf-8")
+
+    config["git_governance"]["operator_mode"] = "small-team"
+    config["git_governance"]["operators"] = ["A", "B"]
+    config["git_governance"]["operators_approver"] = "A"
+    config["git_governance"]["covenant_workflow"] = False
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    with pytest.raises(FrameworkConfigError, match="cannot be false"):
+        load_framework_config(repo=target, required=True)
