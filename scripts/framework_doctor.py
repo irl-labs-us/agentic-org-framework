@@ -147,7 +147,7 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
                 "[unconfigured] product checks: replace the configuration step in "
                 ".github/workflows/product-checks.yml with the product's test and lint commands"
             )
-        elif not re.search(r"^\s*name:\s*[\"']?Product checks[\"']?\s*$", product_text, re.MULTILINE):
+        elif not re.search(r"^ {4,}name:\s*[\"']?Product checks[\"']?\s*$", product_text, re.MULTILINE):
             notes.append(
                 "[warning] product checks: no job in .github/workflows/product-checks.yml is named "
                 "'Product checks', so a required status check of that name never reports"

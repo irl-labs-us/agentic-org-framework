@@ -32,8 +32,6 @@ GATE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
 UNSET = {"", "unset", "none", "tbd", "n/a"}
 FIELD = re.compile(r"^[-*][ \t]+(?P<name>[^:]+):[ \t]*(?P<value>.*)$")
 DECORATION = " \t`*"
-FENCE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})")
-BLOCK_COMMENT = re.compile(r"^ {0,3}<!--")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 FIELDS = ("serves gate", "override reason", "override approved by", "override date")
 
@@ -76,29 +74,11 @@ def _meaningful(value: str) -> str:
     return value
 
 
-def _hides_text(text: str) -> bool:
-    """True when an unclosed comment starts an HTML block that GitHub hides.
-
-    Only a line beginning with `<!--` (up to three spaces of indent) outside a
-    fenced code block starts such a block; an inline `<!--` renders as text.
-    """
-
-    fence = None
-    for line in text.split("\n"):
-        match = FENCE.match(line)
-        if fence is None:
-            if match:
-                fence = match.group("fence")
-            elif BLOCK_COMMENT.match(line):
-                return True
-        elif match and match.group("fence")[0] == fence[0] and len(match.group("fence")) >= len(fence):
-            fence = None
-    return False
-
-
 def section_fields(body: str) -> dict[str, str]:
     text = COMMENT.sub("", body.replace("\r\n", "\n").replace("\r", "\n"))
-    if _hides_text(text):
+    # Fail closed on any unclosed comment opener, even inside code: deciding
+    # which ones GitHub hides needs a full Markdown parser.
+    if "<!--" in text:
         raise GateError(
             "pull-request body has an unclosed '<!--' comment, which hides the text "
             "after it from reviewers; close or remove it"

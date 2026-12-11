@@ -84,9 +84,10 @@ def test_doctor_reports_missing_checker_instead_of_crashing(tmp_path: Path) -> N
     assert "missing required file: scripts/check_evidence_gate.py" in output
 
 
-def test_comment_opener_inside_code_is_not_an_unclosed_comment() -> None:
+def test_comment_opener_inside_inline_code_fails_closed() -> None:
     body = "## Evidence gate\n\n- Serves gate: G1\n\nThe checker fails on an unclosed `<!--`.\n"
-    assert gate.check(NOW, body).gate == "G1"
+    with pytest.raises(gate.GateError, match="unclosed"):
+        gate.check(NOW, body)
 
 
 def test_unclosed_comment_outside_code_still_fails() -> None:
@@ -113,19 +114,34 @@ def test_triple_backticks_cannot_hide_an_override() -> None:
         gate.check(NOW, body, principal="Owner")
 
 
-def test_comment_opener_inside_a_fenced_block_is_allowed() -> None:
-    for fence in ("```", "~~~~"):
-        body = f"## Evidence gate\n\n- Serves gate: G1\n\n{fence}\n<!--\n{fence}\n"
-        assert gate.check(NOW, body).gate == "G1"
+OVERRIDE = "- Override reason: hidden\n- Override approved by: Owner\n- Override date: 2026-12-11\n"
+HIDING_BODIES = [
+    "## Evidence gate\n\n- Serves gate: G9\n-   note\n    <!--\n" + "".join("    " + line + "\n" for line in OVERRIDE.splitlines()),
+    "## Evidence gate\n\n- Serves gate: G9\n1.  note\n    <!--\n" + "".join("    " + line + "\n" for line in OVERRIDE.splitlines()),
+    "## Evidence gate\n\n- Serves gate: G9\n-\tnote\n\t<!--\n" + "".join("\t" + line + "\n" for line in OVERRIDE.splitlines()),
+    "## Evidence gate\n\n- Serves gate: G9\n```x`y\n<!--\n" + OVERRIDE,
+    "## Evidence gate\n\n- Serves gate: G9\n```\n<!--\n```\n" + OVERRIDE,
+    "## Evidence gate\n\n- Serves gate: G9\nsee <!-- here\n" + OVERRIDE,
+]
 
 
-def test_inline_comment_opener_mid_line_renders_as_text() -> None:
-    assert gate.check(NOW, "## Evidence gate\n- Serves gate: G1\nsee <!-- here\n").gate == "G1"
+@pytest.mark.parametrize("body", HIDING_BODIES)
+def test_any_unclosed_comment_opener_fails_closed(body: str) -> None:
+    with pytest.raises(gate.GateError, match="unclosed"):
+        gate.check(NOW, body, principal="Owner")
 
 
 def test_doctor_warns_when_product_checks_job_is_misnamed(tmp_path: Path) -> None:
     target = scaffold(tmp_path, "single-human")
     (target / ".github/workflows/product-checks.yml").write_text(
         "name: CI\njobs:\n  test:\n    runs-on: ubuntu-latest\n", encoding="utf-8"
+    )
+    assert "no job in .github/workflows/product-checks.yml is named" in doctor(target)
+
+
+def test_doctor_warns_when_only_the_workflow_is_named_product_checks(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    (target / ".github/workflows/product-checks.yml").write_text(
+        "name: Product checks\njobs:\n  test:\n    runs-on: ubuntu-latest\n", encoding="utf-8"
     )
     assert "no job in .github/workflows/product-checks.yml is named" in doctor(target)
