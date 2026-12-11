@@ -180,28 +180,51 @@ def _startup(config: FrameworkConfig) -> str:
     lines = [
         "# Agent startup",
         "",
-        "Read these project controls before substantive work:",
+        "Read these before substantive work. They are short on purpose:",
         "",
-        "- `FRAMEWORK.md` (canonical specification)",
         "- `docs/strategy/STRATEGY.md` (owner-approved strategy; drafts authorize no work)",
     ]
     if config.modules.evidence_gate:
         lines.append(
             "- `docs/operations/NOW.md` (current evidence gate; work outside it needs an override approved by the principal)"
         )
-    lines += [
-        "- `docs/operations/CURRENT_CONTEXT.md` (current mission and unresolved decisions)",
-        "- `docs/CONTROL_MATRIX.md`",
-        "- `docs/governance/AGENT_GOVERNANCE.md`",
-    ]
+    lines.append("- `docs/operations/CURRENT_CONTEXT.md` (current mission and unresolved decisions)")
+    lines.append(
+        "- `docs/governance/AGENT_GOVERNANCE.md` (risk tiers, required gates and escalation; FRAMEWORK.md §III.11 requires every in-scope agent to read it)"
+    )
     if config.governed_mode:
-        lines.append("- `docs/coordination/GIT_OPERATIONS_COVENANT.md`")
+        lines.append("- `docs/coordination/GIT_OPERATIONS_COVENANT.md` (required before repository work in this operator mode)")
     if config.multi_human_mode:
-        lines.append("- `docs/coordination/GIT_WORK_REGISTRY.md`")
+        lines.append("- `docs/coordination/GIT_WORK_REGISTRY.md` (hold a lease before repository work)")
+    lines.extend(
+        [
+            "",
+            "## Always",
+            "",
+            "- Before substantive work, state the coordination handshake in `FRAMEWORK.md` Appendix E, including your risk tier from the governance charter, its required gates and your escalation owner.",
+            "- A blocker gets at most two materially distinct attempts. Before a third, stop and send the escalation packet in `FRAMEWORK.md` Appendix B (§II.3).",
+            "- Obey the mission's budget checkpoints at 50%, 75% and 90% (§II.2).",
+            "",
+            "## Read when the task needs it",
+            "",
+            "Open only the part that applies; do not reread the whole specification before each assignment.",
+            "",
+            "| When you are | Read |",
+            "| --- | --- |",
+            "| Starting, scoping or stopping funded work | `FRAMEWORK.md` Part II: §II.2 circuit breakers, §II.3 two-attempt rule, §II.10 evidence gates |",
+            "| Blocked, debugging or after a second failed attempt | `FRAMEWORK.md` Part V and Appendix B |",
+            "| Branching, committing or opening a pull request | `FRAMEWORK.md` §III.8 |",
+            "| Designing a new app's first interface | `FRAMEWORK.md` §III.12 |",
+            "| Evaluating or reviewing agent work | `FRAMEWORK.md` Part IV |",
+            "| Proposing foundational or platform work | `FRAMEWORK.md` Part VI |",
+            "| Deploying or operating an agent in production | `FRAMEWORK.md` §III.11 and §III.13 |",
+            "| Checking which controls are enforced | `docs/CONTROL_MATRIX.md` |",
+        ]
+    )
     if config.modules.customer_feedback:
-        lines.append("- `docs/customer-feedback/BUILD_AGENT_INSTRUCTIONS.md` for customer-facing work")
+        lines.append("| Doing customer-facing work | `docs/customer-feedback/BUILD_AGENT_INSTRUCTIONS.md` |")
     if config.modules.ai_output_discipline:
-        lines.append("- `docs/design/AI_OUTPUT_DISCIPLINE.md` for AI-generated output")
+        lines.append("| Producing AI-generated user-facing output | `docs/design/AI_OUTPUT_DISCIPLINE.md` |")
     lines.extend(["", "## How this repository is operated", ""])
     lines.extend(_operating_rules(config))
     lines.extend(["", "This file is generated from `.agentic-org.json`.", ""])
@@ -284,11 +307,8 @@ def _agent_guidance(config: FrameworkConfig) -> str:
     )
     return f"""# Agent instructions
 
-Before substantive work, read:
-
-- `.agentic-org.json`
-- `docs/CONTROL_MATRIX.md`
-- `docs/coordination/AGENT_STARTUP.md`
+Before substantive work, read `docs/coordination/AGENT_STARTUP.md`. It lists the
+few files every session reads and where to look for the rest by task.
 
 For a new app's first interface, follow “First interface for a new application”
 in `FRAMEWORK.md` §III.12. Carry forward the owner's design and tool choices.

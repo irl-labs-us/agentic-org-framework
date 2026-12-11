@@ -145,3 +145,37 @@ def test_doctor_warns_when_only_the_workflow_is_named_product_checks(tmp_path: P
         "name: Product checks\njobs:\n  test:\n    runs-on: ubuntu-latest\n", encoding="utf-8"
     )
     assert "no job in .github/workflows/product-checks.yml is named" in doctor(target)
+
+
+def _required_part(target: Path) -> str:
+    startup = (target / "docs/coordination/AGENT_STARTUP.md").read_text(encoding="utf-8")
+    assert "## Read when the task needs it" in startup
+    return startup.split("## Read when the task needs it")[0]
+
+
+def test_scaffold_contribution_to_single_human_startup_reading(tmp_path: Path) -> None:
+    """Guards what the scaffold itself adds; adopters' filled-in strategy and context add more."""
+
+    target = scaffold(tmp_path, "single-human")
+    required_part = _required_part(target)
+    assert "FRAMEWORK.md` (canonical" not in required_part
+    required = ["AGENTS.md", "docs/coordination/AGENT_STARTUP.md"] + [
+        line.split("`")[1] for line in required_part.splitlines() if line.startswith("- `")
+    ]
+    total = sum((target / path).stat().st_size for path in required)
+    # The governance charter (about 13 KB) stays required by FRAMEWORK.md §III.11.
+    assert total < 22_000, (total, required)
+
+
+def test_safety_obligations_stay_in_required_reading(tmp_path: Path) -> None:
+    for mode in ("single-human", "small-team"):
+        required_part = _required_part(scaffold(tmp_path, mode))
+        assert "docs/governance/AGENT_GOVERNANCE.md" in required_part
+        assert "Appendix E" in required_part
+        assert "Appendix B" in required_part
+        assert "§II.2" in required_part
+
+
+def test_governed_modes_require_the_covenant_before_work(tmp_path: Path) -> None:
+    assert "GIT_OPERATIONS_COVENANT.md" in _required_part(scaffold(tmp_path, "small-team"))
+    assert "GIT_OPERATIONS_COVENANT.md" not in _required_part(scaffold(tmp_path, "single-human"))
