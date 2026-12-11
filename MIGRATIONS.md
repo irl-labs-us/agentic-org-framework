@@ -1,3 +1,13 @@
+# Shorter startup reading
+
+Rerunning the scaffold regenerates `AGENTS.md` and
+`docs/coordination/AGENT_STARTUP.md`. Agents now read the strategy, `NOW.md`,
+the current context and the agent governance charter at startup (plus the
+covenant and lease registry in governed modes), follow a short "Always" block
+(Appendix E handshake, two-attempt stop, budget checkpoints), and open other
+parts of `FRAMEWORK.md` and `docs/CONTROL_MATRIX.md` by task. Keep
+`docs/operations/CURRENT_CONTEXT.md` short: it is read by every session.
+
 # Single-human repositories: branch protection and product checks
 
 Single-human mode now generates a short pull-request checklist in `AGENTS.md`

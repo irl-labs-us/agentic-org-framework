@@ -189,12 +189,21 @@ def _startup(config: FrameworkConfig) -> str:
             "- `docs/operations/NOW.md` (current evidence gate; work outside it needs an override approved by the principal)"
         )
     lines.append("- `docs/operations/CURRENT_CONTEXT.md` (current mission and unresolved decisions)")
+    lines.append(
+        "- `docs/governance/AGENT_GOVERNANCE.md` (risk tiers, required gates and escalation; FRAMEWORK.md §III.11 requires every in-scope agent to read it)"
+    )
     if config.governed_mode:
         lines.append("- `docs/coordination/GIT_OPERATIONS_COVENANT.md` (required before repository work in this operator mode)")
     if config.multi_human_mode:
         lines.append("- `docs/coordination/GIT_WORK_REGISTRY.md` (hold a lease before repository work)")
     lines.extend(
         [
+            "",
+            "## Always",
+            "",
+            "- Before substantive work, state the coordination handshake in `FRAMEWORK.md` Appendix E, including your risk tier from the governance charter, its required gates and your escalation owner.",
+            "- A blocker gets at most two materially distinct attempts. Before a third, stop and send the escalation packet in `FRAMEWORK.md` Appendix B (§II.3).",
+            "- Obey the mission's budget checkpoints at 50%, 75% and 90% (§II.2).",
             "",
             "## Read when the task needs it",
             "",
@@ -208,7 +217,7 @@ def _startup(config: FrameworkConfig) -> str:
             "| Designing a new app's first interface | `FRAMEWORK.md` §III.12 |",
             "| Evaluating or reviewing agent work | `FRAMEWORK.md` Part IV |",
             "| Proposing foundational or platform work | `FRAMEWORK.md` Part VI |",
-            "| Deploying or operating an agent in production | `docs/governance/AGENT_GOVERNANCE.md`, `FRAMEWORK.md` §III.11 and §III.13 |",
+            "| Deploying or operating an agent in production | `FRAMEWORK.md` §III.11 and §III.13 |",
             "| Checking which controls are enforced | `docs/CONTROL_MATRIX.md` |",
         ]
     )
