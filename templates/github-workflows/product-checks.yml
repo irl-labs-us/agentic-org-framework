@@ -1,0 +1,32 @@
+name: Product checks
+
+# Seed-once: the framework installs this file and never overwrites it. Replace
+# the configuration step with this product's own test and lint commands, then
+# require "Product checks" on the integration branch.
+
+on:
+  pull_request:
+  push:
+    branches: [__INTEGRATION_BRANCH__]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: product-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Product checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # product-checks: not configured
+      - name: Configure this repository's checks
+        run: |
+          echo "::error::Product checks are not configured. Replace this step in .github/workflows/product-checks.yml with the product's test and lint commands."
+          exit 1

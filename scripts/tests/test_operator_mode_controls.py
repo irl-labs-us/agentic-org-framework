@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import check_evidence_gate as gate  # noqa: E402
+
+NOW = "Current gate: G1\n"
+
+
+def scaffold(tmp_path: Path, operator_mode: str) -> Path:
+    raw = json.loads((ROOT / ".agentic-org.example.json").read_text(encoding="utf-8"))
+    raw["profile"] = "lightweight"
+    raw["git_governance"]["operator_mode"] = operator_mode
+    raw["git_governance"].pop("high_risk_paths", None)
+    if operator_mode == "small-team":
+        raw["git_governance"]["operators"] = ["Your Name", "Peer"]
+        raw["git_governance"]["operators_approver"] = "Your Name"
+    target = tmp_path / operator_mode
+    target.mkdir()
+    (target / ".agentic-org.json").write_text(json.dumps(raw), encoding="utf-8")
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target), "--apply"],
+        check=True,
+        capture_output=True,
+    )
+    return target
+
+
+def doctor(target: Path) -> str:
+    return subprocess.run(
+        [sys.executable, str(target / "scripts/framework_doctor.py"), "--repo", str(target)],
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    ).stdout
+
+
+def test_single_human_gets_short_checklist_without_publisher(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    agents = (target / "AGENTS.md").read_text(encoding="utf-8")
+    assert "## Before opening or updating a pull request" in agents
+    assert "refresh_pr_review" not in agents
+    assert "governance_preflight" not in agents
+    assert not (target / "scripts/refresh_pr_review.py").exists()
+    assert (target / ".github/workflows/product-checks.yml").is_file()
+    assert "[unconfigured] product checks" in doctor(target)
+
+
+def test_small_team_keeps_covenant_ritual(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "small-team")
+    agents = (target / "AGENTS.md").read_text(encoding="utf-8")
+    assert "## After every agent push to a feature PR" in agents
+    assert (target / "scripts/refresh_pr_review.py").is_file()
+    assert (target / ".github/workflows/product-checks.yml").is_file()
+
+
+def test_configured_product_checks_are_kept_on_rerun(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    workflow = target / ".github/workflows/product-checks.yml"
+    workflow.write_text("name: Product checks\n# configured by the owner\n", encoding="utf-8")
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/scaffold_framework.py"), "--target", str(target), "--apply"],
+        check=True,
+        capture_output=True,
+    )
+    assert "configured by the owner" in workflow.read_text(encoding="utf-8")
+    assert "[unconfigured] product checks" not in doctor(target)
+
+
+def test_doctor_reports_missing_checker_instead_of_crashing(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    (target / "scripts/check_evidence_gate.py").unlink()
+    output = doctor(target)
+    assert "Traceback" not in output
+    assert "missing required file: scripts/check_evidence_gate.py" in output
+
+
+def test_comment_opener_inside_inline_code_fails_closed() -> None:
+    body = "## Evidence gate\n\n- Serves gate: G1\n\nThe checker fails on an unclosed `<!--`.\n"
+    with pytest.raises(gate.GateError, match="unclosed"):
+        gate.check(NOW, body)
+
+
+def test_unclosed_comment_outside_code_still_fails() -> None:
+    with pytest.raises(gate.GateError, match="unclosed"):
+        gate.check(NOW, "## Evidence gate\n<!--\n- Serves gate: G1\n")
+
+
+def test_gate_id_with_trailing_underscore_can_be_served() -> None:
+    assert gate.check("Current gate: G_\n", "## Evidence gate\n- Serves gate: G_\n").gate == "G_"
+
+
+def test_italic_value_is_unwrapped_and_lone_underscore_is_empty() -> None:
+    assert gate.check(NOW, "## Evidence gate\n- Serves gate: _G1_\n").gate == "G1"
+    with pytest.raises(gate.GateError, match="names no gate"):
+        gate.check(NOW, "## Evidence gate\n- Serves gate: _\n")
+
+
+def test_triple_backticks_cannot_hide_an_override() -> None:
+    body = (
+        "## Evidence gate\n\n- Serves gate: G9\nsee ```x\n<!--\n- Override reason: hidden\n"
+        "- Override approved by: Owner\n- Override date: 2026-12-11\n```\n"
+    )
+    with pytest.raises(gate.GateError, match="unclosed"):
+        gate.check(NOW, body, principal="Owner")
+
+
+OVERRIDE = "- Override reason: hidden\n- Override approved by: Owner\n- Override date: 2026-12-11\n"
+HIDING_BODIES = [
+    "## Evidence gate\n\n- Serves gate: G9\n-   note\n    <!--\n" + "".join("    " + line + "\n" for line in OVERRIDE.splitlines()),
+    "## Evidence gate\n\n- Serves gate: G9\n1.  note\n    <!--\n" + "".join("    " + line + "\n" for line in OVERRIDE.splitlines()),
+    "## Evidence gate\n\n- Serves gate: G9\n-\tnote\n\t<!--\n" + "".join("\t" + line + "\n" for line in OVERRIDE.splitlines()),
+    "## Evidence gate\n\n- Serves gate: G9\n```x`y\n<!--\n" + OVERRIDE,
+    "## Evidence gate\n\n- Serves gate: G9\n```\n<!--\n```\n" + OVERRIDE,
+    "## Evidence gate\n\n- Serves gate: G9\nsee <!-- here\n" + OVERRIDE,
+]
+
+
+@pytest.mark.parametrize("body", HIDING_BODIES)
+def test_any_unclosed_comment_opener_fails_closed(body: str) -> None:
+    with pytest.raises(gate.GateError, match="unclosed"):
+        gate.check(NOW, body, principal="Owner")
+
+
+def test_doctor_warns_when_product_checks_job_is_misnamed(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    (target / ".github/workflows/product-checks.yml").write_text(
+        "name: CI\njobs:\n  test:\n    runs-on: ubuntu-latest\n", encoding="utf-8"
+    )
+    assert "no job in .github/workflows/product-checks.yml is named" in doctor(target)
+
+
+def test_doctor_warns_when_only_the_workflow_is_named_product_checks(tmp_path: Path) -> None:
+    target = scaffold(tmp_path, "single-human")
+    (target / ".github/workflows/product-checks.yml").write_text(
+        "name: Product checks\njobs:\n  test:\n    runs-on: ubuntu-latest\n", encoding="utf-8"
+    )
+    assert "no job in .github/workflows/product-checks.yml is named" in doctor(target)
