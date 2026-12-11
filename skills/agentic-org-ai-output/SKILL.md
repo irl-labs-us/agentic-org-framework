@@ -1,5 +1,5 @@
 ---
-name: ai-output
+name: agentic-org-ai-output
 description: "Agentic Organization Framework §III.10: AI-generated output discipline. Use when a mission produces user-facing creative or generated output."
 ---
 

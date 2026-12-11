@@ -1,5 +1,5 @@
 ---
-name: git
+name: agentic-org-git
 description: "Agentic Organization Framework §III.8: Git and integration discipline by operator mode. Use when branching, committing, opening or updating a pull request, resolving overlap between agent sessions, or merging."
 ---
 

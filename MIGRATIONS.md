@@ -17,9 +17,10 @@ approves it:
    "Charter version summarized" and keep it current with each charter version.
    The doctor reports the summary as unconfigured until its version is set.
 
-Install the plugin to give agents the specification as on-demand skills:
-`/plugin marketplace add irl-labs-us/agentic-org-framework`, then
-`/plugin install agentic-org@irl-labs`.
+Install the skills to give agents the specification on demand: the
+`agentic-org` plugin in Claude Code or Codex, or
+`python3 scripts/install_skills.py --dest <skills folder>` for any agent that
+reads a skills folder (see README, "Install the skills in any agent").
 
 # Shorter startup reading
 

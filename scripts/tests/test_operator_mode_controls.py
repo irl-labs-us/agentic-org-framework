@@ -231,3 +231,27 @@ def test_summary_keeps_every_baseline_prohibition() -> None:
                    "privacy, security and legal review", "formal policy amendment",
                    "Missing evidence never counts as a pass"):
         assert phrase in summary, phrase
+
+
+def test_skills_are_portable_across_agents(tmp_path: Path) -> None:
+    import install_skills
+
+    names = install_skills.install(tmp_path / "skills")
+    assert len(names) == 11 and all(name.startswith("agentic-org-") for name in names)
+    for name in names:
+        text = (tmp_path / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        assert f"\nname: {name}\n" in text
+        assert "](../" not in text and "](OPERATIONS" not in text
+    assert install_skills.install(tmp_path / "skills") == names
+    (tmp_path / "skills/agentic-org-git/SKILL.md").write_text("---\nname: mine\n---\n")
+    with pytest.raises(SystemExit):
+        install_skills.install(tmp_path / "skills")
+
+
+def test_plugin_manifests_agree() -> None:
+    import json as _json
+
+    root = _json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+    claude = _json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    assert root["name"] == claude["name"] == "agentic-org"
+    assert root["version"] == claude["version"] and root["license"] == claude["license"] == "MIT"

@@ -1,5 +1,5 @@
 ---
-name: evaluation
+name: agentic-org-evaluation
 description: "Agentic Organization Framework, Part IV: evaluating agent work. Use when reviewing or scoring an agent's work, or judging whether added complexity is justified."
 ---
 

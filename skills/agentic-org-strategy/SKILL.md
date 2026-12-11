@@ -1,5 +1,5 @@
 ---
-name: strategy
+name: agentic-org-strategy
 description: "Agentic Organization Framework, Part I: writing, testing or revising a product's Strategy Constitution. Use when drafting or changing docs/strategy/STRATEGY.md or deciding whether work fits the strategy."
 ---
 

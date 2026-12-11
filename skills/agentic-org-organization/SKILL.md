@@ -1,5 +1,5 @@
 ---
-name: organization
+name: agentic-org-organization
 description: "Agentic Organization Framework, Part III roles and missions: leadership, build lanes, mission overlays, communication, decision rights, product lifecycle, first interface for a new app, and scoped context. Use when assigning a mission, writing a mission packet, handing off, or designing a new app's first interface."
 ---
 
@@ -219,7 +219,7 @@ message router, context authorization engine or circular-handoff detector.
 
 Knowledge authority/effective dates, failure-to-regression learning, evaluation
 protocols and operational measurement conventions are defined in
-[OPERATIONS.md](../../OPERATIONS.md). Use its optional evidence/finding extensions
+[OPERATIONS.md](https://github.com/irl-labs-us/agentic-org-framework/blob/main/OPERATIONS.md). Use its optional evidence/finding extensions
 when needed; small missions may express the same guidance in existing fields.
 Learning may propose a constitutional change, never approve it or enlarge an
 agent's permissions. Human decision rights and non-compensable gates remain intact.

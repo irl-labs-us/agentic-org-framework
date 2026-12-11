@@ -1,0 +1,16 @@
+{
+  "name": "agentic-org",
+  "version": "0.3.0",
+  "description": "The Agentic Organization Framework as on-demand skills: strategy, budget and evidence gates, Git by operator mode, governance, evaluation, debugging and adoption. Each skill loads the part of the specification a task needs.",
+  "author": {
+    "name": "IRL Labs"
+  },
+  "repository": "https://github.com/irl-labs-us/agentic-org-framework",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "governance",
+    "strategy",
+    "process"
+  ]
+}

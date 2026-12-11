@@ -126,19 +126,23 @@ def extract(text: str, prefix: str) -> str:
 
 
 LINK = re.compile(r"\]\((?!https?://|mailto:|#|/)([^)\s]+)\)")
+REPOSITORY = "https://github.com/irl-labs-us/agentic-org-framework/blob/main/"
+# Skills are installed into shared folders (~/.agents/skills, Codex, Claude Code),
+# so every name carries the framework prefix to avoid colliding with other skills.
+PREFIX = "agentic-org-"
 
 
 def _relink(text: str) -> str:
-    """Point repository-relative links at the plugin root, two levels up."""
+    """Make repository-relative links absolute, so a skill copied anywhere still resolves."""
 
-    return LINK.sub(lambda match: f"](../../{match.group(1)})", text)
+    return LINK.sub(lambda match: f"]({REPOSITORY}{match.group(1)})", text)
 
 
 def render(skill: Skill, text: str) -> str:
     digest = hashlib.sha256(text.encode()).hexdigest()[:12]
     parts = _relink("\n\n".join(extract(text, prefix) for prefix in skill.sections))
     return (
-        f"---\nname: {skill.name}\ndescription: {json.dumps(skill.description, ensure_ascii=False)}\n---\n\n"
+        f"---\nname: {PREFIX}{skill.name}\ndescription: {json.dumps(skill.description, ensure_ascii=False)}\n---\n\n"
         f"<!-- Generated from FRAMEWORK.md ({digest}) by scripts/build_plugin_skills.py. Do not edit. -->\n\n"
         f"{parts}\n"
     )
@@ -146,7 +150,7 @@ def render(skill: Skill, text: str) -> str:
 
 def desired() -> dict[Path, str]:
     text = SPEC.read_text(encoding="utf-8")
-    return {SKILLS_DIR / skill.name / "SKILL.md": render(skill, text) for skill in SKILLS}
+    return {SKILLS_DIR / f"{PREFIX}{skill.name}" / "SKILL.md": render(skill, text) for skill in SKILLS}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,5 +1,5 @@
 ---
-name: guardrails
+name: agentic-org-guardrails
 description: "Agentic Organization Framework, Part VI: postmortem-derived guardrails. Use before proposing or funding foundational, platform or cost-saving work."
 ---
 
