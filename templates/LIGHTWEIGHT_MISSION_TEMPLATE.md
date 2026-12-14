@@ -1,5 +1,7 @@
 # {Your Product} Lightweight Mission
 
+For software changes use `docs/coordination/ENGINEERING.md`. Routine work needs an outcome and a check. For material work record the cause or intended behavior, authoritative writer, affected readers, failure case and acceptance test. For high risk include independent design review and rollback before implementation.
+
 Use this packet for bounded work with one accountable operator. Move to the
 full `templates/MISSION_PACKET_TEMPLATE.md` when the work needs coordinated
 writers, broader organizational roles, or a more detailed production gate.

@@ -1,5 +1,7 @@
 # {Your Product} Mission Packet
 
+For software changes use `docs/coordination/ENGINEERING.md`. Routine work needs an outcome and a check. For material work record the cause or intended behavior, authoritative writer, affected readers, failure case and acceptance test. For high risk include independent design review and rollback before implementation.
+
 Copy this template for every new build or user-facing agent assignment. Register the assignment in `ACTIVE_TEAM.md` before work begins.
 
 **For a new app’s first interface**, record the target user task and device, first artifact, design reference, tool or model, and destination. Mark consequential choices with their source and whether they are proposed, accepted or delegated. Link the owner’s direction or name the next review before building out the UI. See “First interface for a new application” in `FRAMEWORK.md` §III.12.

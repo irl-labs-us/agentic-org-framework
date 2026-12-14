@@ -237,7 +237,9 @@ def test_skills_are_portable_across_agents(tmp_path: Path) -> None:
     import install_skills
 
     names = install_skills.install(tmp_path / "skills")
-    assert len(names) == 11 and all(name.startswith("agentic-org-") for name in names)
+    import build_plugin_skills
+    assert set(names) == {"agentic-org-" + skill.name for skill in build_plugin_skills.SKILLS}
+    assert {"agentic-org-engineering-design", "agentic-org-testing", "agentic-org-code-review"} <= set(names)
     for name in names:
         text = (tmp_path / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
         assert f"\nname: {name}\n" in text

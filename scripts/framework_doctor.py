@@ -469,6 +469,15 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
             errors.append("invalid .agentic-org.generated.json")
     else:
         notes.append("[unconfigured] generated ownership manifest: run scaffold_framework.py --apply")
+    guide = "docs/coordination/ENGINEERING.md"
+    startup = root / "docs/coordination/AGENT_STARTUP.md"
+    if startup.is_file() and guide in startup.read_text(encoding="utf-8"):
+        if not (root / guide).is_file():
+            errors.append(f"startup references missing engineering guide: {guide}")
+        else:
+            notes.append("[checked] engineering guide is linked and present")
+    else:
+        notes.append(f"[manual] review adoption of {guide} in project startup guidance")
     convention_text = "\n".join(
         path.read_text(encoding="utf-8")
         for path in (root / "AGENTS.md", root / "CLAUDE.md")

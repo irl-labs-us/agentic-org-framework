@@ -21,6 +21,8 @@
 
 ## Evidence
 
+<!-- Apply docs/coordination/ENGINEERING.md (framework source V.7–V.9). Link proof of the outcome, applicable failure and recovery cases, and remaining limits. For high risk distinguish design review from implementation approval. -->
+
 - Tests and checks:
 - Independent review, when high risk:
 - Known limitations or follow-up:

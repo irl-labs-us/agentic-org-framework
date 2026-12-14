@@ -34,6 +34,9 @@ class Skill:
 
 
 SKILLS = (
+    Skill("engineering-design", "Design a material change, trace ownership and dependencies, or challenge a high-risk design before implementation.", ('### V.7 ',)),
+    Skill("testing", "Select acceptance, regression, concurrency, recovery and upgrade tests based on failure modes.", ('### V.7 ', '### V.8 ')),
+    Skill("code-review", "Independently review implementation evidence, diagnose recurring findings and capture prevention lessons.", ('### V.7 ', '### V.8 ', '### V.9 ')),
     Skill(
         "strategy",
         "Agentic Organization Framework, Part I: writing, testing or revising a product's Strategy Constitution. Use when drafting or changing docs/strategy/STRATEGY.md or deciding whether work fits the strategy.",

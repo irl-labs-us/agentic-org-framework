@@ -1,5 +1,7 @@
 # {Your Product} Mission Packet
 
+For software changes use `docs/coordination/ENGINEERING.md`. Routine work needs an outcome and a check. For material work record the cause or intended behavior, authoritative writer, affected readers, failure case and acceptance test. For high risk include independent design review and rollback before implementation.
+
 Use this packet for bounded work that benefits from durable scope and evidence.
 Routine fixes may use the same fields directly in the pull request.
 

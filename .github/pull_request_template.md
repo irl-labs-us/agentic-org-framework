@@ -96,6 +96,8 @@ missing, renamed, misplaced, or inconsistent with the current PR head.
 
 ## Evidence
 
+<!-- Apply docs/coordination/ENGINEERING.md (framework source V.7–V.9). Link proof of the outcome, applicable failure and recovery cases, and remaining limits. For high risk distinguish design review from implementation approval. -->
+
 - Tests and checks:
 - Limitations or open gates:
 - Deployment/production authority: None unless separately recorded

@@ -12,6 +12,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from build_plugin_skills import extract
 from framework_config import FrameworkConfig, FrameworkConfigError, load_framework_config
 
 MANIFEST_NAME = ".agentic-org.generated.json"
@@ -152,6 +153,7 @@ def _startup(config: FrameworkConfig) -> str:
             "",
             "| When you are | Read |",
             "| --- | --- |",
+            "| Designing, testing or reviewing software | `docs/coordination/ENGINEERING.md` (routine work needs only the first rule) |",
             "| Starting, scoping or stopping funded work | `FRAMEWORK.md` Part II: §II.2 circuit breakers, §II.3 two-attempt rule, §II.10 evidence gates |",
             "| Blocked, debugging or after a second failed attempt | `FRAMEWORK.md` Part V and Appendix B |",
             "| Branching, committing or opening a pull request | `FRAMEWORK.md` §III.8 |",
@@ -428,6 +430,10 @@ def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
 
 def desired_files(source: Path, config: FrameworkConfig) -> dict[str, bytes]:
     mapping = _file_mapping(config)
+    spec = (source / "FRAMEWORK.md").read_text(encoding="utf-8")
+    engineering = "# Engineering practice\n\n" + "\n\n".join(
+        extract(spec, f"### V.{section} ") for section in (7, 8, 9)
+    ) + "\n"
 
     review_config = json.loads((source / "examples/operations/review-config.json").read_text())
     review_config.update(enabled=False, owner=config.leadership.principal, sources=[])
@@ -444,6 +450,7 @@ def desired_files(source: Path, config: FrameworkConfig) -> dict[str, bytes]:
         ).encode(),
         "AGENTS.md": _agent_guidance(config).encode(),
         "docs/coordination/AGENT_STARTUP.md": _startup(config).encode(),
+        "docs/coordination/ENGINEERING.md": engineering.encode(),
         "docs/CONTROL_MATRIX.md": _control_matrix(source, config).encode(),
     }
     for source_name, destination in mapping.items():

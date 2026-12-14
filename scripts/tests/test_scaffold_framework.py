@@ -424,3 +424,38 @@ def test_upgrade_removes_an_old_bundle_and_its_folders(tmp_path: Path) -> None:
     install(tmp_path)
     assert not (tmp_path / ".agentic-org-scaffold").exists()
     assert not spec.exists()
+
+
+@pytest.mark.parametrize("profile,mode", [
+    ("lightweight", "single-human"), ("solo", "small-team"), ("multi", "multi-human"),
+])
+def test_engineering_guidance_reaches_every_entry_point(tmp_path, profile, mode):
+    write_config(tmp_path, profile=profile, operator_mode=mode)
+    install(tmp_path)
+    guide = "docs/coordination/ENGINEERING.md"
+    coordination = tmp_path / "docs/coordination"
+    mission, = coordination.glob("*MISSION*md")
+    for path in (coordination / "AGENT_STARTUP.md", mission, tmp_path / ".github/pull_request_template.md"):
+        assert guide in path.read_text()
+    content = (tmp_path / guide).read_text()
+    assert "### V.7 " in content and "### V.9 " in content and "## Part VI " not in content
+    config = load_framework_config(repo=tmp_path, required=True)
+    (tmp_path / guide).unlink()
+    assert any("missing engineering guide" in e for e in diagnose(tmp_path, config)[0])
+
+
+def test_upgrade_preserves_owner_template_and_adds_guide(tmp_path):
+    write_config(tmp_path)
+    config = load_framework_config(repo=tmp_path, required=True)
+    template = ".github/pull_request_template.md"
+    guide = "docs/coordination/ENGINEERING.md"
+    startup = "docs/coordination/AGENT_STARTUP.md"
+    old = {startup: b"# Original instructions\n", template: b"# Original review\n"}
+    apply_changes(tmp_path, *plan_changes(tmp_path, old))
+    (tmp_path / template).write_text("# Project review\n")
+    files = desired_files(SOURCE, config)
+    changes, hashes = plan_changes(tmp_path, files, preserve_existing={template})
+    apply_changes(tmp_path, changes, hashes)
+    assert (tmp_path / template).read_text() == "# Project review\n"
+    assert (tmp_path / guide).is_file() and guide in (tmp_path / startup).read_text()
+    assert all(c.action in {"unchanged", "preserve"} for c in plan_changes(tmp_path, files)[0])

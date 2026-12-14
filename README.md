@@ -22,6 +22,15 @@ and [OPERATIONS.md](OPERATIONS.md). The evidence-based assessment, specification
 implementation plan and validation for this increment are in
 [Operating maturity](docs/architecture/OPERATING_MATURITY.md).
 
+## Engineering practice
+
+Use FRAMEWORK.md V.7–V.9 for proportional design, testing and independent review.
+The scaffold generates `docs/coordination/ENGINEERING.md` for every profile.
+Existing installations should preview changes and reconcile preserved project
+instructions before applying an upgrade. The doctor checks discoverability.
+Reviewers assess actual behavior and evidence. The three on-demand skills are
+`agentic-org-engineering-design`, `agentic-org-testing` and `agentic-org-code-review`.
+
 ## Install the skills in any agent
 
 The specification is also packaged as skills that load only the part a task
