@@ -44,13 +44,26 @@ def _note_framework_version(root: Path, notes: list[str]) -> None:
         )
 
 
+def _diagnose_disabled_modules(root: Path, config: FrameworkConfig, errors: list[str], notes: list[str]) -> None:
+    """Report what an upgrade from this framework would refuse to remove because something still uses it."""
+
+    from scaffold_framework import blocked_removals, desired_files, plan_changes
+
+    source = Path(__file__).resolve().parents[1]
+    try:
+        changes, _ = plan_changes(root, desired_files(source, config))
+    except (OSError, ValueError) as exc:
+        notes.append(f"[unchecked] could not plan an upgrade to check for scripts still in use: {exc}")
+        return
+    for path, reason in blocked_removals(root, changes):
+        errors.append(f"upgrade would remove {path}, which is still in use: {reason}")
+
+
 def expected_paths(config: FrameworkConfig) -> set[str]:
     paths = {
         ".agentic-org.json",
         "docs/strategy/STRATEGY.md",
         "docs/operations/CURRENT_CONTEXT.md",
-        "scripts/conformance/protocol.py",
-        "scripts/conformance/reference_adapter.py",
         "AGENTS.md",
         ".github/pull_request_template.md",
         "docs/CONTROL_MATRIX.md",
@@ -62,12 +75,12 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
         "scripts/framework_config.py",
         "scripts/check_pr_readiness.py",
         ".github/workflows/product-checks.yml",
-        "scripts/operating_records.py",
-        "scripts/operating_review.py",
-        "scripts/run_evaluations.py",
-        "docs/operations/records.json",
-        "docs/operations/review-config.json",
     }
+    if config.modules.operating_records:
+        paths.update({"scripts/operating_records.py", "scripts/operating_review.py", "scripts/run_evaluations.py",
+                      "docs/operations/records.json", "docs/operations/review-config.json"})
+    if config.modules.conformance:
+        paths.update({"scripts/conformance/protocol.py", "scripts/conformance/reference_adapter.py"})
     if config.profile == "lightweight":
         paths.add("docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md")
     else:
@@ -313,6 +326,7 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
     if ledger.is_file():
         _diagnose_ledger(ledger.read_text(encoding="utf-8"), notes, errors)
     _note_framework_version(root, notes)
+    _diagnose_disabled_modules(root, config, errors, notes)
     summary = root / "docs/governance/AGENT_GOVERNANCE_SUMMARY.md"
     if summary.is_file() and "Charter version summarized: [version]" in summary.read_text(encoding="utf-8"):
         notes.append(
@@ -420,8 +434,9 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         "agent-governance",
         "runtime-boundaries",
         "runtime-continuity",
-        "runtime-conformance",
     }
+    if config.modules.conformance:
+        required_controls.add("runtime-conformance")
     if config.governed_mode:
         required_controls.update({"git-governance", "authorized-scope", "candidate-bound-review"})
     if config.multi_human_mode:

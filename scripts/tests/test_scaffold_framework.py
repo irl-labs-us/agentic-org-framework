@@ -401,7 +401,7 @@ def test_installation_does_not_claim_mission_readiness(tmp_path):
     assert diagnose(tmp_path, load_framework_config(repo=tmp_path, required=True))[0] == []
     assert diagnose_readiness(tmp_path, "mission")[0]
     assert not (tmp_path / "FRAMEWORK.md").exists()
-    assert (tmp_path / "scripts/conformance/reference_adapter.py").exists()
+    assert not (tmp_path / "scripts/conformance/reference_adapter.py").exists()  # optional module, off by default
     mission = (tmp_path / "docs/coordination/MISSION_PACKET_TEMPLATE.md").read_text()
     assert "upstream/develop" in mission
     assert "origin/" not in mission
