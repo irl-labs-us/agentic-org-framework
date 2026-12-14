@@ -115,7 +115,7 @@
     },
     {
       "id": "runtime-conformance",
-      "module": "agent_governance",
+      "module": "conformance",
       "control": "Bounded runtime state-transition conformance",
       "risk": "Budget, retry, approval, restart, and ancestor-authority violations",
       "owner": "Adapter owner and independent Assurance",
@@ -205,7 +205,7 @@
     },
     {
       "id": "operational-evidence",
-      "module": "always",
+      "module": "operating_records",
       "control": "Strategy, mission and evaluation evidence",
       "risk": "Unsupported or stale readiness claims",
       "owner": "Mission owner and reviewer",
@@ -215,7 +215,7 @@
     },
     {
       "id": "scheduled-review",
-      "module": "always",
+      "module": "operating_records",
       "control": "Configurable recurring review",
       "risk": "Expired decisions and missing evidence unnoticed",
       "owner": "Configured review owner",

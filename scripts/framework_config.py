@@ -80,6 +80,8 @@ class ModulesConfig:
     manifest_sync: bool
     agent_governance: bool
     evidence_gate: bool = True
+    operating_records: bool = False
+    conformance: bool = False
 
 
 @dataclass(frozen=True)
@@ -350,7 +352,8 @@ def parse_framework_config(raw: Any, *, source_path: Path | None = None) -> Fram
     modules_raw = _object(root.get("modules"), "modules")
     _keys(
         modules_raw,
-        {"customer_feedback", "ai_output_discipline", "manifest_sync", "agent_governance", "evidence_gate"},
+        {"customer_feedback", "ai_output_discipline", "manifest_sync", "agent_governance", "evidence_gate",
+         "operating_records", "conformance"},
         "modules",
     )
     modules = ModulesConfig(
@@ -374,6 +377,8 @@ def parse_framework_config(raw: Any, *, source_path: Path | None = None) -> Fram
             modules_raw.get("evidence_gate", True),
             "modules.evidence_gate",
         ),
+        operating_records=_boolean(modules_raw.get("operating_records", False), "modules.operating_records"),
+        conformance=_boolean(modules_raw.get("conformance", False), "modules.conformance"),
     )
     if not modules.agent_governance:
         raise FrameworkConfigError("modules.agent_governance must remain true")

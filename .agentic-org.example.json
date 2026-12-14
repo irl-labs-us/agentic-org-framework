@@ -39,6 +39,8 @@
     "ai_output_discipline": false,
     "manifest_sync": false,
     "agent_governance": true,
-    "evidence_gate": true
+    "evidence_gate": true,
+    "operating_records": false,
+    "conformance": false
   }
 }
