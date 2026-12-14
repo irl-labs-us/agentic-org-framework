@@ -24,12 +24,12 @@
     {
       "id": "product-checks",
       "module": "always",
-      "control": "Product tests and lint on every pull request",
+      "control": "Configured checks for pull requests",
       "risk": "Regressions merged because nothing ran the product's own tests",
       "owner": "Principal",
-      "evidence": ".github/workflows/product-checks.yml and its required status check",
-      "failure": "The check fails the pull request; unconfigured checks fail until the owner sets the commands",
-      "status": "checked in CI once configured; branch protection verified by framework_doctor.py --github"
+      "evidence": ".github/workflows/product-checks.yml and applicable project CI runs",
+      "failure": "Inspect the installed commands and branch filters. Missing coverage requires owner review.",
+      "status": "Verify required statuses and branch protection separately. A passing job alone does not enforce a merge restriction."
     },
     {
       "id": "repository-readiness",

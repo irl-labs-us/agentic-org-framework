@@ -31,7 +31,7 @@ When a simulation could change the decision, name the owner, compare current pra
 
 - **Funded execution phase:** For example, discovery, definition, design, implementation, verification, staging, or pilot
 - **Maximum allocation (US dollars):** Required; a mission with no allocation does not start
-- **Spend log:** A person enters spend to date from the agent tool's usage report at each handoff (table at the end of this section); `docs/operations/NOW.md` carries the current total
+- **Spend log:** A person enters spend to date from the agent tool's usage report at each handoff in the shared table below. Use its latest entry as the current total. When an evidence gate is installed, keep `docs/operations/NOW.md` in sync.
 - **Maximum elapsed time:**
 - **Maximum attempts on one blocker:** Two
 - **90% rule:** Stop substantive work; only explicitly authorized verification may continue

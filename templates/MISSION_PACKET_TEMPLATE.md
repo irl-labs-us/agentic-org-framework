@@ -88,7 +88,7 @@ review still apply. See `FRAMEWORK.md` §III.12.
 - **Maximum allocation (US dollars):** Required; a mission with no allocation does not start; tokens may be noted beside it
 - **Maximum elapsed time:**
 - **Maximum active and delegated agent count:**
-- **Spend log:** A person enters spend to date from the agent tool's usage report at each handoff (table at the end of this section); `docs/operations/NOW.md` carries the current total
+- **Spend log:** A person enters spend to date from the agent tool's usage report at each handoff in the shared table below. Use its latest entry as the current total. When an evidence gate is installed, keep `docs/operations/NOW.md` in sync.
 - **Circuit breakers:** 50% progress/forecast; 75% scope freeze and disposition; 90% stop except pre-authorized verification; 100% terminate, or stricter thresholds
 - **Reauthorization authority:** Accountable owner + {Strategy & Portfolio Lead}; {CEO} for material increase or portfolio tradeoff
 - **Next phase explicitly not authorized:**

@@ -181,7 +181,11 @@ def _startup(config: FrameworkConfig) -> str:
     lines.extend(
         [
             "",
-            "This file is generated from `.agentic-org.json`. To upgrade or check this repository, run the framework's scripts against it from a clone of the framework or the installed plugin's folder: `python3 <framework>/scripts/scaffold_framework.py --target .` and `python3 <framework>/scripts/framework_doctor.py --repo .`.",
+            "This file is generated from `.agentic-org.json`. Use a reviewed framework clone or installed plugin. Replace FRAMEWORK_DIR with its path and run from the project root.",
+            "",
+            "1. Preview with `python3 FRAMEWORK_DIR/scripts/scaffold_framework.py --target .`. Review conflicts, removals and local customizations.",
+            "2. For an authorized upgrade, apply the reviewed plan with `python3 FRAMEWORK_DIR/scripts/scaffold_framework.py --target . --apply`.",
+            "3. Repeat the preview to check for unexpected changes and run `python3 FRAMEWORK_DIR/scripts/framework_doctor.py --repo .`.",
             "",
         ]
     )
