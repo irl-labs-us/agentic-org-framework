@@ -421,3 +421,58 @@ def test_full_covenant_binds_checker_inputs_through_final_read(tmp_path, case):
         assert len(checked) == 1
         assert ("#pullrequestreview-10" in checked[0]) == (case != "pending")
         assert len(history) == (0 if release else 2)
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n", "\r", "\u2028"])
+def test_record_marker_agrees_with_workflow_on_create_and_edit(ending, tmp_path, monkeypatch):
+    repo, head, base = "example/project", "a"*40, "b"*40
+    meta = dict(number=7, state="open", user=dict(id=99), body="", head=dict(sha=head),
+                base=dict(repo=dict(full_name=repo)))
+    record = dict(repository=repo, pr=7, head=head, base=base,
+                  review_evidence=f"- Reviewed head SHA: {head}\n- Decision: block")
+    text = "<!-- rolewise-governance-record:v1 -->" + ending + json.dumps(record)
+    comment = dict(id=2, user=dict(id=99), body=text)
+    valid = ending != "\u2028"
+    assert bool(verifier.independent_holds(meta, [comment], repo, 7, head, base)[0]) == valid
+
+    workflow = preview(config("multi-human"))[".github/workflows/git-governance.yml"].decode()
+    code = textwrap.dedent(workflow.split("<<'PY'\n", 1)[1].split("\n          PY\n", 1)[0])
+    event, output = tmp_path / "event", tmp_path / "output"
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "issue_comment")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_REPOSITORY", repo)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+
+    def lookup(cmd, **kwargs):
+        rows = {"pulls/7": meta, "pulls?state=open&per_page=100&page=1": [meta]}
+        return Mock(stdout=json.dumps(rows[cmd[-1].split(repo + "/")[1]]))
+
+    monkeypatch.setattr(subprocess, "run", lookup)
+    issue = dict(number=7, pull_request=dict(number=7))
+    for current, prior in [(text, ""), ("edited", text)]:
+        event.write_text(json.dumps(dict(issue=issue, comment=dict(comment, body=current),
+                                         changes={"body": {"from": prior}})))
+        try:
+            exec(code, {})
+        except SystemExit as exc:
+            assert exc.code == 0
+        candidates = json.loads(output.read_text().partition("=")[2])
+        assert [item["pr"] for item in candidates] == ([7] if valid else [])
+        output.unlink()
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n", "\r"])
+def test_every_manifest_refresh_preserves_human_scope_and_block(ending):
+    import check_git_governance as checker
+    import governance_preflight
+    import refresh_pr_review
+    head = "a" * 40
+    title = "Changed-file manifest"
+    body = "## " + title + "\n- OLD" + ending + ending.join([
+        "## Authorized scope", "- Approved path: OLD",
+        "## Risk and review evidence", "- Reviewed head SHA: " + head, "- Decision: block"])
+    for module in (governance_preflight, refresh_pr_review, verifier):
+        updated = module.replace_section(body, title, "- NEW")
+        assert checker.body_section(updated, title)[1].strip() == "- NEW"
+        assert "- Approved path: OLD" in checker.body_section(updated, "Authorized scope")
+        assert verifier.independent_holds({"body": updated}, [], "example/project", 7, head, "b"*40)[0]

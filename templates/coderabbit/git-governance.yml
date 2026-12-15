@@ -50,7 +50,8 @@ jobs:
           issue=event.get('issue',{}).get('pull_request')
           comment=event.get('comment',{})
           prior=event.get('changes',{}).get('body',{}).get('from','')
-          marked=any(isinstance(text,str) and text.startswith(marker) for text in (comment.get('body'),prior))
+          marked=any(isinstance(text,str) and text.replace('\r\n','\n').replace('\r','\n').startswith(marker)
+                     for text in (comment.get('body'),prior))
           def emit(candidates):
               if len(candidates)>100:raise SystemExit('Too many affected candidates')
               with open(os.environ['GITHUB_OUTPUT'],'a') as out:out.write('candidates='+json.dumps(candidates)+'\n')
