@@ -3,11 +3,21 @@ name: agentic-org-git
 description: "Agentic Organization Framework §III.8: Git and integration discipline by operator mode. Use when branching, committing, opening or updating a pull request, resolving overlap between agent sessions, or merging."
 ---
 
-<!-- Generated from FRAMEWORK.md (aa7a889bdca8) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (73d5f53cbef3) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.8 Git and integration discipline (the single-writer rule, instantiated at repository scale)
 
 When repository work can overlap, "which branch is safe to build on" becomes a live decision, not a git detail. RoleWise learned this after unowned worktrees and stacked branches produced silent drift. The remedy must match the people who actually hold authority.
+
+#### Shared fixes and review boundaries
+
+The framework owns reusable controls and their regression tests. Adopters own their identity, trusted branches, permissions, risk limits, customer behavior and release authority. Separate shared repairs, project adoption and product changes into independently reviewed diffs. Preserve any project-specific safeguards during adoption. Verify rendered policy against the project configuration and test both protected and ordinary changes. Never let a candidate install its own authority.
+
+For work that crosses a wait, bind the initial owner, revision and operation to the result. Check them again before each write, callback or authorization. Exercise reordered responses, changed owners, partial persistence, retry after lost acknowledgement and an unchanged happy path. Retry automatically only with evidence that processing never started and a bounded attempt count. Offer explicit recovery when delivery is uncertain. Keep discarded instructions out of subsequent provider requests.
+
+Before declaring a revision ready, record the reviewed base and head, review coverage, excluded files and unresolved observations from threads, summaries and continuation comments. Request one full review on each frozen release candidate when authorized and included in the budget. Stop and triage new findings before another correction round. Compare rework using equivalent coverage, repeated causes, corrective revisions and active effort. Report waiting time separately. Keep approval, authority to install trust and permission to deploy as separate decisions.
+
+See the optional authenticated review instructions in `templates/coderabbit/README.md` for an offline preview. No integration is enabled by default.
 
 **Choose repository operator mode and agent sessions independently from agent profile.** Agent profile describes the organization of work. Operator mode describes the number of humans who can authorize or perform integration. Agent sessions describe how many agent sessions each of those humans runs at once. One human directing many agent sessions remains `single-human`; agents do not become independent grantors of human authority merely because they run concurrently.
 

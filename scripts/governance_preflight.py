@@ -71,12 +71,23 @@ def _sq(text: str) -> str:
 
 
 def runner_git_env() -> dict[str, str]:
-    caller_safe = subprocess.run(["git", "config", "--get-all", "safe.directory"],
-                                 text=True, capture_output=True).stdout.splitlines()
+    # System and global values are already read by the child. Replaying
+    # repository-local configuration as command options would promote trust.
+    result = subprocess.run(
+        ["git", "config", "--show-scope", "-z", "--get-all", "safe.directory"],
+        capture_output=True,
+    )
+    if result.returncode not in (0, 1) or result.stderr:
+        raise Skip("unable to read scoped Git directory trust")
+    parts = result.stdout.split(b"\0")
+    if parts.pop() or len(parts) % 2:
+        raise Skip("incomplete scoped Git configuration")
+    caller_safe = [os.fsdecode(value) for scope, value in zip(parts[::2], parts[1::2])
+                   if scope == b"command"]
     env = {key: value for key, value in os.environ.items()
            if key not in _CALLER_OVERRIDES and not re.match(r"GIT_CONFIG_(KEY|VALUE)_\d+$", key)}
     entries = [f"{key}={value}" for key, value in PINNED_GIT_CONFIG]
-    entries += [f"safe.directory={value}" for value in caller_safe if value]
+    entries += [f"safe.directory={value}" for value in caller_safe]
     env["GIT_CONFIG_PARAMETERS"] = " ".join(_sq(entry) for entry in entries)
     return env
 
@@ -165,16 +176,29 @@ def diff_files(repo: Path, base_sha: str, head_sha: str) -> list[str]:
     return sorted(line for line in output.splitlines() if line)
 
 
+# Match a literal path before its delimiters can start an HTML comment.
+# Real comments consume all their contents, including apparent path rows.
+_BODY_TOKEN = re.compile(
+    r"(^[ \t]*-[ \t]+(?:Approved path:[ \t]+)?`[^`\r\n]+`)|<!--.*?(?:-->|\Z)",
+    re.I | re.M | re.S,
+)
+
+
+def visible_sections(body: str) -> str:
+    return _BODY_TOKEN.sub(lambda m: m[0] if m[1] else re.sub(r"[^\n]", " ", m[0]), body)
+
+
 def replace_section(body: str, title: str, content: str) -> str:
     """Same rewrite the review publisher (refresh_pr_review.py) applies after a push."""
-    boundary = re.compile(r"^## " + re.escape(title) + r"[ \t]*\r?$", re.M | re.I)
-    headings = list(boundary.finditer(body))
+    visible = visible_sections(body)
+    boundary = re.compile(r"^[ \t]*## " + re.escape(title) + r"[ \t]*\r?$", re.M | re.I)
+    headings = list(boundary.finditer(visible))
     if len(headings) > 1:
         return body  # the checker reports the ambiguity itself
     if not headings:
         return body.rstrip() + f"\n\n## {title}\n\n{content}\n"
     after = headings[0].end()
-    following = re.search(r"^## ", body[after:], re.M)
+    following = re.search(r"^[ \t]*## ", visible[after:], re.M)
     end = after + following.start() if following else len(body)
     return body[:after] + "\n\n" + content + "\n\n" + body[end:]
 
@@ -375,9 +399,9 @@ def check_body_text(
     if pr_ref and not pr:
         if not github.available:
             github.note_unavailable("the PR named in the command")
-        return None  # cannot identify the PR; the hosted check decides
+        raise Skip("cannot identify the requested PR")
     if pr and pr.get("state") != "OPEN":
-        return None  # the hosted check never runs on a closed or merged PR
+        raise Skip("PR is closed or merged")
     if pr:
         branch = pr["headRefName"]
         base_ref = base_ref or pr["baseRefName"]
@@ -388,7 +412,7 @@ def check_body_text(
         exclude = pr.get("number")
     else:
         if not branch or branch in {integration, release}:
-            return None
+            raise Skip("no open PR or feature branch to check")
         # A new PR's head is the pushed branch tip; fall back to the local HEAD only
         # for the current branch (gh pushes it when creating the PR).
         git(repo, "fetch", "--quiet", "--no-tags", remote, branch, check=False)
@@ -634,9 +658,15 @@ def main() -> int:
     try:
         return args.func(args)
     except Skip as exc:
+        if args.command == "check-body":
+            warn(f"unchecked: {exc}")
+            return 2
         warn(str(exc))
         return 0
-    except Exception as exc:  # noqa: BLE001 - a broken preflight must never block work
+    except Exception as exc:  # noqa: BLE001 - hooks remain best effort
+        if args.command == "check-body":
+            warn(f"unchecked: {type(exc).__name__}")
+            return 2
         warn(f"skipped after an unexpected error: {type(exc).__name__}: {exc}")
         return 0
 
