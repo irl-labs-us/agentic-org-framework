@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "templates" / "coderabbit"))
 from refresh_pr_review import replace_section
 
 
@@ -133,3 +134,86 @@ def test_review_uses_covenant_line_boundaries(separator):
     else:
         with pytest.raises(ValueError, match="Reviewed head SHA"):
             review_decision(fields, head)
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n", "\r"])
+@pytest.mark.parametrize("marker", ["````", "~~~~"])
+def test_fenced_examples_do_not_replace_the_real_review(marker, ending):
+    import check_git_governance as checker
+    import governance_preflight
+    import create_release_pr
+    import sync_pr_manifest
+    from verify_review_attestation import independent_holds
+
+    head = "a" * 40
+    wrong = "~~~" if marker[0] == "`" else "```"
+    title = "Changed-file manifest"
+    lines = [
+        "## Outcome", "<!--", "```md", "-->", "   " + marker + "md",
+        wrong * 2, marker[:3], marker + " suffix", "    " + marker,
+        "## Changed-file manifest", "- `example`", "## Risk and review evidence",
+        "- Reviewed head SHA: " + head, "- Decision: approve", "<!--", "  " + marker * 2 + "\t ",
+    ]
+    example = ending.join(lines) + ending
+    veto = ending.join(["## Risk and review evidence", "- Reviewed head SHA: " + head, "- Decision: block"])
+    body = example + "## Changed-file manifest\n- `old`\n" + veto
+    for edit in (replace_section, governance_preflight.replace_section,
+                 create_release_pr.replace_body_section, sync_pr_manifest.replace_section):
+        updated = edit(body, title, "- `new`")
+        assert updated.startswith(checker._normalized_body(example))
+        assert updated.endswith(checker._normalized_body(veto))
+        assert checker.declared_manifest(updated) == {"new"}
+        assert checker._field_lines(updated, "Risk and review evidence")["decision"] == ["block"]
+        assert independent_holds({"body": updated}, [], "example/project", 7, head, "b"*40)[0] == [
+            "body: independent review hold"]
+
+
+@pytest.mark.parametrize("marker", ["```", "~~~"])
+def test_unclosed_fence_holds_and_prevents_manifest_edits(marker):
+    import governance_preflight
+    import create_release_pr
+    import sync_pr_manifest
+    from verify_review_attestation import independent_holds
+
+    body = "## Changed-file manifest\n- `old`\n" + marker + "sample\n## Risk and review evidence"
+    for edit, error in ((replace_section, ValueError), (governance_preflight.replace_section, ValueError),
+                        (create_release_pr.replace_body_section, create_release_pr.ReleasePreparationError),
+                        (sync_pr_manifest.replace_section, sync_pr_manifest.SyncError)):
+        with pytest.raises(error, match="fence"):
+            edit(body, "Changed-file manifest", "- `new`")
+    assert independent_holds({"body": body}, [], "example/project", 7, "a"*40, "b"*40)[0]
+
+
+@pytest.mark.parametrize("opener", ["```py", "   ~~~ python"])
+@pytest.mark.parametrize("ending", ["\n", "\r\n", "\r"])
+def test_publisher_rejects_fenced_review_fields(opener, ending):
+    from refresh_pr_review import review_decision
+    head = "a" * 40
+    fields = ending.join([opener, "- Reviewed head SHA: " + head, "- Decision: approve"])
+    for text in (fields, fields + ending + opener.strip()[:3]):
+        with pytest.raises(ValueError, match="fence"):
+            review_decision(text, head)
+
+
+@pytest.mark.parametrize("text", ["literal ```md", "literal\u2028~~~", "```a```", "    ~~~md",
+                                  "- Approved path: `p<!--name`",
+                                  "- Evidence references: checked handling of `<!--`"])
+def test_inline_text_does_not_open_a_fence(text):
+    from refresh_pr_review import review_decision
+    head = "a" * 40
+    assert review_decision(f"{text}\n- Reviewed head SHA: {head}\n- Decision: approve", head) == "approve"
+
+
+@pytest.mark.parametrize("marker", ["```", "~~~"])
+def test_fenced_heading_cannot_end_the_current_review(marker):
+    from check_git_governance import _field_lines
+    from verify_review_attestation import independent_holds
+    head = "a" * 40
+    body = "\n".join([
+        "## Risk and review evidence", marker + "md", "## Example",
+        "- Reviewed head SHA: " + head, "- Decision: approve", marker,
+        "- Reviewed head SHA: " + head, "- Decision: block",
+    ])
+    assert _field_lines(body, "Risk and review evidence")["decision"] == ["block"]
+    assert independent_holds({"body": body}, [], "example/project", 7, head, "b"*40)[0] == [
+        "body: independent review hold"]
