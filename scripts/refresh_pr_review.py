@@ -28,9 +28,13 @@ def _normalized_body(text: str) -> str:
 # the info string. Inside inline code, literal comment markers remain visible.
 _BODY_TOKEN = re.compile(
     r"^ {0,3}(?P<fence>`{3,}(?!`)(?=[^`\n]*$)|~{3,}(?!~))[^\n]*$"
+    r"|(?P<escaped>\\[\\<`])"
     r"|(?<!`)(?P<inline>`+)(?!`)[^\n]*?(?<!`)(?P=inline)(?!`)|<!--",
     re.M,
 )
+
+
+_REVIEW_FIELD = re.compile(r"^[^\S\n]*[-+*][^\S\n]+(decision|reviewed head sha)[^\S\n]*:", re.M | re.I)
 
 
 def visible_sections(body: str) -> str:
@@ -39,7 +43,8 @@ def visible_sections(body: str) -> str:
     start = cursor = 0
     while token := _BODY_TOKEN.search(body, cursor):
         cursor = token.end()
-        if token["inline"]:
+        # Consume escape pairs left-to-right so only odd runs escape an opener.
+        if token["inline"] or token["escaped"]:
             continue
         if fence := token["fence"]:
             # Skip the entire block at once. Neither apparent headings nor
@@ -50,9 +55,16 @@ def visible_sections(body: str) -> str:
                 raise _BodyError("unclosed code fence in pull-request body")
             cursor = closing.end()
         else:
+            # Indented code can contain prose before the delimiter. Do not
+            # treat that delimiter as authority to hide later sections.
+            line = body.rfind("\n", 0, token.start()) + 1
+            if re.match(r" {4}| {0,3}\t", body[line:line + 4]):
+                raise _BodyError("ambiguous indented HTML comment: fence the example")
             close = body.find("-->", cursor)
             if close < 0 or body.find("<!--", cursor, close) >= 0:
                 raise _BodyError("ambiguous or unclosed HTML comment in pull-request body")
+            if _REVIEW_FIELD.search(body, cursor, close):
+                raise _BodyError("ambiguous review field in HTML comment: fence the example")
             cursor = close + 3
         pieces.append(body[start:token.start()])
         pieces.append(re.sub(r"[^\n]", " ", body[token.start():cursor]))
@@ -70,7 +82,7 @@ def _guard_review_fields(visible: str, headings) -> None:
     if len(review) > 1:
         raise _BodyError("duplicate section: Risk and review evidence")
     seen = set()
-    for field in re.finditer(r"^[^\S\n]*[-+*][^\S\n]+(decision|reviewed head sha)[^\S\n]*:", visible, re.M | re.I):
+    for field in _REVIEW_FIELD.finditer(visible):
         key = field[1].casefold()
         if not review:
             raise _BodyError("pull-request body is missing '## Risk and review evidence'")

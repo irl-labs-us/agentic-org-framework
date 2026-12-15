@@ -3,7 +3,7 @@ name: agentic-org-adopt
 description: "Agentic Organization Framework, Part VII: adopting or upgrading the framework in a repository. Use when setting up the framework, choosing a profile or operator mode, or running the scaffold and doctor."
 ---
 
-<!-- Generated from FRAMEWORK.md (24680f286ad6) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (d9879bd24db6) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part VII — Adoption Guide: Day-0 Checklist
 

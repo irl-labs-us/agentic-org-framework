@@ -248,3 +248,48 @@ def test_indented_section_cannot_be_erased_or_duplicated(prefix, heading, ending
 def test_masked_indented_section_allows_rewrite(example):
     body = "## Outcome\n" + example + "\n## Changed-file manifest\n\n- `old`\n\n## Authorized scope\nKeep"
     assert replace_section(body, "Changed-file manifest", "- `new`") == body.replace("`old`", "`new`")
+
+
+@pytest.fixture(params=["sync_pr_manifest", "create_release_pr", "governance_preflight", "refresh_pr_review"])
+def legacy_edit(request):
+    import importlib
+    tool = importlib.import_module(request.param)
+    if request.param == "create_release_pr":
+        return tool.replace_body_section, tool.ReleasePreparationError
+    return tool.replace_section, getattr(tool, "SyncError", ValueError)
+
+
+@pytest.mark.parametrize("slashes", [1, 2, 3, 4])
+def test_opener_escape_parity(legacy_edit, slashes):
+    edit, error = legacy_edit
+    prose = "Handle literal " + "\\" * slashes + "<!-- in user text."
+    body = f"## Outcome\n{prose}\r## Changed-file manifest\n- `old`\n"
+    if slashes % 2:
+        assert prose in edit(body, "Changed-file manifest", "- `new`")
+    else:
+        with pytest.raises(error, match="unclosed"):
+            edit(body, "Changed-file manifest", "- `new`")
+
+
+@pytest.mark.parametrize("opener", ["    <!--", "\t<!--", " \ttext <!--", "    text <!--"])
+def test_indented_opener_cannot_mask_a_boundary(legacy_edit, opener):
+    edit, error = legacy_edit
+    for content in ["## Risk and review evidence\n- Decision: block", "## Authorized scope"]:
+        body = f"## Changed-file manifest\r\n{opener}\r{content}\n    -->\n## Evidence"
+        with pytest.raises(error, match="indented"):
+            edit(body, "Changed-file manifest", "- `new`")
+
+
+@pytest.mark.parametrize("field", ["- Decision: block", "  + reviewed head SHA: pending"])
+def test_comment_cannot_mask_raw_review_fields(legacy_edit, field):
+    edit, error = legacy_edit
+    body = f"## Changed-file manifest\n<!--\r## Risk and review evidence\r\n{field}\n-->\n## Evidence"
+    with pytest.raises(error, match="review field"):
+        edit(body, "Changed-file manifest", "- `new`")
+
+
+def test_escaped_backtick_cannot_hide_a_real_comment_opener():
+    from check_git_governance import GovernanceError, visible_sections
+    with pytest.raises(GovernanceError, match="unclosed"):
+        visible_sections(r"\`<!--`")
+    assert visible_sections(r"\\`<!--`") == r"\\`<!--`"

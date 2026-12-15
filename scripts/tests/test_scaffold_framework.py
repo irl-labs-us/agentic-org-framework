@@ -81,6 +81,8 @@ def test_engineering_review_is_required_for_every_installation(tmp_path, profile
                    "If a cause recurs, pause immediately for architectural reassessment.",
                    "If findings persist after round two, stop and escalate.",
                    "explicit owner and Strategy Lead reauthorization",
+                   "only the stated additional rounds, at most two",
+                   "An unspecified count means zero.", "Keep cumulative counts",
                    "active correction time", "earliest limit"):
         assert phrase in standard
     if mode == "single-human":
