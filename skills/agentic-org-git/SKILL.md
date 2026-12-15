@@ -3,7 +3,7 @@ name: agentic-org-git
 description: "Agentic Organization Framework §III.8: Git and integration discipline by operator mode. Use when branching, committing, opening or updating a pull request, resolving overlap between agent sessions, or merging."
 ---
 
-<!-- Generated from FRAMEWORK.md (ff3603c8c282) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (366125cd0c94) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.8 Git and integration discipline (the single-writer rule, instantiated at repository scale)
 
@@ -23,7 +23,7 @@ Classify the actual change before coding and recheck the whole diff before revie
 
 - Routine documentation and cosmetic edits with no behavioral or policy effect require automated checks.
 - Standard product changes also require relevant product tests and independent AI review.
-- High-risk changes add independent design review, independent testing and authenticated AI approval. Include changes to identity, stored data, billing, deletion, deployment or policy.
+- High-risk changes add independent design review, independent testing and authenticated AI approval. Include changes to identity, stored data, billing, deletion, deployment or policy. Policy includes `AGENTS.md`, `CLAUDE.md`, `FRAMEWORK.md`, `.agentic-org.json`, `.github/`, `docs/governance/`, `docs/strategy/`, `docs/operations/` and framework scripts.
 - Framework and security changes require all high-risk safeguards plus explicit owner approval.
 - Production releases require all applicable safeguards, staging verification and final owner approval on the release revision. Earlier approvals cannot transfer to a release.
 

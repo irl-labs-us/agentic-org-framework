@@ -223,3 +223,28 @@ def test_ambiguous_record_prevents_rewrites(boundary):
                         (sync_pr_manifest.replace_section, sync_pr_manifest.SyncError)):
         with pytest.raises(error, match="review field"):
             edit(body, "Changed-file manifest", "- `new`")
+
+
+@pytest.mark.parametrize("prefix", ["    ", "\t", "   \t", "     "])
+@pytest.mark.parametrize("heading", ["Authorized scope", "Other", "Changed-file manifest"])
+@pytest.mark.parametrize("ending", ["\n", "\r\n", "\r"])
+def test_indented_section_cannot_be_erased_or_duplicated(prefix, heading, ending):
+    import governance_preflight
+    import create_release_pr
+    import sync_pr_manifest
+
+    manifest = "Changed-file manifest"
+    start = "## Outcome" if heading == manifest else "## Changed-file manifest\n- `old`"
+    body = (start + ending + prefix + "## " + heading + "\r\n"
+            "- Approved path: `important`\n## Evidence\rTests passed")
+    for edit, error in ((replace_section, ValueError), (governance_preflight.replace_section, ValueError),
+                        (create_release_pr.replace_body_section, create_release_pr.ReleasePreparationError),
+                        (sync_pr_manifest.replace_section, sync_pr_manifest.SyncError)):
+        with pytest.raises(error, match="indented"):
+            edit(body, manifest, "- `new`")
+
+
+@pytest.mark.parametrize("example", ["<!--\n    ## Example\n-->", "~~~md\n\t## Example\n~~~"])
+def test_masked_indented_section_allows_rewrite(example):
+    body = "## Outcome\n" + example + "\n## Changed-file manifest\n\n- `old`\n\n## Authorized scope\nKeep"
+    assert replace_section(body, "Changed-file manifest", "- `new`") == body.replace("`old`", "`new`")
