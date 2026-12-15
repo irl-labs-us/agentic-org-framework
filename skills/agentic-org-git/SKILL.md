@@ -3,7 +3,7 @@ name: agentic-org-git
 description: "Agentic Organization Framework §III.8: Git and integration discipline by operator mode. Use when branching, committing, opening or updating a pull request, resolving overlap between agent sessions, or merging."
 ---
 
-<!-- Generated from FRAMEWORK.md (d1fda83e5acf) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (de5b0286e1a2) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.8 Git and integration discipline (the single-writer rule, instantiated at repository scale)
 
@@ -13,7 +13,8 @@ When repository work can overlap, "which branch is safe to build on" becomes a l
 
 - Before coding a complex or high-risk change, get an independent design review. Challenge a failure sequence and rollback. Before external review, require independent testing of the integrated revision, including failures and interactions across components.
 - Before correcting a finding, identify its root cause and a test that distinguishes it from alternatives. One correction round groups fixes responding to a review or test result and ends with revalidation. Initial implementation and review are outside that count. Splitting work, changing agents or opening new PRs cannot reset it.
-- Allow at most two correction rounds per assignment. Stop at the earliest limit, including the separate two-attempt rule per blocker and stricter local or budget stops. If a cause recurs at any time or findings persist after round two, stop immediately for escalation and architectural reassessment. Preserve evidence and report risks, causes, alternatives and estimated effort. Require explicit owner and Strategy Lead reauthorization. Keep all release gates in force.
+- Allow at most two correction rounds per assignment. Stop at the earliest limit, including the separate two-attempt rule per blocker and stricter local or budget stops. If a cause recurs, pause immediately for architectural reassessment. Record the revised approach before resuming within the remaining limits.
+- If findings persist after round two, stop and escalate. Preserve evidence and report risks, causes, alternatives and estimated effort. Require explicit owner and Strategy Lead reauthorization before further corrections. Keep all release gates in force.
 - In the existing mission, case or PR, record rounds, revisions, repeated causes, comparable review coverage and active correction time separately from waiting. Mark unknowns.
 
 #### Shared fixes and review boundaries
