@@ -22,7 +22,7 @@
 ## Evidence
 
 - Tests and checks:
-- Independent review, when high risk:
+- Review evidence link:
 - Known limitations or follow-up:
 - Deployment or production authority: None unless separately recorded
 

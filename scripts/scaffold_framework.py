@@ -185,6 +185,7 @@ def _startup(config: FrameworkConfig, source: Path) -> str:
             "| Evaluating or reviewing agent work | `FRAMEWORK.md` Part IV |",
             "| Proposing foundational or platform work | `FRAMEWORK.md` Part VI |",
             "| Deploying an agent to production, making a high-risk change or seeking a policy exception, or when the governance summary does not settle a question | `docs/governance/AGENT_GOVERNANCE.md`, `FRAMEWORK.md` §III.11 and §III.13 |",
+            "| Planning a product handoff | `docs/coordination/PRODUCT_WORKFLOW.md` (optional) |",
             "| Checking which controls are enforced | `docs/CONTROL_MATRIX.md` |",
         ]
     )
@@ -347,6 +348,7 @@ def _control_matrix(source: Path, config: FrameworkConfig) -> str:
         ]
         lines.append("| " + " | ".join(str(value).replace("|", "\\|") for value in values) + " |")
     lines.extend(["", "Generated file: edit the versioned source table, then rerun the scaffold.", ""])
+    lines.extend(["See [product workflow](coordination/PRODUCT_WORKFLOW.md) for optional offline handoffs.", ""])
     if not config.governed_mode:
         lines.extend([
             "## Single-human review requirements",
@@ -360,6 +362,9 @@ def _control_matrix(source: Path, config: FrameworkConfig) -> str:
 def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
     mapping = {
 
+        "templates/PRODUCT_WORKFLOW.md": "docs/coordination/PRODUCT_WORKFLOW.md",
+        "templates/product-handoff.example.json": "templates/product-handoff.example.json",
+        "scripts/validate_product_handoff.py": "scripts/validate_product_handoff.py",
         "templates/STRATEGY_TEMPLATE.md": "docs/strategy/STRATEGY.md",
         "templates/AGENT_GOVERNANCE_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE.md",
         "templates/AGENT_GOVERNANCE_SUMMARY_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE_SUMMARY.md",

@@ -293,3 +293,35 @@ def test_escaped_backtick_cannot_hide_a_real_comment_opener():
     with pytest.raises(GovernanceError, match="unclosed"):
         visible_sections(r"\`<!--`")
     assert visible_sections(r"\\`<!--`") == r"\\`<!--`"
+
+
+def test_release_mode_cli_reports_malformed_body(monkeypatch, capsys):
+    import create_release_pr as release
+
+    def sync(**kwargs):
+        assert kwargs["solo_mode"] is None
+        return release.infer_release_sync_solo_mode("## Branch integration\n~~~")
+
+    monkeypatch.setattr(sys, "argv", ["create_release_pr.py", "--sync-mechanical"])
+    monkeypatch.setattr(release, "sync_release_pr_mechanical_sections", sync)
+    with pytest.raises(SystemExit) as exc:
+        release.main()
+    assert exc.value.code == 1
+    assert capsys.readouterr().err.startswith("FAIL: unclosed code fence")
+    assert not release.infer_release_sync_solo_mode("## Git-work lease")
+    assert release.infer_release_sync_solo_mode("## Branch integration\nsolo-operator mode")
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n", "\r"])
+def test_multiline_literal_marker_guidance(legacy_edit, ending):
+    edit, error = legacy_edit
+    example = "Use `literal\nmarker <!-- here` in prose."
+    suffix = "\n## Changed-file manifest\n- `old`\n## Risk and review evidence\n- Decision: block"
+    body = "## Outcome\n" + example + suffix
+    with pytest.raises(error, match="fence multiline examples"):
+        edit(body.replace("\n", ending), "Changed-file manifest", "- `new`")
+    fenced = "## Outcome\n~~~text\n" + example + "\n~~~" + suffix
+    result = edit(fenced.replace("\n", ending), "Changed-file manifest", "- `new`")
+    assert example in result
+    assert "- Decision: block" in result
+    assert "- `new`" in result

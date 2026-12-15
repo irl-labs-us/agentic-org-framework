@@ -7,8 +7,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_git_governance import is_high_risk
-from framework_config import MANDATORY_HIGH_RISK_PATHS, parse_framework_config, policy_revision
+from framework_config import is_high_risk, MANDATORY_HIGH_RISK_PATHS, parse_framework_config, policy_revision
 
 BINDING = ("repository", "pr", "base", "head", "base_ref", "head_ref", "scope_sha256")
 TIERS = ("routine", "product", "high", "controls")
@@ -86,7 +85,7 @@ def compare(config, inventory, observation):
                           for rule in MANDATORY_HIGH_RISK_PATHS) for p in paths)):
         tier = 3
 
-    required = {"checks", "holds_reconciled", "scope_reviewed"}
+    required = {"clean_start", "checks", "holds_reconciled", "scope_reviewed"}
     if config.git_governance.operator_mode != "single-human":
         required.add("covenant")
     absent = (observation["native_state"] == "absent" and observation["native_code_approved"] is False
@@ -104,6 +103,8 @@ def compare(config, inventory, observation):
     if not isinstance(facts, dict):
         raise ValueError("invalid owner observations")
     missing = {key for key in required if facts.get(key) is not True}
+    if config.governed_mode:
+        missing.add("governed_mode")
     if release and inventory["head_ref"] != repo.integration_branch:
         missing.add("release_source")
     if observation["independent_holds"] != []:

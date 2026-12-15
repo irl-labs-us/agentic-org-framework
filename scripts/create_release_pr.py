@@ -363,9 +363,13 @@ def live_release_pr_metadata(repo_slug: str, pr_number: int) -> dict[str, str]:
 def infer_release_sync_solo_mode(body: str) -> bool:
     """Infer operator mode from an existing governed release PR body."""
 
+    try:
+        visible = covenant.visible_sections(covenant._normalized_body(body))
+    except covenant.GovernanceError as exc:
+        raise ReleasePreparationError(str(exc)) from exc
     headings = {
         line.strip().casefold()
-        for line in covenant.visible_sections(covenant._normalized_body(body)).split("\n")
+        for line in visible.split("\n")
         if line.lstrip().startswith("## ")
     }
     if "## git-work lease" in headings:

@@ -2,6 +2,15 @@
 
 The preview prepares two files in memory, a repository-specific identity policy and a Python verifier. Run `python3 -I scripts/preview_coderabbit.py --config PATH` in the framework checkout to print their SHA-256 digests. It does not install files, post reviews, change statuses or alter existing checks. Review any differences. Validate the full project configuration separately.
 
+## Scope of the diagnostic
+
+Only compare future single-human PRs that the owner has confirmed carry no inherited
+review history. Require `observed.clean_start` to be true. A reopened, copied or
+replacement PR with inherited work remains subject to its original objections.
+Governed and in-flight cases stay on their existing review path. A
+`governed_mode` hold is an explicit exclusion, including after reconciliation.
+No Markdown marker can be removed to qualify for this pilot.
+
 ## Before trusting a policy
 
 - Require a [maximum merge risk of Low](https://docs.coderabbit.ai/pr-reviews/approval-risk-limits). Only Minimal or Low qualifies. Check the effective policy, inherited settings and matching overrides. Reject a wider limit, an exception, missing evidence, a partial review or a skipped review. Verify coverage of excluded and security-sensitive paths separately.
@@ -49,7 +58,7 @@ Use a JSON object with schema `review-inventory/v1`. The collector returns `revi
 | collector_exit, expires_at | Actual integer exit code and earliest applicable expiry as integer Unix seconds. Use a short comparison window even for records without an expiry. |
 | observed | Object of independently confirmed booleans. Missing, false or uncertain required facts hold. |
 
-Always check `checks`, `scope_reviewed` and `holds_reconciled`. Governed installations also require `covenant`. For reviewed changes confirm `product_tests`, `independent_ai_review`, `provider_policy` and `full_coverage`. High risk adds `independent_design` and `independent_testing`. Controls add `owner_controls`. Protected files still stop the adapter for separate handling. A release from the integration branch adds `staging_verified` and `owner_release`. Existing stronger gates continue to apply.
+Always check `checks`, `scope_reviewed` and `holds_reconciled`. Governed installations retain their separate covenant and are excluded from comparison. For reviewed changes confirm `product_tests`, `independent_ai_review`, `provider_policy` and `full_coverage`. High risk adds `independent_design` and `independent_testing`. Controls add `owner_controls`. Protected files still stop the adapter for separate handling. A release from the integration branch adds `staging_verified` and `owner_release`. Existing stronger gates continue to apply.
 
 ### Legacy handling and rollback
 

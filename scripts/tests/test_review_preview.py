@@ -565,27 +565,23 @@ def test_next_newer_check_with_failed_result_revokes_success(api):
     assert api.verify()[0] == 78
 
 
-def parser_copies():
-    """Standalone scripts run without imports from the candidate checkout."""
-    begin = b"# BEGIN shared PR section parser\n"
-    end = b"# END shared PR section parser\n"
-
-    def extract(data):
-        assert data.count(begin) == data.count(end) == 1
-        return data[data.index(begin):data.index(end) + len(end)]
-
-    canonical = extract((SCRIPTS / "check_git_governance.py").read_bytes())
-    for path in (SCRIPTS / "governance_preflight.py", SCRIPTS / "refresh_pr_review.py"):
-        data = path.read_bytes()
-        yield path, data, data.replace(extract(data), canonical)
-
-
 def test_embedded_parsers_match_checker_byte_for_byte():
+    from sync_review_parser import parser_copies
     for path, actual, expected in parser_copies():
-        assert actual == expected, f"{path}: run python scripts/tests/test_review_preview.py --sync-parser"
+        assert actual == expected, f"{path}: run python scripts/sync_review_parser.py"
 
 
-if __name__ == "__main__" and sys.argv[1:] == ["--sync-parser"]:
-    for path, actual, expected in parser_copies():
-        if actual != expected:
-            path.write_bytes(expected)
+def test_sync_parser_without_site_packages(tmp_path):
+    from shutil import copyfile
+    for name in ("sync_review_parser.py", "check_git_governance.py", "refresh_pr_review.py", "governance_preflight.py"):
+        copyfile(SCRIPTS / name, tmp_path / name)
+    target = tmp_path / "refresh_pr_review.py"
+    original = target.read_bytes()
+    target.write_bytes(original.replace(b"def visible_sections(", b"def stale("))
+    assert target.read_bytes() != original
+    command = [sys.executable, "-I", "-S", str(tmp_path / "sync_review_parser.py")]
+    subprocess.run(command, check=True, timeout=10)
+    assert target.read_bytes() == original
+    target.write_bytes(b"no markers")
+    assert subprocess.run(command, timeout=10).returncode != 0
+    assert target.read_bytes() == b"no markers"
