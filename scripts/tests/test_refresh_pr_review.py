@@ -4,7 +4,6 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "templates" / "coderabbit"))
 from refresh_pr_review import replace_section
 
 
@@ -143,7 +142,6 @@ def test_fenced_examples_do_not_replace_the_real_review(marker, ending):
     import governance_preflight
     import create_release_pr
     import sync_pr_manifest
-    from verify_review_attestation import independent_holds
 
     head = "a" * 40
     wrong = "~~~" if marker[0] == "`" else "```"
@@ -164,8 +162,6 @@ def test_fenced_examples_do_not_replace_the_real_review(marker, ending):
         assert updated.endswith(checker._normalized_body(veto))
         assert checker.declared_manifest(updated) == {"new"}
         assert checker._field_lines(updated, "Risk and review evidence")["decision"] == ["block"]
-        assert independent_holds({"body": updated}, [], "example/project", 7, head, "b"*40)[0] == [
-            "body: independent review hold"]
 
 
 @pytest.mark.parametrize("marker", ["```", "~~~"])
@@ -173,7 +169,6 @@ def test_unclosed_fence_holds_and_prevents_manifest_edits(marker):
     import governance_preflight
     import create_release_pr
     import sync_pr_manifest
-    from verify_review_attestation import independent_holds
 
     body = "## Changed-file manifest\n- `old`\n" + marker + "sample\n## Risk and review evidence"
     for edit, error in ((replace_section, ValueError), (governance_preflight.replace_section, ValueError),
@@ -181,7 +176,6 @@ def test_unclosed_fence_holds_and_prevents_manifest_edits(marker):
                         (sync_pr_manifest.replace_section, sync_pr_manifest.SyncError)):
         with pytest.raises(error, match="fence"):
             edit(body, "Changed-file manifest", "- `new`")
-    assert independent_holds({"body": body}, [], "example/project", 7, "a"*40, "b"*40)[0]
 
 
 @pytest.mark.parametrize("opener", ["```py", "   ~~~ python"])
@@ -207,7 +201,6 @@ def test_inline_text_does_not_open_a_fence(text):
 @pytest.mark.parametrize("marker", ["```", "~~~"])
 def test_fenced_heading_cannot_end_the_current_review(marker):
     from check_git_governance import _field_lines
-    from verify_review_attestation import independent_holds
     head = "a" * 40
     body = "\n".join([
         "## Risk and review evidence", marker + "md", "## Example",
@@ -215,5 +208,18 @@ def test_fenced_heading_cannot_end_the_current_review(marker):
         "- Reviewed head SHA: " + head, "- Decision: block",
     ])
     assert _field_lines(body, "Risk and review evidence")["decision"] == ["block"]
-    assert independent_holds({"body": body}, [], "example/project", 7, head, "b"*40)[0] == [
-        "body: independent review hold"]
+
+
+@pytest.mark.parametrize("boundary", ["    ## Example", "\t## Example", "\u2028## Example", "## Notes"])
+def test_ambiguous_record_prevents_rewrites(boundary):
+    import governance_preflight
+    import create_release_pr
+    import sync_pr_manifest
+
+    body = ("## Changed-file manifest\n- `old`\n## Risk and review evidence\n"
+            "- Decision: approve\n\n<!-- end list -->\n\n" + boundary + "\n\n- Decision: block\n")
+    for edit, error in ((replace_section, ValueError), (governance_preflight.replace_section, ValueError),
+                        (create_release_pr.replace_body_section, create_release_pr.ReleasePreparationError),
+                        (sync_pr_manifest.replace_section, sync_pr_manifest.SyncError)):
+        with pytest.raises(error, match="review field"):
+            edit(body, "Changed-file manifest", "- `new`")

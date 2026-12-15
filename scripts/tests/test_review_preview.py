@@ -62,14 +62,12 @@ def test_preview_uses_profile_default(profile, expected, tmp_path):
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
-def test_veto_and_checker_agree_across_comment_boundary(newline):
+def test_checker_preserves_veto_across_comment_boundary(newline):
     import check_git_governance as checker
     head = "a" * 40
     body = newline.join(["- `path<!--literal`", "## Risk and review evidence<!--",
                          "-->- Reviewed head SHA: " + head, "- Decision: block"])
     assert checker._field_lines(body, "Risk and review evidence")["decision"] == ["block"]
-    holds, _ = verifier.independent_holds({"body": body}, [], "example/project", 7, head, "b"*40)
-    assert holds == ["body: independent review hold"]
 
 
 @pytest.mark.parametrize("mode", [None, "single-human", "small-team", "multi-human"])
@@ -125,7 +123,7 @@ def test_every_manifest_refresh_preserves_human_scope_and_block(ending):
         updated = module.replace_section(body, title, "- NEW")
         assert checker.body_section(updated, title)[1].strip() == "- NEW"
         assert "- Approved path: OLD" in checker.body_section(updated, "Authorized scope")
-        assert verifier.independent_holds({"body": updated}, [], "example/project", 7, head, "b"*40)[0]
+        assert_block(updated)
 
 
 
@@ -146,8 +144,6 @@ VETO = f"## Risk and review evidence\n- Reviewed head SHA: {HEAD}\n- Decision: b
 def assert_block(body):
     import check_git_governance as checker
     assert checker._field_lines(body, "Risk and review evidence")["decision"] == ["block"]
-    assert verifier.independent_holds({"body": body}, [], REPO, 7, HEAD, BASE)[0] == [
-        "body: independent review hold"]
 
 
 @pytest.mark.parametrize("literal", ["`<!--`", "``a`<!--b``"])
@@ -187,7 +183,6 @@ def test_ambiguous_edit_does_not_replace_sections(writer, ambiguity):
     body = "## Changed-file manifest\n- `old`\n" + ambiguity + "\n" + VETO
     with pytest.raises(error):
         replace(body, MANIFEST, "- `new`")
-    assert verifier.independent_holds({"body": body}, [], REPO, 7, HEAD, BASE)[0]
 
 
 class GitHub:
@@ -195,14 +190,14 @@ class GitHub:
         base = dict(sha=BASE, ref=TARGET, repo=dict(full_name=REPO))
         head = dict(sha=HEAD, ref=REF, repo=dict(full_name=REPO))
         self.pr = dict(number=7, state="open", user=dict(id=99), body="café", changed_files=1,
-                       commits=1, head=head, base=base)
+                       commits=1, head=head, base=base, additions=2, deletions=4)
         self.reviews = [dict(id=10, user=dict(id=verifier.BOT_ID, type="Bot", login=verifier.LOGIN),
                              state="APPROVED", commit_id=HEAD, submitted_at="2026-12-11T16:00:00Z",
                              html_url=f"https://github.com/{REPO}/pull/7#pullrequestreview-10")]
         association = dict(number=7, head=deepcopy(head), base=deepcopy(base))
         self.checks = [dict(id=20, name="CodeRabbit", app=dict(id=verifier.APP_ID, slug=verifier.SLUG),
                             head_sha=HEAD, status="completed", conclusion="success", pull_requests=[association])]
-        self.files = [dict(filename="readme")]
+        self.files = [dict(filename="readme", status="modified")]
         self.commits = [dict(sha=HEAD)]
         self.comments = []
         self.calls = Counter()
@@ -232,9 +227,30 @@ def api():
     return GitHub()
 
 
+@pytest.mark.parametrize("prefix", ["", "    ## Example", "\t## Example", "\u00a0## Example",
+                                     "\u2028## Example", "<div>\n## Example\n</div>"])
+def test_legacy_markdown_never_authorizes(api, prefix):
+    api.pr["body"] = (f"## Risk and review evidence\n- Reviewed head SHA: {HEAD}\n"
+                      f"- Decision: approve\n\n<!-- end list -->\n\n{prefix}\n\n- Decision: block\n")
+    code, result = api.verify()
+    assert code == 1 and result["independent_holds"] and not result["evidence_verified"]
+
+
+@pytest.mark.parametrize("legacy", ["- Independent review, when high risk: blocked",
+                                    "- Decision: approve", "## Risk and review evidence",
+                                    "Reviewed head SHA: pending", "<!-- rolewise-governance-record:v1 -->"])
+def test_legacy_records_require_reconciliation_even_if_positive(api, legacy):
+    api.pr["body"] = legacy
+    code, result = api.verify()
+    assert code == 1 and result["independent_holds"]
+    assert result["native_code_approved"] and not result["evidence_verified"]
+
+
 def test_verified_evidence_names_exact_branch_pair_and_reviews(api):
     code, result = api.verify(REPO.upper())
-    assert code == 0 and result["evidence_verified"]
+    assert code == 0 and result["native_code_approved"] and not result["evidence_verified"]
+    assert result["native_state"] == "approved"
+    assert result["schema"] == "review-evidence/v1" and result["provider"] == "coderabbit"
     assert (result["repository"], result["pr"]) == (REPO.upper(), 7)
     assert (result["base_ref"], result["head_ref"], result["base"], result["head"]) == (TARGET, REF, BASE, HEAD)
     assert (result["review_id"], result["check_id"]) == (10, 20)
@@ -342,12 +358,12 @@ def test_same_second_withdrawal_requires_unambiguous_submission_order(api, appro
 
 
 @pytest.mark.parametrize("count", [1, 10])
-def test_record_parsing_stops_at_deadline(api, monkeypatch, count):
+def test_legacy_scan_stops_at_deadline(api, monkeypatch, count):
     api.deadline = 90
     api.comments.extend(dict(record("approve"), id=i) for i in range(42, 42 + count))
     clock = Mock(monotonic=Mock(return_value=89))
     monkeypatch.setattr(verifier, "time", clock)
-    parse = verifier.visible_sections
+    parse = verifier.legacy_signal
     parsed = []
 
     def delayed(text):
@@ -356,7 +372,7 @@ def test_record_parsing_stops_at_deadline(api, monkeypatch, count):
             clock.monotonic.return_value = api.deadline
         return parse(text)
 
-    monkeypatch.setattr(verifier, "visible_sections", delayed)
+    monkeypatch.setattr(verifier, "legacy_signal", delayed)
     with pytest.raises(ValueError, match="deadline"):
         api.verify()
     assert len(parsed) == 2
@@ -372,14 +388,14 @@ def record(decision="block", base=BASE, ending="\n", expiry="None"):
 @pytest.mark.parametrize("ending", ["\n", "\r\n", "\r", "\u2028"])
 def test_record_marker_line_boundary(api, ending):
     api.comments.append(record(ending=ending))
-    assert api.verify(REPO.upper())[0] == (0 if ending == "\u2028" else 1)
+    assert api.verify(REPO.upper())[0] == 1
 
 
-@pytest.mark.parametrize("decision,expected", [("block", 1), ("needs-work", 1), ("approve", 0)])
-def test_old_positive_expiry_does_not_hide_current_approval_or_cancel_veto(api, decision, expected):
+@pytest.mark.parametrize("decision", ["block", "needs-work", "approve"])
+def test_old_records_require_reconciliation_even_if_expired(api, decision):
     api.comments.extend([record(decision, base="c"*40, expiry="2000-01-01T00:00:00Z"),
                          dict(record("approve"), id=43)])
-    assert api.verify()[0] == expected
+    assert api.verify()[0] == 1
     api.comments[0] = record("approve", expiry="2000-01-01T00:00:00Z")
     assert api.verify()[0] == 1
 
@@ -399,8 +415,33 @@ def test_final_read_detects_movement(api, change):
         api.verify()
 
 
+@pytest.mark.parametrize("key", ["additions", "deletions"])
+@pytest.mark.parametrize("value", [False, -1, 2.0, "one", None])
+def test_invalid_diff_counts_fail_closed(api, key, value):
+    if value is None:
+        del api.pr[key]
+    else:
+        api.pr[key] = value
+    with pytest.raises(ValueError, match="coverage"):
+        api.verify()
+
+
+def test_diff_counts_cannot_change_during_lookup(api):
+    api.on_second[ROUTE] = lambda: api.pr.update(additions=3)
+    with pytest.raises(ValueError, match="changed"):
+        api.verify()
+
+
+def test_all_paths_and_diff_size_reported(api):
+    api.files = [dict(filename="z", status="renamed", previous_filename="a"),
+                 dict(filename="a", status="added")]
+    api.pr["changed_files"] = 2
+    code, result = api.verify()
+    assert code == 0 and result["changed_paths"] == ["a", "z"] and result["changed_lines"] == 6
+
+
 @pytest.mark.parametrize("path", [".coderabbit.config.ts", ".coderabbit/file.md", ".coderabbit.yaml",
-                                  "scripts/verify_review_attestation.py", TRUST, ".agentic-org-scaffold/a"])
+                                  "scripts/verify_review_attestation.py", "scripts/review_policy.py", TRUST, ".agentic-org-scaffold/a"])
 @pytest.mark.parametrize("field", ["filename", "previous_filename"])
 def test_protected_control_changes_hold_on_either_side_of_rename(api, path, field):
     api.files[0][field] = path
@@ -432,9 +473,28 @@ def test_pagination_requires_stable_check_totals():
         verifier.pages(api, CHECKS, "check_runs")
 
 
+@pytest.mark.parametrize("case", ["clean", "veto", "protected", "oversized", "commented"])
+def test_absence_requires_an_unobstructed_observation(api, case):
+    if case == "commented":
+        api.reviews[0]["state"] = "COMMENTED"
+    else:
+        api.reviews.clear()
+    if case == "veto":
+        api.comments.append(record("block"))
+    if case == "protected":
+        api.files[0]["filename"] = TRUST
+    if case == "oversized":
+        api.pr["commits"] = 251
+    code, result = api.verify()
+    assert code == (1 if case == "veto" else 78)
+    assert result["native_state"] == ("absent" if case == "clean" else "unavailable")
+    assert not result["native_code_approved"] and not result["evidence_verified"]
+
+
 def test_author_coverage_bound(api):
     api.pr["commits"] = 251
-    assert api.verify()[0] == 78
+    code, result = api.verify()
+    assert code == 78 and result["native_state"] == "unavailable" and "review_id" not in result
     api.pr["commits"] = 250
     with pytest.raises(ValueError, match="coverage"):
         api.verify()
@@ -458,7 +518,7 @@ def test_github_transport_is_utf8_read_only(monkeypatch):
 def test_cli_requires_completed_success_even_if_stdout_blocks(api, tmp_path, monkeypatch, capsys, event):
     policy = tmp_path / "trust.json"
     policy.write_text(json.dumps(api.policy), encoding="utf-8")
-    api.comments.append(record("approve", expiry="2030-01-01T00:00:00Z"))
+    api.deadline = 90
     monkeypatch.setattr(verifier, "GitHub", lambda: api)
     monkeypatch.setattr(sys, "argv", ["verify", "--trust", str(policy), "--pr", "7", "--repository", REPO,
                                     "--head", HEAD, "--head-ref", REF, "--base", BASE, "--base-ref", TARGET])
@@ -467,7 +527,7 @@ def test_cli_requires_completed_success_even_if_stdout_blocks(api, tmp_path, mon
     dumps = json.dumps
     def encode(value, **kwargs):
         if event == "encoding":
-            clock.time.return_value = 2_000_000_000
+            clock.monotonic.return_value = api.deadline
         return dumps(value, **kwargs)
     def output(value, **kwargs):
         if kwargs.get("file") is sys.stderr:
@@ -475,12 +535,12 @@ def test_cli_requires_completed_success_even_if_stdout_blocks(api, tmp_path, mon
         assert kwargs.get("flush")
         print(value)
         if event == "flush":
-            clock.time.return_value = 2_000_000_000
+            clock.monotonic.return_value = api.deadline
     monkeypatch.setattr(json, "dumps", encode)
     monkeypatch.setattr(verifier, "print", output, raising=False)
     assert verifier.main() == (0 if event == "valid" else 1)
     result = json.loads(capsys.readouterr().out)
-    assert result["evidence_verified"] == (event != "encoding")
+    assert result["evidence_verified"] is False
     assert list(tmp_path.iterdir()) == [policy]
 
 
@@ -514,8 +574,7 @@ def parser_copies():
         return data[data.index(begin):data.index(end) + len(end)]
 
     canonical = extract((SCRIPTS / "check_git_governance.py").read_bytes())
-    for path in (SCRIPTS / "governance_preflight.py", SCRIPTS / "refresh_pr_review.py",
-                 SOURCE / "verify_review_attestation.py"):
+    for path in (SCRIPTS / "governance_preflight.py", SCRIPTS / "refresh_pr_review.py"):
         data = path.read_bytes()
         yield path, data, data.replace(extract(data), canonical)
 

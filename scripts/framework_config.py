@@ -36,7 +36,7 @@ MANDATORY_HIGH_RISK_PATHS = (
     "scripts/framework_doctor.py", "scripts/scaffold_framework.py",
     "scripts/governance_preflight.py", "scripts/refresh_pr_review.py",
     "scripts/verify_review_attestation.py", "scripts/revalidate_covenant.py",
-    "scripts/preview_coderabbit.py", "templates/coderabbit/",
+    "scripts/preview_coderabbit.py", "scripts/review_policy.py", "templates/coderabbit/",
     "scripts/operating_records.py", "scripts/operating_review.py",
     "scripts/eval_reminders.py", "scripts/run_evaluations.py", "scripts/check_evidence_gate.py", "docs/governance/", "docs/strategy/",
     "docs/operations/", "docs/coordination/GIT_OPERATIONS_COVENANT.md",

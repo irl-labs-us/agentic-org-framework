@@ -3,7 +3,7 @@ name: agentic-org-guardrails
 description: "Agentic Organization Framework, Part VI: postmortem-derived guardrails. Use before proposing or funding foundational, platform or cost-saving work."
 ---
 
-<!-- Generated from FRAMEWORK.md (97e5cb9e97b3) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (e843aed94f02) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part VI — Postmortem-Derived Guardrails (read this section literally before funding any "foundational" or "platform" work)
 

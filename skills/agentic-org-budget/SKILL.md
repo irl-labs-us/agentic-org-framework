@@ -3,7 +3,7 @@ name: agentic-org-budget
 description: "Agentic Organization Framework, Part II: funding, scoping and stopping work. Use when starting or sizing a mission, at a 50/75/90% budget checkpoint, after a second failed attempt, choosing priorities, setting or moving an evidence gate, or running the weekly portfolio review."
 ---
 
-<!-- Generated from FRAMEWORK.md (97e5cb9e97b3) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (e843aed94f02) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part II — Budget & Portfolio Allocation
 
