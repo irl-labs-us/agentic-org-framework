@@ -4,6 +4,12 @@ on:
     types: [opened, synchronize, reopened, edited, ready_for_review]
   issue_comment:
     types: [created, edited, deleted]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Refresh a pull request after a late App check
+        required: true
+        type: string
   check_run:
     types: [created, completed, rerequested]
   workflow_run:
@@ -31,8 +37,18 @@ jobs:
           with open(os.environ['GITHUB_EVENT_PATH']) as stream:
               event = json.load(stream)
           repo = os.environ['GITHUB_REPOSITORY']
+          # A refresh names a PR only. Never take a commit or verdict from the caller.
+          refresh = None
+          if os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch':
+              number = event['inputs']['pr']
+              if (os.environ['GITHUB_REF'] != 'refs/heads/' + event['repository']['default_branch']
+                      or not isinstance(number, str) or not re.fullmatch('[1-9][0-9]{0,14}', number)):
+                  raise SystemExit('Invalid refresh branch or PR')
+              refresh = int(number)
           direct = event.get('pull_request')
-          if direct:
+          if refresh:
+              numbers = [refresh]
+          elif direct:
               numbers = [direct['number']]
           elif event.get('issue', {}).get('pull_request'):
               numbers = [event['issue']['number']]
@@ -110,7 +126,8 @@ jobs:
           python3 -I - <<'PY'
           import json, os, re
           meta=json.load(open(os.environ['RUNNER_TEMP']+'/live-pr.json'))
-          if meta['number'] != int(os.environ['PR_NUMBER']) or meta['base']['repo']['full_name'] != os.environ['GITHUB_REPOSITORY']:
+          slug = re.compile(re.escape(os.environ['GITHUB_REPOSITORY']), re.ASCII | re.I)
+          if meta['number'] != int(os.environ['PR_NUMBER']) or not slug.fullmatch(meta['base']['repo']['full_name']):
               raise SystemExit('Inconsistent live PR binding')
           base,head=meta['base']['sha'],meta['head']['sha']
           if not all(re.fullmatch('[0-9a-f]{40}',value) for value in (base,head)):
@@ -146,13 +163,15 @@ jobs:
           import json,sys,os,math
           from datetime import datetime
           result=json.load(open(sys.argv[1]))
-          value=result.get('denial_deadline') or result.get('decision_expiry')
-          deadline=''
-          if value is not None:
+          deadlines=[]
+          for value in (result['denial_deadline'], result['decision_expiry']):
+              if value is None:continue
               stamp=datetime.fromisoformat(value.replace('Z','+00:00'))
               if stamp.tzinfo is None:raise ValueError('Proof deadline needs a timezone')
               deadline=stamp.timestamp()
               if not math.isfinite(deadline):raise ValueError('Invalid proof deadline')
+              deadlines.append(deadline)
+          deadline=min(deadlines,default='none')
           with open(os.environ['GITHUB_OUTPUT'],'a') as output:output.write(f'proof_deadline={deadline}\n')
           PY
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
@@ -171,7 +190,8 @@ jobs:
             *) state=failure; description='Approval lookup failed or approval revoked' ;;
           esac
           proof_valid(){
-            [[ -z "$PROOF_DEADLINE" ]] && return 0
+            [[ "$PROOF_DEADLINE" == none ]] && return 0
+            [[ -n "$PROOF_DEADLINE" ]] || return 1
             python3 - "$PROOF_DEADLINE" <<'PYTHON'
           import math,sys,time
           deadline=float(sys.argv[1])
@@ -183,16 +203,24 @@ jobs:
               -f state="$state" -f context="Authenticated AI review #$PR_NUMBER" -f description="$description" \
               -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null
           }
+          # Commit statuses cannot expire. A finite proof is live-only even
+          # if the first POST succeeds and every subsequent write is lost.
+          verify=false
+          if [[ "$RC" == 0 || "$RC" == 78 ]]; then
+            verify=true
+            if [[ "$PROOF_DEADLINE" != none ]]; then
+              state=pending; description='Finite review proof; live owner verification required'
+            fi
+          fi
           published=false
           for attempt in 1 2 3; do
-            if [[ "$state" == success ]] && ! proof_valid; then
-              state=failure; RC=1; description='Review evidence expired before publication; revalidate'
+            if [[ "$verify" == true ]] && ! proof_valid; then
+              verify=false; state=failure; RC=1; description='Review evidence expired before publication; revalidate'
             fi
             acknowledged=false
             if post_status; then acknowledged=true; published=true; fi
-            # A failed acknowledgement may still have written success remotely.
             # Recheck after every return, including the last failed attempt.
-            if [[ "$state" == success ]] && ! proof_valid; then
+            if [[ "$verify" == true ]] && ! proof_valid; then
               state=failure; RC=1; description='Review evidence expired during publication; revalidate'
               published=false
               for correction in 1 2 3; do

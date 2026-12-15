@@ -94,9 +94,13 @@ def pages(api, endpoint, key=None):
     raise ValueError("GitHub pagination limit reached; no approval verdict")
 
 
+def same_repository(value, repository):
+    return isinstance(value, str) and value.isascii() and value.lower() == repository.lower()
+
+
 def validate_policy(policy, repository):
     if (policy.get("schema") != 1 or policy.get("provider") != "github-coderabbit"
-            or policy.get("repository") != repository or policy.get("bot_id") != BOT_ID
+            or not same_repository(policy.get("repository"), repository) or policy.get("bot_id") != BOT_ID
             or policy.get("app_id") != APP_ID or policy.get("login") != LOGIN
             or policy.get("app_slug") != SLUG or policy.get("check_name") != "CodeRabbit"
             or not isinstance(policy.get("base_branches"), list) or not policy["base_branches"]
@@ -106,8 +110,8 @@ def validate_policy(policy, repository):
 
 def bind_pr(meta, repository, pr, head, base, base_branches):
     if (meta["base"]["ref"] not in base_branches or meta.get("number") != pr or meta.get("state") != "open" or meta["head"]["sha"] != head
-            or meta["base"]["sha"] != base or meta["base"]["repo"]["full_name"] != repository
-            or meta["head"]["repo"]["full_name"] != repository or meta["user"]["id"] == BOT_ID):
+            or meta["base"]["sha"] != base or not same_repository(meta["base"]["repo"]["full_name"], repository)
+            or not same_repository(meta["head"]["repo"]["full_name"], repository) or meta["user"]["id"] == BOT_ID):
         raise ValueError("PR is closed, moved, cross-repository, or not independent of CodeRabbit")
 
 
@@ -140,6 +144,11 @@ def decision_view(reviews, checks):
     return sorted(native),sorted(owned)
 
 
+def app_checks(checks):
+    return [c for c in checks if c.get("app", {}).get("id") == APP_ID
+             and c["app"].get("slug") == SLUG and c.get("name") == "CodeRabbit"]
+
+
 def native_decision(reviews, checks, head, pr, repository):
     native = [r for r in reviews if r.get("user", {}).get("id") == BOT_ID
               and r["user"].get("type") == "Bot" and r["user"].get("login") == LOGIN]
@@ -161,8 +170,7 @@ def native_decision(reviews, checks, head, pr, repository):
         return 1, "Latest CodeRabbit native decision is " + state
     if state != "APPROVED" or latest.get("commit_id") != head or not latest.get("submitted_at"):
         return 78, "Latest CodeRabbit review does not approve this exact head"
-    owned = [c for c in checks if c.get("app", {}).get("id") == APP_ID
-             and c["app"].get("slug") == SLUG and c.get("name") == "CodeRabbit"]
+    owned = app_checks(checks)
     if not owned:
         return 78, "No authenticated CodeRabbit App check for this head"
     if any(type(c.get("id")) is not int for c in owned):
@@ -175,7 +183,10 @@ def native_decision(reviews, checks, head, pr, repository):
                          for x in bound):
         raise ValueError("CodeRabbit App check is bound to another PR")
     expected_url = f"https://github.com/{repository}/pull/{pr}#pullrequestreview-{latest['id']}"
-    if latest.get("html_url") != expected_url:
+    # Only the owner and repository are case-insensitive.
+    match = re.fullmatch(r"https://github\.com/([^/]+/[^/]+)/pull/" + str(pr)
+                         + "#pullrequestreview-" + str(latest["id"]), latest.get("html_url") or "")
+    if not match or not same_repository(match[1], repository):
         raise ValueError("Native review repository/PR binding is inconsistent")
     return 0, expected_url
 
@@ -200,7 +211,8 @@ def independent_holds(meta, comments, repository, pr, head, base, *, deadlines=N
             continue
         if not isinstance(record,dict):
             continue
-        if any(record.get(k) != v for k,v in (("repository",repository),("pr",pr),("head",head))):
+        if (not same_repository(record.get("repository"), repository)
+                or record.get("pr") != pr or record.get("head") != head):
             continue
         # A same-PR/head authorized record cannot disappear merely because its
         # evidence payload is missing or has the wrong type. It is a partial hold.
@@ -208,21 +220,21 @@ def independent_holds(meta, comments, repository, pr, head, base, *, deadlines=N
         sources.append((str(comment.get("id")),evidence if isinstance(evidence,str) else "",record.get("base")==base))
     holds,expiries = [],[]
     for source,text,current_base in sources:
-        # Keep the prior field parser's removal of complete inline comments,
-        # without mistaking literal filenames for comment openers.
-        text = _BODY_TOKEN.sub(lambda m: m[0] if m[1] or not m[0].endswith("-->") else "", text)
+        # Match the covenant's visible sections, including literal paths.
+        lines = _visible_body(text.replace("\r\n", "\n").replace("\r", "\n")).split("\n")
         if source == "body":
-            matches = [m for m in re.finditer(r"^[^\S\r\n]*## (.*)$",text,re.M)
-                       if m.group(1).strip().casefold() == "risk and review evidence"]
+            matches = [i for i, line in enumerate(lines)
+                       if line.strip().casefold() == "## risk and review evidence"]
             if len(matches) > 1:
                 holds.append(source+": ambiguous independent review sections")
                 continue
             if not matches:
                 continue
-            following = re.search(r"^[^\S\r\n]*## ",text[matches[0].end():],re.M)
-            text = text[matches[0].end():matches[0].end()+following.start() if following else len(text)]
+            lines = lines[matches[0]+1:]
+            lines = lines[:next((i for i, line in enumerate(lines)
+                                if line.lstrip().startswith("## ")), len(lines))]
         fields = {}
-        for line in text.splitlines():
+        for line in lines:
             match = re.fullmatch(r"\s*-\s+([^:]+):\s*(.*?)\s*",line)
             if match:fields.setdefault(match[1].strip().casefold(),[]).append(match[2].strip())
         recorded = fields.get("reviewed head sha",[])
@@ -350,6 +362,7 @@ def guard(api, policy, repository, pr, head, base):
         return (1 if code == 1 else 78), result
     if code == 0:
         latest = max((r for r in current_reviews if r.get("user", {}).get("id") == BOT_ID), key=submission)
+        result["check_id"] = max(c["id"] for c in app_checks(current_checks))
         result["review_submitted_at"] = latest["submitted_at"]
     return code, result
 

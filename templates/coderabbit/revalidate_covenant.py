@@ -41,7 +41,7 @@ def live_census(api,repository,head,observed):
     complete=True
     for number in sorted(set(observed)):
         anchor=api.get(f"repos/{repository}/pulls/{number}")
-        if (anchor["number"]!=number or anchor["base"]["repo"]["full_name"]!=repository
+        if (anchor["number"]!=number or not review.same_repository(anchor["base"]["repo"]["full_name"], repository)
                 or anchor["state"] not in {"open","closed"}
                 or not re.fullmatch(r"[0-9a-f]{40}",anchor.get("head",{}).get("sha",""))):
             raise ValueError("Invalid observed PR anchor")
@@ -51,6 +51,23 @@ def live_census(api,repository,head,observed):
         elif number not in matches:
             complete=False
     return matches,complete
+
+def prior_pr_count(api, args, meta):
+    """Only feature branches are single-use. Never page a persistent release source."""
+    configured = json.loads(args.config.read_text())["repository"]
+    if not review.same_repository(configured["slug"], args.repository):
+        raise ValueError("Framework repository does not match the live repository")
+    if (meta["head"]["ref"] == configured["integration_branch"] and
+            meta["base"]["ref"] == configured["release_branch"]):
+        return 0
+    owner = args.repository.split("/")[0]
+    source = quote(owner + ":" + meta["head"]["ref"], safe="")
+    history = review.pages(api, f"repos/{args.repository}/pulls?state=all&head={source}")
+    review.unique(history, "number")
+    if not any(item["number"] == args.pr for item in history):
+        raise ValueError("Current PR missing from branch history")
+    return len(history) - 1
+
 
 def revalidate(api,args,*,run=subprocess.run,final_api_factory=None,clock=None,deadline=None):
     clock=clock or review.time.monotonic
@@ -81,12 +98,11 @@ def revalidate(api,args,*,run=subprocess.run,final_api_factory=None,clock=None,d
         code,result=review.guard(api,trust,args.repository,args.pr,args.head,args.base)
         args.outcomes.update(initial_attestation_rc=code)
         meta=api.get(f"repos/{args.repository}/pulls/{args.pr}")
+        review.bind_pr(meta,args.repository,args.pr,args.head,args.base,trust["base_branches"])
         with tempfile.TemporaryDirectory(prefix="covenant-revalidation-") as temp:
             args.validation_body=Path(temp)/"body.md";args.framework_policy=args.config
             review.validation_body(api,args,result,code)
-            owner=args.repository.split('/')[0]
-            earlier=review.pages(api,f"repos/{args.repository}/pulls?state=all&head="+quote(owner+":"+meta["head"]["ref"],safe=''))
-            prior=sum(item.get("number")!=args.pr for item in earlier)
+            prior = prior_pr_count(api, args, meta)
             command=[sys.executable,"-I",str(Path(__file__).with_name("check_git_governance.py")),
                      "--repo",args.repo,"--config",str(args.config),"--base-ref",meta["base"]["ref"],
                      "--head-ref",meta["head"]["ref"],"--base-sha",args.base,"--head-sha",args.head,
@@ -127,6 +143,10 @@ def revalidate(api,args,*,run=subprocess.run,final_api_factory=None,clock=None,d
     if args.pr not in matches or not initial_proof:
         return hold("Candidate census changed or is incomplete; fresh validation required",matches)
     if failure is not None:return 1
+    # Bind history to the refs actually checked. Read the PR last because
+    # either branch or commit can move while history is being paginated.
+    if prior_pr_count(final, args, meta) != prior:
+        raise ValueError("Branch history changed after full covenant validation")
     current=final.get(f"repos/{args.repository}/pulls/{args.pr}")
     if any(current[side]["ref"]!=meta[side]["ref"] for side in ("base","head")):
         raise ValueError("Live branch ref names changed; rerun full covenant validation")
@@ -134,14 +154,12 @@ def revalidate(api,args,*,run=subprocess.run,final_api_factory=None,clock=None,d
     if (final_result.get("scope_sha256")!=result.get("scope_sha256") or
             hashlib.sha256((current.get("body") or "").encode()).hexdigest()!=result.get("scope_sha256")):
         raise ValueError("Human scope changed during full covenant validation")
-    final_history=review.pages(final,f"repos/{args.repository}/pulls?state=all&head="+quote(owner+":"+current["head"]["ref"],safe=''))
-    review.unique(final_history,"number")
-    final_prior=sum(item.get("number")!=args.pr for item in final_history)
-    if final_prior!=prior:
-        configured=json.loads(args.config.read_text())["repository"]
-        release=(configured["integration_branch"],configured["release_branch"])
-        if (current["head"]["ref"],current["base"]["ref"])!=release:
-            raise ValueError("Branch history changed after full covenant validation")
+    # A fresh approval for the same head is not the proof projected into
+    # the checked body. Preserve pending and revoked outcomes separately.
+    if code == final_code == 0 and result != final_result:
+        reason = "Native approval evidence changed during full covenant validation"
+        args.outcomes.update(attestation_rc=1, attestation_reason=reason)
+        raise ValueError(reason)
     # Never extend the proof used for the checker while revalidating it.
     deadlines = [review.datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
                  for evidence in (result, final_result)

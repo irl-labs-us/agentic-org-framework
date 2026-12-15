@@ -4,6 +4,12 @@ on:
     types: [opened, synchronize, reopened, edited, ready_for_review, closed]
   issue_comment:
     types: [created, edited, deleted]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Refresh a pull request after a late App check
+        required: true
+        type: string
   check_run:
     types: [created, completed, rerequested]
   workflow_run:
@@ -32,6 +38,14 @@ jobs:
           repo=os.environ['GITHUB_REPOSITORY']
           with open(os.environ['GITHUB_EVENT_PATH']) as stream:
               event=json.load(stream)
+          # A refresh names a PR only. Never take a commit or verdict from the caller.
+          refresh = None
+          if os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch':
+              number = event['inputs']['pr']
+              if (os.environ['GITHUB_REF'] != 'refs/heads/' + event['repository']['default_branch']
+                      or not isinstance(number, str) or not re.fullmatch('[1-9][0-9]{0,14}', number)):
+                  raise SystemExit('Invalid refresh branch or PR')
+              refresh = int(number)
           marker='<!-- rolewise-governance-record:v1 -->\n'
           issue=event.get('issue',{}).get('pull_request')
           comment=event.get('comment',{})
@@ -68,12 +82,16 @@ jobs:
           def live(number):
               if type(number) is not int or number<=0:raise ValueError('Invalid event PR identity')
               meta=get('pulls/'+str(number))
-              if meta['number']!=number or meta['base']['repo']['full_name']!=repo:raise ValueError('Invalid live PR binding')
+              if meta['number'] != number or not re.fullmatch(re.escape(repo), meta['base']['repo']['full_name'], re.ASCII | re.I):
+                  raise ValueError('Invalid live PR binding')
               return meta
           failures=(ValueError,KeyError,TypeError,AttributeError,OSError,subprocess.SubprocessError)
           try:
               direct=event.get('pull_request')
-              if direct:
+              if refresh:
+                  numbers.add(refresh)
+                  head(live(refresh)['head']['sha'],refresh)
+              elif direct:
                   number=direct['number'];numbers.add(number)
                   head(direct['head']['sha'],number);head(event.get('before'),number)
                   meta=live(number);head(meta['head']['sha'],number)
@@ -205,7 +223,10 @@ jobs:
               if not isinstance(hints,list) or any(type(hint) is not int or hint<=0 for hint in hints):raise ValueError('Invalid observed anchors')
               for hint in sorted(set(hints)):
                   anchor=get('pulls/'+str(hint))
-                  if anchor['number']!=hint or anchor['base']['repo']['full_name']!=repo or anchor['state'] not in {'open','closed'} or not re.fullmatch('[0-9a-f]{40}',anchor.get('head',{}).get('sha','')):raise ValueError('Invalid live anchor')
+                  if (anchor['number'] != hint or anchor['state'] not in {'open', 'closed'}
+                          or not re.fullmatch(re.escape(repo), anchor['base']['repo']['full_name'], re.ASCII | re.I)
+                          or not re.fullmatch('[0-9a-f]{40}', anchor.get('head', {}).get('sha', ''))):
+                      raise ValueError('Invalid live anchor')
                   if anchor['state']!='open' or anchor['head']['sha']!=head:
                       matches=[number for number in matches if number!=hint]
                   elif hint not in matches:raise ValueError('Observed OPEN anchor omitted from census')
@@ -228,7 +249,9 @@ jobs:
           response=subprocess.run(['gh','api','--method','GET',f"repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{os.environ['PR_NUMBER']}"],check=True,capture_output=True,text=True,timeout=min(30,remaining))
           meta=json.loads(response.stdout)
           if meta['number']!=int(os.environ['PR_NUMBER']) or meta['state']!='open' or meta['head']['sha']!=os.environ['HEAD_SHA']:raise SystemExit('Superseded live candidate')
-          if meta['base']['repo']['full_name']!=os.environ['GITHUB_REPOSITORY'] or meta['head']['repo']['full_name']!=os.environ['GITHUB_REPOSITORY']:raise SystemExit('Owner-approved same-repository intake required')
+          slug = re.compile(re.escape(os.environ['GITHUB_REPOSITORY']), re.ASCII | re.I)
+          if not all(slug.fullmatch(meta[side]['repo']['full_name']) for side in ('base', 'head')):
+              raise SystemExit('Owner-approved same-repository intake required')
           base=meta['base']['sha']
           if not re.fullmatch('[0-9a-f]{40}',base) or meta['base']['ref'] not in json.loads(os.environ['TRUSTED_BASE_BRANCHES_JSON']):raise SystemExit('Untrusted covenant base')
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:out.write(f'base={base}\n')
@@ -305,7 +328,10 @@ jobs:
               if not isinstance(hints,list) or any(type(hint) is not int or hint<=0 for hint in hints):raise ValueError('Invalid observed anchors')
               for hint in sorted(set(hints)):
                   anchor=get('pulls/'+str(hint))
-                  if anchor['number']!=hint or anchor['base']['repo']['full_name']!=repo or anchor['state'] not in {'open','closed'} or not re.fullmatch('[0-9a-f]{40}',anchor.get('head',{}).get('sha','')):raise ValueError('Invalid live anchor')
+                  if (anchor['number'] != hint or anchor['state'] not in {'open', 'closed'}
+                          or not re.fullmatch(re.escape(repo), anchor['base']['repo']['full_name'], re.ASCII | re.I)
+                          or not re.fullmatch('[0-9a-f]{40}', anchor.get('head', {}).get('sha', ''))):
+                      raise ValueError('Invalid live anchor')
                   if anchor['state']!='open' or anchor['head']['sha']!=head:
                       matches=[number for number in matches if number!=hint]
                   elif hint not in matches:raise ValueError('Observed OPEN anchor omitted from census')
@@ -350,16 +376,20 @@ jobs:
           }
           publish() {
             local context="$1" state="$2" attempt ack
+            local description="Full covenant $state; fresh owner verification required"
+            if [[ "$verify" == true && "$PROOF_DEADLINE" != none ]]; then
+              description='Finite review proof; live owner verification required'
+              state=pending
+            fi
             for attempt in 1 2 3; do
               if [[ "$verify" == true ]] && ! proof_valid; then expired=true; return 1; fi
               ack=false
               if timeout 15s gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
                 -f state="$state" -f context="$context" \
-                -f description="Full covenant $state; fresh owner verification required" \
+                -f description="$description" \
                 -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null; then
                 ack=true
               fi
-              # A failed or lost response can still leave a success remotely.
               if [[ "$verify" == true ]] && ! proof_valid; then expired=true; return 1; fi
               if [[ "$ack" == true ]]; then return 0; fi
               if [[ "$attempt" != 3 ]]; then sleep "$attempt"; fi
@@ -367,7 +397,14 @@ jobs:
             return 1
           }
           verify=false
-          if [[ "$RC" == 0 || "$RC" == 78 ]]; then verify=true; fi
+          # Commit statuses cannot expire. A finite proof is live-only even
+          # if the first POST succeeds and every subsequent write is lost.
+          if [[ "$RC" == 0 || "$RC" == 78 ]]; then
+            verify=true
+            if [[ -n "$PROOF_DEADLINE" && "$PROOF_DEADLINE" != none ]]; then
+              echo 'Finite review proof; live owner verification required'
+            fi
+          fi
           failed=false
           expired=false
           for context in "Git operations covenant" "Independent review"; do

@@ -11,7 +11,7 @@ TOKEN = "'__TRUSTED_BASE_BRANCHES_JSON__'"
 
 
 def preview(config):
-    """Read only repository bindings and operator mode, independent of optional modules."""
+    """Read repository bindings and resolve the operator mode from its profile default."""
     repo = config["repository"]
     slug = repo["slug"]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+", slug):
@@ -23,7 +23,12 @@ def preview(config):
         if not isinstance(branch, str) or not branch or branch.startswith("-"):
             raise ValueError("Missing or invalid branch")
         subprocess.run(["git", "check-ref-format", "refs/heads/" + branch], check=True)
-    mode = config["git_governance"]["operator_mode"]
+    mode = config["git_governance"].get("operator_mode")
+    if mode is None:
+        profile = config.get("profile")
+        if profile not in {"lightweight", "solo", "multi"}:
+            raise ValueError("Expected a configured framework profile")
+        mode = "multi-human" if profile == "multi" else "single-human"
     if mode not in {"single-human", "small-team", "multi-human"}:
         raise ValueError("Unknown operator mode")
     policy = json.loads((SOURCE / "review-attestation-trust.json").read_text())
