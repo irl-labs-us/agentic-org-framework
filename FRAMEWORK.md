@@ -159,7 +159,7 @@ All delegated agents, evaluators, retries, fallbacks, and rescues draw from the 
 
 At most **two materially distinct remediation attempts** are permitted against the same blocker under one authorization. A retry that varies syntax, parameters, or surface details without changing the underlying causal hypothesis is the *same* attempt, not a new one. After a second failed attempt: stop, preserve all evidence, and produce an escalation packet (template in Part V) before anyone — including a replacement agent, a human, or an external model — may try again. Reauthorization requires the accountable owner and the Strategy & Portfolio Lead; a material increase or portfolio tradeoff requires the CEO.
 
-Engineering assignments also stop after at most two correction rounds across all findings (§III.8). A recurring cause requires immediate escalation and architectural reassessment. Apply whichever stop comes first.
+Engineering assignments also stop after at most two correction rounds across all findings (§III.8). If a cause recurs, pause immediately for architectural reassessment. Apply whichever stop comes first.
 
 This is the rule whose *absence* let RoleWise's memory program run five corrective rounds with no forced stop and no preserved attempt ledger.
 
@@ -352,7 +352,8 @@ When repository work can overlap, "which branch is safe to build on" becomes a l
 
 - Before coding a complex or high-risk change, get an independent design review. Challenge a failure sequence and rollback. Before external review, require independent testing of the integrated revision, including failures and interactions across components.
 - Before correcting a finding, identify its root cause and a test that distinguishes it from alternatives. One correction round groups fixes responding to a review or test result and ends with revalidation. Initial implementation and review are outside that count. Splitting work, changing agents or opening new PRs cannot reset it.
-- Allow at most two correction rounds per assignment. Stop at the earliest limit, including the separate two-attempt rule per blocker and stricter local or budget stops. If a cause recurs at any time or findings persist after round two, stop immediately for escalation and architectural reassessment. Preserve evidence and report risks, causes, alternatives and estimated effort. Require explicit owner and Strategy Lead reauthorization. Keep all release gates in force.
+- Allow at most two correction rounds per assignment. Stop at the earliest limit, including the separate two-attempt rule per blocker and stricter local or budget stops. If a cause recurs, pause immediately for architectural reassessment. Record the revised approach before resuming within the remaining limits.
+- If findings persist after round two, stop and escalate. Preserve evidence and report risks, causes, alternatives and estimated effort. Require explicit owner and Strategy Lead reauthorization before further corrections. Keep all release gates in force.
 - In the existing mission, case or PR, record rounds, revisions, repeated causes, comparable review coverage and active correction time separately from waiting. Mark unknowns.
 
 #### Shared fixes and review boundaries
@@ -885,7 +886,7 @@ Each case names exactly one writer and the exact scope they own; everyone else i
 
 Before each attempt: record the hypothesis, predicted evidence, exact writer scope, and the test/gate that would confirm or falsify it. A retry that changes syntax/parameters/prompts without changing the causal hypothesis is *the same attempt*. After the second failed attempt: stop all remediation, preserve the branch and failing evidence, set status to `blocked`/`needs_coordination`, and produce the escalation packet (Appendix B). No QA failure or unmet acceptance criterion, by itself, grants a third attempt or more budget. A human, new agent, or external model may investigate only after explicit accountable-owner + Strategy Lead authorization — and that intervention and its cost must be attributed and preserved, not lost, which is the specific traceability gap the postmortem flagged.
 
-Also apply §III.8. If the cause recurs or findings persist after two correction rounds on the assignment, escalate before further corrections, even when individual blockers have attempts left.
+Also apply §III.8. If a cause recurs, pause immediately for architectural reassessment. If findings persist after two correction rounds on the assignment, escalate before further corrections, even when individual blockers have attempts left.
 
 ### V.6 Evidence and privacy
 

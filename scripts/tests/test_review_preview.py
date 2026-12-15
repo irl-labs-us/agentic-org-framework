@@ -128,6 +128,68 @@ def test_every_manifest_refresh_preserves_human_scope_and_block(ending):
         assert verifier.independent_holds({"body": updated}, [], "example/project", 7, head, "b"*40)[0]
 
 
+
+@pytest.fixture(params=["sync_pr_manifest", "create_release_pr", "governance_preflight", "refresh_pr_review"])
+def writer(request):
+    import importlib
+    tool = importlib.import_module(request.param)
+    if request.param == "create_release_pr":
+        return tool.replace_body_section, tool.ReleasePreparationError
+    return tool.replace_section, getattr(tool, "SyncError", ValueError)
+
+
+MANIFEST = "Changed-file manifest"
+SCOPE = "## Authorized scope\n- Scope reference: task\n- Approved path: `new`"
+VETO = f"## Risk and review evidence\n- Reviewed head SHA: {HEAD}\n- Decision: block"
+
+
+def assert_block(body):
+    import check_git_governance as checker
+    assert checker._field_lines(body, "Risk and review evidence")["decision"] == ["block"]
+    assert verifier.independent_holds({"body": body}, [], REPO, 7, HEAD, BASE)[0] == [
+        "body: independent review hold"]
+
+
+@pytest.mark.parametrize("literal", ["`<!--`", "``a`<!--b``"])
+def test_literal_comment_in_prose_does_not_hide_review(literal):
+    assert_block(f"## Outcome\nHandle literal {literal} in paths.\n\n" + VETO)
+
+
+@pytest.mark.parametrize("separator", ["\n", "\r", "\r\n"])
+@pytest.mark.parametrize("prefix", ["", "\u00a0", "\u2028"])
+def test_every_writer_preserves_non_target_sections(writer, prefix, separator):
+    import check_git_governance as checker
+    replace, _ = writer
+    suffix = prefix + SCOPE + "\n" + prefix + VETO
+    body = ("## Changed-file manifest\n- `old`\n\nNote: preserve literal `<!--` markers.\n\n"
+            + suffix.replace("\n", separator))
+    updated = replace(body, MANIFEST, "- `new`")
+    assert checker._normalized_body(updated).endswith(suffix)
+    assert checker.declared_manifest(updated) == {"new"}
+    assert checker.declared_authorized_scope(updated) == ("new",)
+    assert_block(updated)
+    assert replace(updated, MANIFEST, "- `new`") == updated
+
+
+@pytest.mark.parametrize("prefix", ["\u00a0", "\u2028"])
+def test_inline_separator_is_not_a_heading_but_leading_whitespace_is(writer, prefix):
+    replace, _ = writer
+    body = "## Changed-file manifest\n- `old`\u2028## Not a heading\n" + prefix + VETO
+    updated = replace(body, MANIFEST, "- `new`")
+    assert "Not a heading" not in updated
+    assert updated.endswith(prefix + VETO)
+    assert_block(updated)
+
+
+@pytest.mark.parametrize("ambiguity", ["<!-- unfinished", "\u00a0## Changed-file manifest"])
+def test_ambiguous_edit_does_not_replace_sections(writer, ambiguity):
+    replace, error = writer
+    body = "## Changed-file manifest\n- `old`\n" + ambiguity + "\n" + VETO
+    with pytest.raises(error):
+        replace(body, MANIFEST, "- `new`")
+    assert verifier.independent_holds({"body": body}, [], REPO, 7, HEAD, BASE)[0]
+
+
 class GitHub:
     def __init__(self):
         base = dict(sha=BASE, ref=TARGET, repo=dict(full_name=REPO))
@@ -406,3 +468,30 @@ def test_current_head_veto_cannot_disappear_by_changing_base(api):
 def test_next_newer_check_with_failed_result_revokes_success(api):
     api.checks.append(dict(api.checks[0], id=21, conclusion="failure"))
     assert api.verify()[0] == 78
+
+
+def parser_copies():
+    """Standalone scripts run without imports from the candidate checkout."""
+    begin = b"# BEGIN shared PR section parser\n"
+    end = b"# END shared PR section parser\n"
+
+    def extract(data):
+        assert data.count(begin) == data.count(end) == 1
+        return data[data.index(begin):data.index(end) + len(end)]
+
+    canonical = extract((SCRIPTS / "check_git_governance.py").read_bytes())
+    for path in (SCRIPTS / "governance_preflight.py", SCRIPTS / "refresh_pr_review.py",
+                 SOURCE / "verify_review_attestation.py"):
+        data = path.read_bytes()
+        yield path, data, data.replace(extract(data), canonical)
+
+
+def test_embedded_parsers_match_checker_byte_for_byte():
+    for path, actual, expected in parser_copies():
+        assert actual == expected, f"{path}: run python scripts/tests/test_review_preview.py --sync-parser"
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--sync-parser"]:
+    for path, actual, expected in parser_copies():
+        if actual != expected:
+            path.write_bytes(expected)

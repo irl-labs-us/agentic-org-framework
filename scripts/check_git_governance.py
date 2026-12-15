@@ -102,45 +102,64 @@ def normalized_branch(ref: str) -> str:
 ATTRIBUTION_FOOTER = re.compile(r"\U0001F916 Generated with \[[^\]\n]+\]\([^)\s]+\)")
 
 
+_BodyError = GovernanceError
+
+
+# BEGIN shared PR section parser
+# Edit check_git_governance.py, then run python scripts/tests/test_review_preview.py --sync-parser.
 def _normalized_body(text: str) -> str:
-    # Split only on real newlines. str.splitlines() also splits on U+2028,
-    # form feed and similar characters that GitHub renders inline, so a field
-    # hidden behind one would be parsed but never shown to a reader.
+    # GitHub renders other splitlines() separators inline.
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
-# Match a literal path before its delimiters can start an HTML comment.
-# Real comments consume all their contents, including apparent path rows.
-_BODY_TOKEN = re.compile(
-    r"(^[ \t]*-[ \t]+(?:Approved path:[ \t]+)?`[^`\r\n]+`)|<!--.*?(?:-->|\Z)",
-    re.I | re.M | re.S,
-)
+# Same-line inline code uses matching runs of backticks. Consume it before
+# looking for comments, including in ordinary prose and literal manifest paths.
+_BODY_TOKEN = re.compile(r"(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)|<!--")
 
 
 def visible_sections(body: str) -> str:
-    return _BODY_TOKEN.sub(lambda m: m[0] if m[1] else re.sub(r"[^\n]", " ", m[0]), body)
+    """Mask real comments without moving any heading or newline."""
+    pieces = []
+    start = cursor = 0
+    while token := _BODY_TOKEN.search(body, cursor):
+        cursor = token.end()
+        if token[1]:
+            continue
+        close = body.find("-->", cursor)
+        if close < 0 or body.find("<!--", cursor, close) >= 0:
+            raise _BodyError("ambiguous or unclosed HTML comment in pull-request body")
+        cursor = close + 3
+        pieces.append(body[start:token.start()])
+        pieces.append(re.sub(r"[^\n]", " ", body[token.start():cursor]))
+        start = cursor
+    pieces.append(body[start:])
+    return "".join(pieces)
 
 
-def _section(body: str, heading: str) -> tuple[str, int, int]:
-    """Visible text and cut points in a newline-normalized body, preserving offsets."""
+def _section(body: str, heading: str, *, required=True):
+    """Return visible text and edit offsets in the newline-normalized body."""
     visible = visible_sections(body)
     headings = list(re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M))
     matches = [i for i, row in enumerate(headings)
                if row[0].strip().casefold() == f"## {heading}".casefold()]
     if not matches:
-        raise GovernanceError(f"pull-request body is missing '## {heading}'")
+        if required:
+            raise _BodyError(f"pull-request body is missing '## {heading}'")
+        return None
     if len(matches) != 1:
-        raise GovernanceError(f"duplicate section: {heading}")
+        raise _BodyError(f"duplicate section: {heading}")
     index = matches[0]
     row = headings[index]
-    # A multiline comment can start after the current heading or end right
-    # before the next one. Never cut through the middle of either comment.
+    # Cut before any trailing comment. Preserve the next heading's indentation
+    # without leaving a dangling comment closure in front of it.
     start = row.start() + len(row[0].rstrip())
     end = len(body)
     if index + 1 < len(headings):
         following = headings[index + 1]
-        end = visible.index("## ", following.start(), following.end())
+        marker = visible.index("## ", following.start(), following.end())
+        end = following.start() + len(body[following.start():marker].rstrip())
     return visible, start, end
+# END shared PR section parser
 
 
 def body_section(body: str, heading: str) -> list[str]:

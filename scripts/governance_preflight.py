@@ -176,38 +176,73 @@ def diff_files(repo: Path, base_sha: str, head_sha: str) -> list[str]:
     return sorted(line for line in output.splitlines() if line)
 
 
-# Match a literal path before its delimiters can start an HTML comment.
-# Real comments consume all their contents, including apparent path rows.
-_BODY_TOKEN = re.compile(
-    r"(^[ \t]*-[ \t]+(?:Approved path:[ \t]+)?`[^`\r\n]+`)|<!--.*?(?:-->|\Z)",
-    re.I | re.M | re.S,
-)
+_BodyError = ValueError
+
+
+# BEGIN shared PR section parser
+# Edit check_git_governance.py, then run python scripts/tests/test_review_preview.py --sync-parser.
+def _normalized_body(text: str) -> str:
+    # GitHub renders other splitlines() separators inline.
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+# Same-line inline code uses matching runs of backticks. Consume it before
+# looking for comments, including in ordinary prose and literal manifest paths.
+_BODY_TOKEN = re.compile(r"(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)|<!--")
 
 
 def visible_sections(body: str) -> str:
-    return _BODY_TOKEN.sub(lambda m: m[0] if m[1] else re.sub(r"[^\n]", " ", m[0]), body)
+    """Mask real comments without moving any heading or newline."""
+    pieces = []
+    start = cursor = 0
+    while token := _BODY_TOKEN.search(body, cursor):
+        cursor = token.end()
+        if token[1]:
+            continue
+        close = body.find("-->", cursor)
+        if close < 0 or body.find("<!--", cursor, close) >= 0:
+            raise _BodyError("ambiguous or unclosed HTML comment in pull-request body")
+        cursor = close + 3
+        pieces.append(body[start:token.start()])
+        pieces.append(re.sub(r"[^\n]", " ", body[token.start():cursor]))
+        start = cursor
+    pieces.append(body[start:])
+    return "".join(pieces)
+
+
+def _section(body: str, heading: str, *, required=True):
+    """Return visible text and edit offsets in the newline-normalized body."""
+    visible = visible_sections(body)
+    headings = list(re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M))
+    matches = [i for i, row in enumerate(headings)
+               if row[0].strip().casefold() == f"## {heading}".casefold()]
+    if not matches:
+        if required:
+            raise _BodyError(f"pull-request body is missing '## {heading}'")
+        return None
+    if len(matches) != 1:
+        raise _BodyError(f"duplicate section: {heading}")
+    index = matches[0]
+    row = headings[index]
+    # Cut before any trailing comment. Preserve the next heading's indentation
+    # without leaving a dangling comment closure in front of it.
+    start = row.start() + len(row[0].rstrip())
+    end = len(body)
+    if index + 1 < len(headings):
+        following = headings[index + 1]
+        marker = visible.index("## ", following.start(), following.end())
+        end = following.start() + len(body[following.start():marker].rstrip())
+    return visible, start, end
+# END shared PR section parser
 
 
 def replace_section(body: str, title: str, content: str) -> str:
-    """Same rewrite the review publisher (refresh_pr_review.py) applies after a push."""
-    # Preserve offsets and CRLF while making lone CR a heading boundary.
-    body = re.sub(r"\r(?!\n)", "\n", body)
-    visible = visible_sections(body)
-    boundary = re.compile(r"^[ \t]*## " + re.escape(title) + r"[ \t]*\r?$", re.M | re.I)
-    headings = list(boundary.finditer(visible))
-    if len(headings) > 1:
-        return body  # the checker reports the ambiguity itself
-    if not headings:
+    body = _normalized_body(body)
+    section = _section(body, title, required=False)
+    if section is None:
         return body.rstrip() + f"\n\n## {title}\n\n{content}\n"
-    after = headings[0].end()
-    following = re.search(r"^[ \t]*## ", visible[after:], re.M)
-    end = after + following.start() if following else len(body)
-    # Comments can start on the target heading or end just before the
-    # next heading. Cut at visible tokens, never halfway through a comment.
-    after = headings[0].start() + len(headings[0].group().rstrip())
-    if following:
-        end = visible.index("## ", end)
-    return body[:after] + "\n\n" + content + "\n\n" + body[end:]
+    _, start, end = section
+    return body[:start] + "\n\n" + content.strip("\n") + "\n\n" + body[end:]
 
 
 def manifest(files: list[str]) -> str:
@@ -315,7 +350,10 @@ def check_push(repo: Path, config: dict, github: GitHub, branch: str, head_sha: 
         base_ref = pr["baseRefName"]
         base_sha = remote_sha(repo, remote, base_ref)
         files = diff_files(repo, base_sha, head_sha)
-        body = replace_section(pr.get("body") or "", "Changed-file manifest", manifest(files))
+        try:
+            body = replace_section(pr.get("body") or "", "Changed-file manifest", manifest(files))
+        except _BodyError as exc:
+            return f"Cannot safely refresh the PR manifest: {exc}"
         verdict, output = run_checker(
             repo, base_ref=base_ref, head_ref=branch, base_sha=base_sha, head_sha=head_sha,
             body=body, prior_prs=github.prior_prs(branch, pr.get("number")),

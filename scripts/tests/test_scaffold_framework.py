@@ -73,7 +73,10 @@ def test_engineering_review_is_required_for_every_installation(tmp_path, profile
     skill = (SOURCE / "skills/agentic-org-git/SKILL.md").read_text(encoding="utf-8")
     assert standard in skill
     for phrase in ("independent design review", "root cause", "independent testing",
-                   "architectural reassessment", "active correction time", "earliest limit"):
+                   "If a cause recurs, pause immediately for architectural reassessment.",
+                   "If findings persist after round two, stop and escalate.",
+                   "explicit owner and Strategy Lead reauthorization",
+                   "active correction time", "earliest limit"):
         assert phrase in standard
     if mode == "single-human":
         assert not (tmp_path / "docs/coordination/GIT_WORK_REGISTRY.md").exists()
