@@ -354,7 +354,7 @@ For work that crosses a wait, bind the initial owner, revision and operation to 
 
 Before declaring a revision ready, record the reviewed base and head, review coverage, excluded files and unresolved observations from threads, summaries and continuation comments. Request one full review on each frozen release candidate when authorized and included in the budget. Stop and triage new findings before another correction round. Compare rework using equivalent coverage, repeated causes, corrective revisions and active effort. Report waiting time separately. Keep approval, authority to install trust and permission to deploy as separate decisions.
 
-See the optional authenticated review instructions in `templates/coderabbit/README.md` for an offline preview. No integration is enabled by default.
+See the [optional authenticated review instructions](templates/coderabbit/README.md) for an offline preview. No integration is enabled by default.
 
 **Choose repository operator mode and agent sessions independently from agent profile.** Agent profile describes the organization of work. Operator mode describes the number of humans who can authorize or perform integration. Agent sessions describe how many agent sessions each of those humans runs at once. One human directing many agent sessions remains `single-human`; agents do not become independent grantors of human authority merely because they run concurrently.
 

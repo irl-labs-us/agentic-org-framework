@@ -3,7 +3,7 @@ name: agentic-org-git
 description: "Agentic Organization Framework §III.8: Git and integration discipline by operator mode. Use when branching, committing, opening or updating a pull request, resolving overlap between agent sessions, or merging."
 ---
 
-<!-- Generated from FRAMEWORK.md (b90123a269f4) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (004ad89bd7ce) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.8 Git and integration discipline (the single-writer rule, instantiated at repository scale)
 
@@ -17,7 +17,7 @@ For work that crosses a wait, bind the initial owner, revision and operation to 
 
 Before declaring a revision ready, record the reviewed base and head, review coverage, excluded files and unresolved observations from threads, summaries and continuation comments. Request one full review on each frozen release candidate when authorized and included in the budget. Stop and triage new findings before another correction round. Compare rework using equivalent coverage, repeated causes, corrective revisions and active effort. Report waiting time separately. Keep approval, authority to install trust and permission to deploy as separate decisions.
 
-See the optional authenticated review instructions in `templates/coderabbit/README.md` for an offline preview. No integration is enabled by default.
+See the [optional authenticated review instructions](https://github.com/irl-labs-us/agentic-org-framework/blob/main/templates/coderabbit/README.md) for an offline preview. No integration is enabled by default.
 
 **Choose repository operator mode and agent sessions independently from agent profile.** Agent profile describes the organization of work. Operator mode describes the number of humans who can authorize or perform integration. Agent sessions describe how many agent sessions each of those humans runs at once. One human directing many agent sessions remains `single-human`; agents do not become independent grantors of human authority merely because they run concurrently.
 

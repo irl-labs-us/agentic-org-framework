@@ -102,11 +102,11 @@ def normalized_branch(ref: str) -> str:
 ATTRIBUTION_FOOTER = re.compile(r"\U0001F916 Generated with \[[^\]\n]+\]\([^)\s]+\)")
 
 
-def _lines(text: str) -> list[str]:
+def _normalized_body(text: str) -> str:
     # Split only on real newlines. str.splitlines() also splits on U+2028,
     # form feed and similar characters that GitHub renders inline, so a field
     # hidden behind one would be parsed but never shown to a reader.
-    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 # Match a literal path before its delimiters can start an HTML comment.
@@ -122,7 +122,8 @@ def visible_sections(body: str) -> str:
 
 
 def body_section(body: str, heading: str) -> list[str]:
-    lines = _lines(visible_sections(body))
+    # Normalize before matching line-anchored literal paths and comments.
+    lines = visible_sections(_normalized_body(body)).split("\n")
     if sum(line.strip().casefold() == f"## {heading}".casefold() for line in lines) > 1:
         raise GovernanceError(f"duplicate section: {heading}")
     start = None
