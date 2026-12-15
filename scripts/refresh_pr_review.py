@@ -27,6 +27,8 @@ def visible_sections(body: str) -> str:
 
 
 def replace_section(body, title, content):
+    # Preserve offsets and CRLF while making lone CR a heading boundary.
+    body = re.sub(r"\r(?!\n)", "\n", body)
     visible = visible_sections(body)
     boundary = re.compile(r"^[ \t]*## " + re.escape(title) + r"[ \t]*\r?$", re.M | re.I)
     headings = list(boundary.finditer(visible))

@@ -42,6 +42,8 @@ def _visible_body(body: str) -> str:
 def replace_section(body, title, content):
     # Mask comments without changing offsets: select live headings, preserve
     # the original text outside the replaced section (including examples).
+    # Preserve offsets and CRLF while making lone CR a heading boundary.
+    body = re.sub(r"\r(?!\n)", "\n", body)
     visible = _visible_body(body)
     all_headings=list(re.finditer(r"^[^\S\r\n]*## (.*)$",visible,re.M))
     headings=[m for m in all_headings if m.group(1).strip().casefold()==title.strip().casefold()]
@@ -200,6 +202,7 @@ def independent_holds(meta, comments, repository, pr, head, base, *, deadlines=N
             continue
         text = comment.get("body") or ""
         marker = "<!-- rolewise-governance-record:v1 -->\n"
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
         if not text.startswith(marker):
             continue
         payload=text[len(marker):]
