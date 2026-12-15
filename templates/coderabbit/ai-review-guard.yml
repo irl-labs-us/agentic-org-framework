@@ -185,7 +185,9 @@ jobs:
           HEAD_SHA: ${{ steps.metadata.outputs.head }}
         run: |
           case "$RC" in
-            0) state=success; description='Native CodeRabbit approval verified; human merge decision required' ;;
+            # This context follows the head. A base-only advance need not
+            # wake this workflow. Only the live verifier can approve the pair.
+            0) state=pending; description='Advisory only. Run the live verifier for the current base and head' ;;
             78) state=pending; description='Awaiting exact-head approval or human bootstrap' ;;
             *) state=failure; description='Approval lookup failed or approval revoked' ;;
           esac

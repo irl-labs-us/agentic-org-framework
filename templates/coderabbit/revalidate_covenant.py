@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only full covenant verdict for the sole canonical head-status publisher."""
+"""Verify the live covenant immediately before an owner decision.
+
+Run the trusted base copy with its configuration, trust policy and checker.
+Hosted status is advisory. Only exit 0 verifies this exact PR and revision.
+"""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -14,6 +18,7 @@ from urllib.parse import quote
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import verify_review_attestation as review
 from check_git_governance import GovernanceError
+from framework_config import load_framework_config
 
 ERRORS=(GovernanceError,ValueError,KeyError,TypeError,AttributeError,OSError,subprocess.SubprocessError)
 
@@ -54,11 +59,11 @@ def live_census(api,repository,head,observed):
 
 def prior_pr_count(api, args, meta):
     """Only feature branches are single-use. Never page a persistent release source."""
-    configured = json.loads(args.config.read_text())["repository"]
-    if not review.same_repository(configured["slug"], args.repository):
+    configured = load_framework_config(path=args.config, required=True).repository
+    if not review.same_repository(configured.slug, args.repository):
         raise ValueError("Framework repository does not match the live repository")
-    if (meta["head"]["ref"] == configured["integration_branch"] and
-            meta["base"]["ref"] == configured["release_branch"]):
+    if (meta["head"]["ref"] == configured.integration_branch and
+            meta["base"]["ref"] == configured.release_branch):
         return 0
     owner = args.repository.split("/")[0]
     source = quote(owner + ":" + meta["head"]["ref"], safe="")
@@ -124,33 +129,43 @@ def revalidate(api,args,*,run=subprocess.run,final_api_factory=None,clock=None,d
     final_code=1;final_result={}
     if failure is None:
         try:
+            # Finish potentially slow history pagination before sampling live
+            # vetoes, approvals and head ownership. Even a timeout must leave
+            # the separate census reserve intact.
             attestation=final_client(30,reserve=45)
+            if prior_pr_count(attestation, args, meta) != prior:
+                raise ValueError("Branch history changed after full covenant validation")
             final_code,final_result=review.guard(attestation,trust,args.repository,args.pr,args.head,args.base)
+            if clock() >= final_end - 45:
+                raise subprocess.TimeoutExpired("final attestation", 30)
             args.outcomes.update(attestation_rc=final_code,attestation_reason=final_result.get("reason"))
         except ERRORS as exc:
             failure=exc;args.outcomes["error"]=type(exc).__name__
     try:
         final = final_client(75)
         matches, complete = live_census(final, args.repository, args.head, observed)
+        args.outcomes["shared_head_prs"]=matches
+        if not complete:return hold("Observed OPEN anchor omitted from final census",matches)
+        if len(matches)>1:return hold("Multiple open PRs share this SHA",matches)
+        if args.pr not in matches or not initial_proof:
+            return hold("Candidate census changed or is incomplete; fresh validation required",matches)
+        # A commit status is shared across PRs. A failed proof must not
+        # publish against a closed or replaced owner of this commit either.
+        current = final.get(f"repos/{args.repository}/pulls/{args.pr}")
+        if (current["state"] != "open" or type(current["number"]) is not int or current["number"] != args.pr
+                or current["head"]["sha"] != args.head
+                or not review.same_repository(current["base"]["repo"]["full_name"], args.repository)
+                or not review.same_repository(current["head"]["repo"]["full_name"], args.repository)):
+            return hold("Candidate no longer owns this commit", matches)
         if clock() >= final_end:
             raise subprocess.TimeoutExpired("final census", 75)
     except ERRORS as exc:
         args.outcomes["census_error"] = type(exc).__name__
         return hold("Final census incomplete; fresh validation required", [])
-    args.outcomes["shared_head_prs"]=matches
-    if not complete:return hold("Observed OPEN anchor omitted from final census",matches)
-    if len(matches)>1:return hold("Multiple open PRs share this SHA",matches)
-    if args.pr not in matches or not initial_proof:
-        return hold("Candidate census changed or is incomplete; fresh validation required",matches)
+    review.bind_pr(current,args.repository,args.pr,args.head,args.base,trust["base_branches"])
     if failure is not None:return 1
-    # Bind history to the refs actually checked. Read the PR last because
-    # either branch or commit can move while history is being paginated.
-    if prior_pr_count(final, args, meta) != prior:
-        raise ValueError("Branch history changed after full covenant validation")
-    current=final.get(f"repos/{args.repository}/pulls/{args.pr}")
     if any(current[side]["ref"]!=meta[side]["ref"] for side in ("base","head")):
         raise ValueError("Live branch ref names changed; rerun full covenant validation")
-    review.bind_pr(current,args.repository,args.pr,args.head,args.base,trust["base_branches"])
     if (final_result.get("scope_sha256")!=result.get("scope_sha256") or
             hashlib.sha256((current.get("body") or "").encode()).hexdigest()!=result.get("scope_sha256")):
         raise ValueError("Human scope changed during full covenant validation")
@@ -187,11 +202,29 @@ def main():
     except ERRORS as exc:
         args.outcomes["error"]=type(exc).__name__
         print("Full covenant revalidation failed closed",file=sys.stderr)
-    if args.proof_output and code in {0, 78}:
+    verdict = dict(args.outcomes, overall_rc=code, repository=args.repository,
+                   pr=args.pr, head=args.head, base=args.base,
+                   authority="Live covenant only. Hosted status is advisory. Owner decides.")
+    payload = json.dumps(verdict, sort_keys=True)
+    if code in {0, 78}:
         deadline = args.outcomes["proof_deadline"]
-        with args.proof_output.open("a") as output:
-            output.write(f"proof_deadline={deadline if deadline is not None else 'none'}\n")
-    print(json.dumps(dict(args.outcomes,overall_rc=code),sort_keys=True))
+
+        def expired():
+            return ((deadline is not None and review.time.time() >= deadline)
+                    or (args.worker_deadline is not None and review.time.monotonic() >= args.worker_deadline))
+
+        # Encoding and flushing the worker output can both outlive the proof.
+        # The output carries only the absolute deadline, never an approval.
+        already_expired = expired()
+        if args.proof_output and not already_expired:
+            with args.proof_output.open("a") as output:
+                output.write(f"proof_deadline={deadline if deadline is not None else 'none'}\n")
+        if already_expired or expired():
+            code = 1
+            verdict.update(overall_rc=code, attestation_rc=code,
+                           attestation_reason="Proof expired before covenant publication")
+            payload = json.dumps(verdict, sort_keys=True)
+    print(payload)
     return code
 
 if __name__=="__main__":raise SystemExit(main())
