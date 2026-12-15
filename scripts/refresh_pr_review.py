@@ -37,6 +37,11 @@ def replace_section(body, title, content):
     after = headings[0].end()
     following = re.search(r"^[ \t]*## ", visible[after:], re.M)
     end = after + following.start() if following else len(body)
+    # Comments can start on the target heading or end just before the
+    # next heading. Cut at visible tokens, never halfway through a comment.
+    after = headings[0].start() + len(headings[0].group().rstrip())
+    if following:
+        end = visible.index("## ", end)
     return body[:after] + "\n\n" + content + "\n\n" + body[end:]
 
 

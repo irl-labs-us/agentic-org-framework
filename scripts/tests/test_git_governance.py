@@ -341,3 +341,18 @@ def test_visible_section_offsets_match_standalone_tools():
         updated = tool.replace_section(source, "Authorized scope", "new scope")
         assert updated.startswith("<!--\n## Authorized scope\n-->\n")
         assert updated.endswith("new scope\n\n## Outcome\nDone")
+
+
+@pytest.mark.parametrize("opening,closing", [
+    (" <!-- note\n-->", ""), ("", "<!-- note\n--> "),
+    (" <!-- first\n-->", "<!-- second\n--> "),
+])
+def test_refresh_does_not_split_multiline_comments(opening, closing):
+    import governance_preflight as preflight
+    import refresh_pr_review as publisher
+    old = f"## Changed-file manifest{opening}\n- `old`\n{closing}## Authorized scope\n- Scope reference: S\n- Approved path: `new`"
+    for tool in (preflight, publisher):
+        updated = tool.replace_section(old, "Changed-file manifest", "- `new`")
+        assert governance.declared_manifest(updated) == {"new"}
+        assert governance.declared_authorized_scope(updated) == ("new",)
+        assert updated.count("<!--") == updated.count("-->")
