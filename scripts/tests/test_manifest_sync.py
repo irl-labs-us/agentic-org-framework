@@ -194,3 +194,26 @@ def test_inline_unicode_separator_does_not_end_a_section():
     rewritten = manifest_sync.replace_section(body, "Changed-file manifest", "- `b.py`")
     assert " " not in rewritten
     assert rewritten.count("## Evidence") == 1
+
+
+def test_writers_share_the_checkers_visible_section_boundaries():
+    import pytest
+    import create_release_pr as release
+    import check_git_governance as checker
+
+    title = "Changed-file manifest"
+    example = "<!--\n## Changed-file manifest\n- example\n## Hidden\n-->\n"
+    suffix = "## Authorized scope\n- Approved path: `path<!--name`\n## Evidence\nkeep"
+    body = example + "## Changed-file manifest<!--\n-->\n- old\n<!--\nnote\n-->" + suffix
+    for replace, error in [(manifest_sync.replace_section, manifest_sync.SyncError),
+                           (release.replace_body_section, release.ReleasePreparationError)]:
+        changed = replace(body, title, "- `path<!--name`")
+        assert changed.startswith(example)
+        assert changed.endswith(suffix)
+        assert checker.declared_manifest(changed) == {"path<!--name"}
+        assert "old" not in changed
+        assert replace(changed, title, "- `path<!--name`") == changed
+        with pytest.raises(error, match="duplicate"):
+            replace(body + "\n  ## Changed-file manifest\n", title, "ignored")
+        with pytest.raises(error, match="missing"):
+            replace(example, title, "ignored")

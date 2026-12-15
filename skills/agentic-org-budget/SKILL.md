@@ -3,7 +3,7 @@ name: agentic-org-budget
 description: "Agentic Organization Framework, Part II: funding, scoping and stopping work. Use when starting or sizing a mission, at a 50/75/90% budget checkpoint, after a second failed attempt, choosing priorities, setting or moving an evidence gate, or running the weekly portfolio review."
 ---
 
-<!-- Generated from FRAMEWORK.md (d329ffe4658e) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (ff8372c64daf) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part II — Budget & Portfolio Allocation
 
@@ -29,6 +29,8 @@ All delegated agents, evaluators, retries, fallbacks, and rescues draw from the 
 ### II.3 The two-attempt rule (applies to any blocker, technical or otherwise)
 
 At most **two materially distinct remediation attempts** are permitted against the same blocker under one authorization. A retry that varies syntax, parameters, or surface details without changing the underlying causal hypothesis is the *same* attempt, not a new one. After a second failed attempt: stop, preserve all evidence, and produce an escalation packet (template in Part V) before anyone — including a replacement agent, a human, or an external model — may try again. Reauthorization requires the accountable owner and the Strategy & Portfolio Lead; a material increase or portfolio tradeoff requires the CEO.
+
+Engineering assignments also stop after at most two correction rounds across all findings (§III.8). If a cause recurs, pause immediately for architectural reassessment. Apply whichever stop comes first.
 
 This is the rule whose *absence* let RoleWise's memory program run five corrective rounds with no forced stop and no preserved attempt ledger.
 

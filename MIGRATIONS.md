@@ -1,3 +1,32 @@
+# Selective upgrades and legacy maintenance
+
+Use a verified framework release or commit. Record the source revision and existing
+generated ownership hashes before adoption. Review a dry run in an isolated copy.
+Stop on a configuration mismatch, a locally modified file or unexpected ownership
+loss. Verify all affected modes, run the doctor, repeat the upgrade to confirm it
+is idempotent and rehearse restoring the matched previous installation. Keep
+project safeguards and local instructions. Only the owner can approve adoption.
+
+The shared core contains path risk classification, readiness and the engineering
+standards. Product releases can proceed on a verified baseline independently.
+An applicable safety, security or approval-integrity defect still blocks release.
+The [product workflow](templates/PRODUCT_WORKFLOW.md) and its synthetic example
+are optional, offline guidance. They add no service or required check.
+
+For new single-human work, compare evidence only after confirming there is no
+inherited decision history and all earlier objections have been reconciled.
+A replacement branch or PR is not a clean start. Keep the comparison disabled
+for in-flight migrations and governed projects. Never clear a legacy record by
+editing its text or switching providers. Roll back by disabling the optional
+comparison and preserving current checks and objection history.
+
+For small-team and multi-human installations, the covenant and writers remain
+supported for maintenance. Preserve their approval records. In PR prose use
+fenced examples for multiline code containing HTML comment markers. Legacy
+automation deliberately stops on ambiguous input. Regenerate the shared legacy
+parser copies from trusted framework source with
+`python3 -IS scripts/sync_review_parser.py`. Review the diff and run the drift test.
+
 # Dollar budgets and a customer-only evidence ledger
 
 Rerunning the scaffold adds two seed-once files and keeps your `NOW.md`:
@@ -141,8 +170,9 @@ After applying the scaffold:
    `scripts/refresh_pr_review.py` because the installed copy was edited,
    delete it and rerun the scaffold.
 
-High-risk changes still get a fresh-context review before push, recorded on
-the pull request's `Independent review, when high risk` line.
+High-risk changes still get a fresh-context review before push. New single-human
+PRs link the native review on the `Review evidence link` line. Leave existing PRs
+and old objections intact. A link cannot grant approval.
 
 # Upgrading to the evidence gate
 

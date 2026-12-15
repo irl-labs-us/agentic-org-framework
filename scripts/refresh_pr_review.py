@@ -14,17 +14,135 @@ def run(*args, **kwargs):
     return subprocess.run(args, text=True, check=True, capture_output=True, **kwargs).stdout
 
 
-def replace_section(body, title, content):
-    boundary = re.compile(r"^## " + re.escape(title) + r"[ \t]*\r?$", re.M | re.I)
-    headings = list(boundary.finditer(body))
-    if len(headings) > 1:
-        raise ValueError(f"Ambiguous duplicate PR section: {title}")
-    if not headings:
+_BodyError = ValueError
+
+
+# BEGIN shared PR section parser
+# Edit check_git_governance.py, then run python scripts/sync_review_parser.py.
+def _normalized_body(text: str) -> str:
+    # GitHub renders other splitlines() separators inline.
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+# Only real line starts can open fences. Match the full run before checking
+# the info string. Inside inline code, literal comment markers remain visible.
+_BODY_TOKEN = re.compile(
+    r"^ {0,3}(?P<fence>`{3,}(?!`)(?=[^`\n]*$)|~{3,}(?!~))[^\n]*$"
+    r"|(?P<escaped>\\[\\<`])"
+    r"|(?<!`)(?P<inline>`+)(?!`)[^\n]*?(?<!`)(?P=inline)(?!`)|<!--",
+    re.M,
+)
+
+
+_REVIEW_FIELD = re.compile(r"^[^\S\n]*[-+*][^\S\n]+(decision|reviewed head sha)[^\S\n]*:", re.M | re.I)
+
+
+def visible_sections(body: str) -> str:
+    """Mask comments and code blocks without moving any heading or newline."""
+    pieces = []
+    start = cursor = 0
+    while token := _BODY_TOKEN.search(body, cursor):
+        cursor = token.end()
+        # Consume escape pairs left-to-right so only odd runs escape an opener.
+        if token["inline"] or token["escaped"]:
+            continue
+        if fence := token["fence"]:
+            # Skip the entire block at once. Neither apparent headings nor
+            # comment markers inside it can affect the rest of the body.
+            end = re.compile(r"^ {0,3}" + fence[0] + "{" + str(len(fence)) + r",}[ \t]*$", re.M)
+            closing = end.search(body, cursor)
+            if not closing:
+                raise _BodyError("unclosed code fence in pull-request body")
+            cursor = closing.end()
+        else:
+            # Indented code can contain prose before the delimiter. Do not
+            # treat that delimiter as authority to hide later sections.
+            line = body.rfind("\n", 0, token.start()) + 1
+            if re.match(r" {4}| {0,3}\t", body[line:line + 4]):
+                raise _BodyError("ambiguous indented HTML comment: fence the example")
+            close = body.find("-->", cursor)
+            if close < 0 or body.find("<!--", cursor, close) >= 0:
+                # Legacy automation only recognizes inline literals on one
+                # line. Never guess across a potential review boundary.
+                raise _BodyError(
+                    "ambiguous or unclosed HTML comment in pull-request body. "
+                    "Close real comments, or fence multiline examples with ~~~ on separate lines."
+                )
+            if _REVIEW_FIELD.search(body, cursor, close):
+                raise _BodyError("ambiguous review field in HTML comment: fence the example")
+            cursor = close + 3
+        pieces.append(body[start:token.start()])
+        pieces.append(re.sub(r"[^\n]", " ", body[token.start():cursor]))
+        start = cursor
+    pieces.append(body[start:])
+    return "".join(pieces)
+
+
+def _guard_review_fields(visible: str, headings) -> None:
+    """Keep a boundary in legacy prose from dropping a decision during reads or edits."""
+    # Reserve these labels throughout the body. Examples belong in fences.
+    # A second decision, even after an apparent heading, requires reconciliation.
+    review = [i for i, row in enumerate(headings)
+              if row[0].strip().casefold() == "## risk and review evidence"]
+    if len(review) > 1:
+        raise _BodyError("duplicate section: Risk and review evidence")
+    seen = set()
+    for field in _REVIEW_FIELD.finditer(visible):
+        key = field[1].casefold()
+        if not review:
+            raise _BodyError("pull-request body is missing '## Risk and review evidence'")
+        if key in seen:
+            raise _BodyError(f"ambiguous review field: {key}")
+        index = review[0]
+        if field.start() < headings[index].end() or (
+            index + 1 < len(headings) and field.start() >= headings[index + 1].start()
+        ):
+            raise _BodyError(f"misplaced review field: {key}")
+        seen.add(key)
+
+
+def _section(body: str, heading: str, *, required=True):
+    """Return visible text and edit offsets in the newline-normalized body."""
+    visible = visible_sections(body)
+    # Preserve legacy Unicode prefixes and masked comments. A raw leading
+    # tab stop or four spaces starts indented code, never a heading.
+    candidates = list(re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M))
+    headings = [row for row in candidates
+                if not re.match(r" {4}| {0,3}\t", body[row.start():row.start() + 4])]
+    _guard_review_fields(visible, headings)
+    # Older writers treated indented lines as boundaries. Ignoring one could
+    # erase its contents or append a duplicate. Require unambiguous markup.
+    if len(headings) != len(candidates):
+        raise _BodyError("ambiguous indented heading: unindent the section or fence the example")
+    matches = [i for i, row in enumerate(headings)
+               if row[0].strip().casefold() == f"## {heading}".casefold()]
+    if not matches:
+        if required:
+            raise _BodyError(f"pull-request body is missing '## {heading}'")
+        return None
+    if len(matches) != 1:
+        raise _BodyError(f"duplicate section: {heading}")
+    index = matches[0]
+    row = headings[index]
+    # Cut before any trailing comment. Preserve the next heading's indentation
+    # without leaving a dangling comment closure in front of it.
+    start = row.start() + len(row[0].rstrip())
+    end = len(body)
+    if index + 1 < len(headings):
+        following = headings[index + 1]
+        marker = visible.index("## ", following.start(), following.end())
+        end = following.start() + len(body[following.start():marker].rstrip())
+    return visible, start, end
+# END shared PR section parser
+
+
+def replace_section(body: str, title: str, content: str) -> str:
+    body = _normalized_body(body)
+    section = _section(body, title, required=False)
+    if section is None:
         return body.rstrip() + f"\n\n## {title}\n\n{content}\n"
-    after = headings[0].end()
-    following = re.search(r"^## ", body[after:], re.M)
-    end = after + following.start() if following else len(body)
-    return body[:after] + "\n\n" + content + "\n\n" + body[end:]
+    _, start, end = section
+    return body[:start] + "\n\n" + content.strip("\n") + "\n\n" + body[end:]
 
 
 def file_manifest(base, head):
@@ -150,6 +268,21 @@ def settle_governance(repo, approved, live, before_edit, *, timeout=600, pause=t
     raise ValueError("Timed out waiting for GitHub governance; inspect runs and resume with the same review")
 
 
+def review_decision(fields: str, head: str) -> str:
+    """Validate the same single record we are about to publish."""
+    normalized = _normalized_body(fields)
+    lines = normalized.split("\n")
+    if visible_sections(normalized) != normalized or any(line.lstrip().startswith("#") for line in lines):
+        raise ValueError("Review fields cannot introduce headings, comments or code fences")
+    decisions = ("approve", "block", "needs-work")
+    for label, choices in (("Reviewed head SHA", (head,)), ("Decision", decisions)):
+        pattern = re.compile(r"\s*[-*+]\s*" + r"\s+".join(label.split()) + r"\s*:", re.I)
+        matches = [line for line in lines if pattern.match(line)]
+        if len(matches) != 1 or matches[0] not in {f"- {label}: {item}" for item in choices}:
+            raise ValueError(f"Supply exactly one canonical {label} for the pushed head")
+    return next(choice for choice in decisions if f"- Decision: {choice}" in lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pr", type=int)
@@ -179,11 +312,7 @@ def main():
     body = replace_section(pr["body"], "Changed-file manifest", manifest)
     if args.review:
         fields = args.review.read_text().strip()
-        shas = re.findall(r"^- Reviewed head SHA: ([0-9a-f]{40})$", fields, re.M)
-        if shas != [args.head] or re.search(r"^#", fields, re.M):
-            raise ValueError("Supply review fields for exactly the pushed head")
-        if not re.search(r"^- Decision: (approve|block|needs-work)$", fields, re.M):
-            raise ValueError("Supply the reviewer's actual decision")
+        decision = review_decision(fields, args.head)
         body = replace_section(body, "Risk and review evidence", fields)
     preflight = live()
     if any(preflight[key] != pr[key] for key in pr if key != "statusCheckRollup"):
@@ -194,7 +323,7 @@ def main():
     if current["headRefOid"] != args.head or current["baseRefOid"] != base or current["body"].strip() != body.strip():
         raise ValueError("PR changed during publication; reconcile the live record")
     print(f"{repo}#{args.pr}: {count} files; base {base}; head {args.head}")
-    if args.review and re.search(r"^- Decision: approve$", fields, re.M):
+    if args.review and decision == "approve":
         # Some scaffold profiles have no hosted covenant. Consult GitHub's
         # registered workflows, including installations active from main.
         workflow_paths = run("gh", "api", "--paginate", f"repos/{repo}/actions/workflows?per_page=100",

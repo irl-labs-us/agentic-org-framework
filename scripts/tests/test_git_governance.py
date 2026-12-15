@@ -307,3 +307,65 @@ def test_lightweight_config_without_paths_gets_new_revision_from_new_defaults(tm
     assert policy_revision(parse_framework_config(raw, source_path=source)) == omitted
     raw["git_governance"]["high_risk_paths"] += ["supabase/migrations/", "backend/server.py"]
     assert policy_revision(parse_framework_config(raw, source_path=source)) != omitted
+
+
+def test_manifest_distinguishes_hidden_sections_from_literal_paths():
+    body = """<!--
+## Changed-file manifest
+- `hidden`
+-->
+## Changed-file manifest
+- `a<!--b-->c`
+- `a<!--b` <!-- explanation -->
+<!--
+- `ignored`
+-->
+## Outcome
+- `other`
+"""
+    assert governance.declared_manifest(body) == {"a<!--b-->c", "a<!--b"}
+    with pytest.raises(governance.GovernanceError, match="duplicate"):
+        governance.declared_manifest(body + "\n## Changed-file manifest\n- `extra`")
+
+
+def test_visible_section_offsets_match_standalone_tools():
+    import governance_preflight as preflight
+    import refresh_pr_review as publisher
+    tick = chr(96)
+    path = "a<!--b-->c"
+    source = (f"<!--\n## Authorized scope\n-->\n## Authorized scope\n- Scope reference: T\n"
+              f"- Approved path: {tick}{path}{tick}\n## Outcome\nDone")
+    assert governance.declared_authorized_scope(source) == (path,)
+    for tool in (preflight, publisher):
+        assert tool.visible_sections(source) == governance.visible_sections(source)
+        updated = tool.replace_section(source, "Authorized scope", "new scope")
+        assert updated.startswith("<!--\n## Authorized scope\n-->\n")
+        assert updated.endswith("new scope\n\n## Outcome\nDone")
+
+
+@pytest.mark.parametrize("opening,closing", [
+    (" <!-- note\n-->", ""), ("", "<!-- note\n--> "),
+    (" <!-- first\n-->", "<!-- second\n--> "),
+])
+def test_refresh_does_not_split_multiline_comments(opening, closing):
+    import governance_preflight as preflight
+    import refresh_pr_review as publisher
+    old = f"## Changed-file manifest{opening}\n- `old`\n{closing}## Authorized scope\n- Scope reference: S\n- Approved path: `new`"
+    for tool in (preflight, publisher):
+        updated = tool.replace_section(old, "Changed-file manifest", "- `new`")
+        assert governance.declared_manifest(updated) == {"new"}
+        assert governance.declared_authorized_scope(updated) == ("new",)
+        assert updated.count("<!--") == updated.count("-->")
+
+
+@pytest.mark.parametrize("boundary", [
+    "    ## Example", "\t## Example", " \t## Example", "\u00a0## Example",
+    "\u2028## Example", "<div>\n## Example\n</div>", "## Notes",
+])
+def test_ambiguous_boundary_cannot_hide_a_later_block(tmp_path, boundary):
+    repo, base, head, body = governed_feature_repo(tmp_path)
+    original = body.read_text()
+    governance.validate(args_for(repo, base, head, body))
+    body.write_text(original.replace("## Evidence", f"<!-- end list -->\n\n{boundary}\n\n- Decision: block\n\n## Evidence"))
+    with pytest.raises(governance.GovernanceError, match="review field|malformed line"):
+        governance.validate(args_for(repo, base, head, body))

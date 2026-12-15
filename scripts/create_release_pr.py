@@ -18,6 +18,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+import check_git_governance as covenant
 from framework_config import (
     DEFAULT_LEDGER_URL,
     FrameworkConfigError,
@@ -332,52 +333,18 @@ Release the exact verified `{integration_branch}` state to production through `{
 
 
 
-def _lines(text: str) -> list[str]:
-    # Duplicated from check_git_governance.py: split the PR body only on real
-    # newlines, as the covenant does. str.splitlines() also splits on U+2028
-    # and similar characters that GitHub renders inline.
-    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-
-
 def body_section(body: str, heading: str) -> str:
-    """
-    Return the raw text of a '## <heading>' section (everything up to the
-    next '## ' heading or end of body), stripped of leading/trailing blank
-    lines. Duplicated from check_git_governance.py rather than imported,
-    so this script stays independently runnable regardless of invocation
-    directory (matches how check_git_governance.py itself is invoked).
-    """
-    lines = _lines(body)
-    start = None
-    for index, line in enumerate(lines):
-        if line.strip().casefold() == f"## {heading}".casefold():
-            start = index + 1
-            break
-    if start is None:
-        raise ReleasePreparationError(f"existing PR body is missing '## {heading}'")
-    end = len(lines)
-    for index in range(start, len(lines)):
-        if lines[index].startswith("## "):
-            end = index
-            break
-    return "\n".join(lines[start:end]).strip("\n")
+    try:
+        return "\n".join(covenant.body_section(body, heading)).strip("\n")
+    except covenant.GovernanceError as exc:
+        raise ReleasePreparationError(str(exc)) from exc
 
 
 def replace_body_section(body: str, heading: str, content: str) -> str:
-    lines = _lines(body)
-    start = None
-    for index, line in enumerate(lines):
-        if line.strip().casefold() == f"## {heading}".casefold():
-            start = index + 1
-            break
-    if start is None:
-        raise ReleasePreparationError(f"existing PR body is missing '## {heading}'")
-    end = len(lines)
-    for index in range(start, len(lines)):
-        if lines[index].startswith("## "):
-            end = index
-            break
-    return "\n".join(lines[:start]) + "\n\n" + content.strip("\n") + "\n\n" + "\n".join(lines[end:])
+    try:
+        return covenant.replace_body_section(body, heading, content)
+    except covenant.GovernanceError as exc:
+        raise ReleasePreparationError(str(exc)) from exc
 
 
 def live_release_pr_metadata(repo_slug: str, pr_number: int) -> dict[str, str]:
@@ -396,10 +363,14 @@ def live_release_pr_metadata(repo_slug: str, pr_number: int) -> dict[str, str]:
 def infer_release_sync_solo_mode(body: str) -> bool:
     """Infer operator mode from an existing governed release PR body."""
 
+    try:
+        visible = covenant.visible_sections(covenant._normalized_body(body))
+    except covenant.GovernanceError as exc:
+        raise ReleasePreparationError(str(exc)) from exc
     headings = {
         line.strip().casefold()
-        for line in _lines(body)
-        if line.startswith("## ")
+        for line in visible.split("\n")
+        if line.lstrip().startswith("## ")
     }
     if "## git-work lease" in headings:
         return False

@@ -15,11 +15,14 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from framework_config import (
     DEFAULT_FORBIDDEN_PATHS,
     DEFAULT_HIGH_RISK_PATHS,
     DEFAULT_LEDGER_URL,
-    MANDATORY_HIGH_RISK_PATHS,
+    _configured_path_match,
+    is_high_risk,
     policy_revision,
     FrameworkConfig,
     FrameworkConfigError,
@@ -100,28 +103,138 @@ def normalized_branch(ref: str) -> str:
 ATTRIBUTION_FOOTER = re.compile(r"\U0001F916 Generated with \[[^\]\n]+\]\([^)\s]+\)")
 
 
-def _lines(text: str) -> list[str]:
-    # Split only on real newlines. str.splitlines() also splits on U+2028,
-    # form feed and similar characters that GitHub renders inline, so a field
-    # hidden behind one would be parsed but never shown to a reader.
-    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+_BodyError = GovernanceError
+
+
+# BEGIN shared PR section parser
+# Edit check_git_governance.py, then run python scripts/sync_review_parser.py.
+def _normalized_body(text: str) -> str:
+    # GitHub renders other splitlines() separators inline.
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+# Only real line starts can open fences. Match the full run before checking
+# the info string. Inside inline code, literal comment markers remain visible.
+_BODY_TOKEN = re.compile(
+    r"^ {0,3}(?P<fence>`{3,}(?!`)(?=[^`\n]*$)|~{3,}(?!~))[^\n]*$"
+    r"|(?P<escaped>\\[\\<`])"
+    r"|(?<!`)(?P<inline>`+)(?!`)[^\n]*?(?<!`)(?P=inline)(?!`)|<!--",
+    re.M,
+)
+
+
+_REVIEW_FIELD = re.compile(r"^[^\S\n]*[-+*][^\S\n]+(decision|reviewed head sha)[^\S\n]*:", re.M | re.I)
+
+
+def visible_sections(body: str) -> str:
+    """Mask comments and code blocks without moving any heading or newline."""
+    pieces = []
+    start = cursor = 0
+    while token := _BODY_TOKEN.search(body, cursor):
+        cursor = token.end()
+        # Consume escape pairs left-to-right so only odd runs escape an opener.
+        if token["inline"] or token["escaped"]:
+            continue
+        if fence := token["fence"]:
+            # Skip the entire block at once. Neither apparent headings nor
+            # comment markers inside it can affect the rest of the body.
+            end = re.compile(r"^ {0,3}" + fence[0] + "{" + str(len(fence)) + r",}[ \t]*$", re.M)
+            closing = end.search(body, cursor)
+            if not closing:
+                raise _BodyError("unclosed code fence in pull-request body")
+            cursor = closing.end()
+        else:
+            # Indented code can contain prose before the delimiter. Do not
+            # treat that delimiter as authority to hide later sections.
+            line = body.rfind("\n", 0, token.start()) + 1
+            if re.match(r" {4}| {0,3}\t", body[line:line + 4]):
+                raise _BodyError("ambiguous indented HTML comment: fence the example")
+            close = body.find("-->", cursor)
+            if close < 0 or body.find("<!--", cursor, close) >= 0:
+                # Legacy automation only recognizes inline literals on one
+                # line. Never guess across a potential review boundary.
+                raise _BodyError(
+                    "ambiguous or unclosed HTML comment in pull-request body. "
+                    "Close real comments, or fence multiline examples with ~~~ on separate lines."
+                )
+            if _REVIEW_FIELD.search(body, cursor, close):
+                raise _BodyError("ambiguous review field in HTML comment: fence the example")
+            cursor = close + 3
+        pieces.append(body[start:token.start()])
+        pieces.append(re.sub(r"[^\n]", " ", body[token.start():cursor]))
+        start = cursor
+    pieces.append(body[start:])
+    return "".join(pieces)
+
+
+def _guard_review_fields(visible: str, headings) -> None:
+    """Keep a boundary in legacy prose from dropping a decision during reads or edits."""
+    # Reserve these labels throughout the body. Examples belong in fences.
+    # A second decision, even after an apparent heading, requires reconciliation.
+    review = [i for i, row in enumerate(headings)
+              if row[0].strip().casefold() == "## risk and review evidence"]
+    if len(review) > 1:
+        raise _BodyError("duplicate section: Risk and review evidence")
+    seen = set()
+    for field in _REVIEW_FIELD.finditer(visible):
+        key = field[1].casefold()
+        if not review:
+            raise _BodyError("pull-request body is missing '## Risk and review evidence'")
+        if key in seen:
+            raise _BodyError(f"ambiguous review field: {key}")
+        index = review[0]
+        if field.start() < headings[index].end() or (
+            index + 1 < len(headings) and field.start() >= headings[index + 1].start()
+        ):
+            raise _BodyError(f"misplaced review field: {key}")
+        seen.add(key)
+
+
+def _section(body: str, heading: str, *, required=True):
+    """Return visible text and edit offsets in the newline-normalized body."""
+    visible = visible_sections(body)
+    # Preserve legacy Unicode prefixes and masked comments. A raw leading
+    # tab stop or four spaces starts indented code, never a heading.
+    candidates = list(re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M))
+    headings = [row for row in candidates
+                if not re.match(r" {4}| {0,3}\t", body[row.start():row.start() + 4])]
+    _guard_review_fields(visible, headings)
+    # Older writers treated indented lines as boundaries. Ignoring one could
+    # erase its contents or append a duplicate. Require unambiguous markup.
+    if len(headings) != len(candidates):
+        raise _BodyError("ambiguous indented heading: unindent the section or fence the example")
+    matches = [i for i, row in enumerate(headings)
+               if row[0].strip().casefold() == f"## {heading}".casefold()]
+    if not matches:
+        if required:
+            raise _BodyError(f"pull-request body is missing '## {heading}'")
+        return None
+    if len(matches) != 1:
+        raise _BodyError(f"duplicate section: {heading}")
+    index = matches[0]
+    row = headings[index]
+    # Cut before any trailing comment. Preserve the next heading's indentation
+    # without leaving a dangling comment closure in front of it.
+    start = row.start() + len(row[0].rstrip())
+    end = len(body)
+    if index + 1 < len(headings):
+        following = headings[index + 1]
+        marker = visible.index("## ", following.start(), following.end())
+        end = following.start() + len(body[following.start():marker].rstrip())
+    return visible, start, end
+# END shared PR section parser
 
 
 def body_section(body: str, heading: str) -> list[str]:
-    lines = _lines(body)
-    start = None
-    for index, line in enumerate(lines):
-        if line.strip().casefold() == f"## {heading}".casefold():
-            start = index + 1
-            break
-    if start is None:
-        raise GovernanceError(f"pull-request body is missing '## {heading}'")
-    end = len(lines)
-    for index in range(start, len(lines)):
-        if lines[index].startswith("## "):
-            end = index
-            break
-    return lines[start:end]
+    visible, start, end = _section(_normalized_body(body), heading)
+    return visible[start:end].split("\n")[1:]
+
+
+def replace_body_section(body: str, heading: str, content: str) -> str:
+    """Use the checker's exact section boundaries for feature and release edits."""
+    body = _normalized_body(body)
+    _, start, end = _section(body, heading)
+    return body[:start] + "\n\n" + content.strip("\n") + "\n\n" + body[end:]
 
 
 def _meaningful(value: str) -> bool:
@@ -131,8 +244,7 @@ def _meaningful(value: str) -> bool:
 
 def require_meaningful_section(body: str, heading: str) -> list[str]:
     lines = body_section(body, heading)
-    cleaned = _lines(re.sub(r"<!--.*?-->", "", "\n".join(lines), flags=re.DOTALL))
-    for raw in cleaned:
+    for raw in lines:
         # The agent attribution footer is not content.
         if ATTRIBUTION_FOOTER.fullmatch(raw.strip()):
             continue
@@ -147,13 +259,7 @@ def require_meaningful_section(body: str, heading: str) -> list[str]:
 
 def _field_lines(body: str, heading: str) -> dict[str, list[str]]:
     fields: dict[str, list[str]] = {}
-    section = re.sub(
-        r"<!--.*?-->",
-        "",
-        "\n".join(body_section(body, heading)),
-        flags=re.DOTALL,
-    )
-    for raw in _lines(section):
+    for raw in body_section(body, heading):
         match = re.fullmatch(r"\s*-\s+([^:]+):\s*(.*?)\s*", raw)
         if not match:
             # Coding agents append an attribution footer to the PR body, which
@@ -334,6 +440,8 @@ def declared_manifest(body: str) -> set[str]:
     for line in section:
         match = re.fullmatch(r"\s*-\s+`([^`]+)`\s*", line)
         if match:
+            if match.group(1) in paths:
+                raise GovernanceError("duplicate changed-file manifest path")
             paths.add(match.group(1))
     if not paths:
         raise GovernanceError(
@@ -374,17 +482,6 @@ def changed_lines(
     return total
 
 
-def _configured_path_match(path: str, rule: str, *, directory_anywhere: bool) -> bool:
-    if rule.endswith("/"):
-        directory = rule.rstrip("/")
-        if directory_anywhere:
-            return directory in path.split("/")[:-1]
-        return path.startswith(rule)
-    if directory_anywhere:
-        return path.split("/")[-1] == rule
-    return path == rule
-
-
 def is_forbidden(
     path: str,
     configured_paths: tuple[str, ...] = DEFAULT_FORBIDDEN_PATHS,
@@ -399,20 +496,6 @@ def is_forbidden(
     if filename.startswith(".env.") and filename != ".env.example":
         return True
     return "__pycache__/" in path or path.endswith((".pyc", ".pyo"))
-
-
-def is_high_risk(
-    path: str,
-    configured_paths: tuple[str, ...] = DEFAULT_HIGH_RISK_PATHS,
-) -> bool:
-    lowered = path.casefold()
-    return (
-        any(
-            _configured_path_match(path, rule, directory_anywhere=False)
-            for rule in (*MANDATORY_HIGH_RISK_PATHS, *configured_paths)
-        )
-        or any(token in lowered for token in ("auth", "security", "billing", "delete"))
-    )
 
 
 def is_prohibited_integration_ref(ref: str) -> bool:
