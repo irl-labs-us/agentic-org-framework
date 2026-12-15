@@ -1,41 +1,31 @@
-# Optional authenticated CodeRabbit review
+# Optional read-only CodeRabbit verification
 
-This package provides a read-only preview. Default framework installation does not activate it. Run `python3 scripts/preview_coderabbit.py --config PATH` in the framework checkout with a reviewed adopter configuration. Compare output digests with the adopter's files. Treat differing content as a review item and preserve existing settings. Never pipe this output into a workflow installation.
+The preview prepares two files in memory, a repository-specific identity policy and a Python verifier. Run `python3 -I scripts/preview_coderabbit.py --config PATH` in the framework checkout to print their SHA-256 digests. It does not install files, post reviews, change statuses or alter existing checks. Review any differences. Validate the full project configuration separately.
 
-The policy pins the repository, the integration and release branches, the CodeRabbit bot and App identities and the exact check name. The reviewer must approve the current head through GitHub and its matching App check must succeed. The event bridge only wakes the verifier. Only trusted-base code can publish advisory status. The historic rolewise-governance-record:v1 comment marker remains for compatibility with existing evidence. A comment cannot confer native approval.
+## Before trusting a policy
 
-Single-human projects preview the advisory guard. Governed projects additionally preview the covenant publisher and revalidation script. The optional covenant depends on the reviewed checker and framework configuration. Evaluate it separately from any existing publisher. Never run two publishers for the same status. Require independent review of templates, permissions and the resulting code before the owner decides on initial adoption. Review workflow changes on each trusted base separately.
-
-Hold on unknown coverage, a moved base or head, unresolved independent decisions, expired evidence or changes to protected controls. A pull request above the GitHub endpoint's 250-commit ceiling requires a smaller reviewable diff or another independently verified method of proving complete coverage. A pending result is never an approval. Recheck immediately before an owner decision. Roll back by holding release and restoring the previously reviewed bundle and configuration together under independent review.
+- Require a [maximum merge risk of Low](https://docs.coderabbit.ai/pr-reviews/approval-risk-limits). Only Minimal or Low qualifies. Check the effective policy, inherited settings and matching overrides. Reject a wider limit, an exception, missing evidence, a partial review or a skipped review. Verify coverage of excluded and security-sensitive paths separately.
+- On GitHub Cloud, use configuration from the default branch and disable configuration changes from trusted PRs. Verify that [author approval commands](https://docs.coderabbit.ai/pr-reviews/automatic-approvals) are disabled (`allow_author_approval: false`) and skipped reviews cannot approve. Confirm a complete review of the exact head and its assessed risk. A bot identity alone cannot establish independence or the effective risk limit.
+- The owner must independently review the verifier, policy, provider settings and exact trusted revision on each base. Control changes, including renames, require separate review. Review all provider configuration sources, including inherited ones. A proposed control cannot authorize its own installation. Keep existing required checks and release protections until the owner separately approves any migration.
+- A repository with walkthroughs only cannot satisfy this requirement. Do not substitute a status, a local agent opinion, a comment or a different reviewer. Any new provider requires owner approval and equivalent risk and independence evidence.
 
 ## Owner decision
 
-GitHub displays advisory snapshots. A base can advance while the head stays fixed and GitHub may deliver no event. The per-PR `Authenticated AI review` context therefore remains pending on a positive lookup and reports failure on denial. It cannot serve as a required green check. If an existing rule requires that context to pass, keep the release on hold and ask the owner to review compatibility before adoption. Never remove a required check to get a green result.
-
-Immediately before deciding, use a clean, independently reviewed checkout of the trusted base. Verify that its commit equals the current target branch tip. Obtain the repository slug, PR number and full live base and head SHAs from GitHub. Compare them with the revisions reviewed by the owner. Use the trust file and scripts from that base only. Never execute candidate scripts to authorize the candidate.
-
-Run the applicable read-only command from the trusted checkout, using those values for `REPO`, `PR`, `BASE` and `HEAD`.
-
-Single-human installations use the native review guard.
+Immediately before deciding, compare the live repository, PR number, branch names and full base and head commits against the independently reviewed scope. Use a clean, owner-trusted checkout of the current base with Python 3.12 and a GitHub CLI identity with read access to the repository, PRs, comments and checks. Run only trusted code. Supply the reviewed values below. The command issues GitHub GET requests only.
 
 ```sh
 python3 -I scripts/verify_review_attestation.py \
   --trust .github/review-attestation-trust.json \
-  --repository "$REPO" --pr "$PR" --base "$BASE" --head "$HEAD"
+  --repository "$REPO" --pr "$PR" --base "$BASE" --head "$HEAD" \
+  --base-ref "$BASE_BRANCH" --head-ref "$HEAD_BRANCH"
 ```
 
-Governed installations use full revalidation, including the native guard and the covenant. The trusted checkout must have both commits and their history available for the read-only comparison.
+Wait for the process to finish. Require **both** exit 0 and `evidence_verified: true` in the returned JSON. Compare the PR, branch names, commits, scope digest, native review ID, App check ID and any expiry with the evidence under consideration. A nonzero exit invalidates even a positive payload. Exit 78 means insufficient evidence or protected changes. Any other failure also stops the decision. Never cache a successful result. A PR above GitHub's 250-commit enumeration limit requires smaller independently reviewable changes.
 
-```sh
-python3 -I scripts/revalidate_covenant.py \
-  --trust .github/review-attestation-trust.json --config .agentic-org.json \
-  --repo . --repository "$REPO" --pr "$PR" --base "$BASE" --head "$HEAD"
-```
+The verifier checks a native approval by the pinned CodeRabbit bot and a successful matching App check for the PR and revision. It also checks human change requests and structured holds in the PR body and authorized review records. Separately confirm the provider's effective Low limit and current assessment, outstanding discussions, required CI and any human veto. Governed projects retain their existing covenant and scope checks. Single-human projects need no extra publisher, lease or manifest.
 
-Require exit 0 and a matching live result. Exit 78 means pending, 79 means a publication hold, and any other nonzero result stops the decision. Discard the result if the PR, revisions, review, scope or time validity changes. API reads are sequential. Recheck the live refs immediately before acting and start over on movement. A prior report, a projected review body or a successful hosted job grants no authority. Required CI, risk thresholds, protected-control review, human scope and the owner's final decision remain separate gates.
+GitHub reads are sequential. No read-only command locks a PR. Discard evidence on any change or expiry, including a retarget to a branch at the same commit, a new veto or a withdrawn approval. Recheck immediately before acting. The owner alone decides whether to merge. A staging decision never transfers to a production release.
 
-## Refreshing a pending check
+## Migration and rollback
 
-If the native review arrived before the App finished and the advisory status is still pending, select **Run workflow** on the trusted default branch for **Authenticated AI review** and, if installed, **Git governance**. Enter the positive decimal pull request number in `pr`. Each workflow reads the live evidence again. A refresh grants no approval.
-
-A status can outlast a time-limited decision. For evidence with a finite deadline, the workflow keeps applicable statuses pending while the proof is valid and rejects expired proof on revalidation. Check the live verifier before any decision. If a required check remains pending, hold the change. Never override it based on the result of an older run.
+Earlier previews included workflows, projected Markdown approvals and a separate revalidator. This preview supplies none of those. Never run a legacy caller against the new CLI. Inventory callers, tests, doctor checks and branch requirements before migration. Evaluate the new reader alongside existing protections without granting authority. If compatibility or evidence is unclear, hold release, preserve the last trusted installation and obtain independent review before adopting or restoring a matched policy and reader.

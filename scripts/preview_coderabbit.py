@@ -12,7 +12,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from framework_config import _branch, _string, resolve_operator_mode
 
 SOURCE = Path(__file__).resolve().parents[1] / "templates/coderabbit"
-TOKEN = "'__TRUSTED_BASE_BRANCHES_JSON__'"
 
 
 def preview(config):
@@ -27,26 +26,14 @@ def preview(config):
         raise ValueError("Integration and release branches must differ")
     for branch in branches:
         subprocess.run(["git", "check-ref-format", "refs/heads/" + branch], check=True)
-    mode = resolve_operator_mode(config["git_governance"].get("operator_mode"), config.get("profile"))
+    resolve_operator_mode(config["git_governance"].get("operator_mode"), config.get("profile"))
     policy = json.loads((SOURCE / "review-attestation-trust.json").read_text())
     policy.update(repository=slug, base_branches=branches)
-    files = {".github/review-attestation-trust.json": (json.dumps(policy, indent=2) + "\n").encode()}
-    scripts = ["verify_review_attestation.py"]
-    guards = ["ai-review-guard.yml"]
-    if mode != "single-human":
-        scripts.append("revalidate_covenant.py")
-        guards.append("git-governance.yml")
-    for name in scripts:
-        files["scripts/" + name] = (SOURCE / name).read_bytes()
-    files[".github/workflows/ai-review-events.yml"] = (SOURCE / "ai-review-events.yml").read_bytes()
-    # Serialize once. Never interpolate a branch as a shell or Actions expression.
-    payload = json.dumps(branches).replace("$", r"\u0024").replace("'", "''")
-    for name in guards:
-        workflow = (SOURCE / name).read_text()
-        if workflow.count(TOKEN) != 1:
-            raise ValueError(f"Expected one trusted branch binding in {name}")
-        files[".github/workflows/" + name] = workflow.replace(TOKEN, "'" + payload + "'").encode()
-    return files
+    # Both operator modes use the same read-only evidence collector.
+    return {
+        ".github/review-attestation-trust.json": (json.dumps(policy, indent=2) + "\n").encode(),
+        "scripts/verify_review_attestation.py": (SOURCE / "verify_review_attestation.py").read_bytes(),
+    }
 
 
 if __name__ == "__main__":

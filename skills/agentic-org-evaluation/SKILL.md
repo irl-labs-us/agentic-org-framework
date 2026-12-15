@@ -3,7 +3,7 @@ name: agentic-org-evaluation
 description: "Agentic Organization Framework, Part IV: evaluating agent work. Use when reviewing or scoring an agent's work, or judging whether added complexity is justified."
 ---
 
-<!-- Generated from FRAMEWORK.md (004ad89bd7ce) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (d1fda83e5acf) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part IV — Agent Evaluation
 

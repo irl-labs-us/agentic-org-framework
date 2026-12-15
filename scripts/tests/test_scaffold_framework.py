@@ -13,6 +13,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 from framework_config import FrameworkConfigError, load_framework_config  # noqa: E402
 from framework_doctor import diagnose  # noqa: E402
 from scaffold_framework import (  # noqa: E402
+    _engineering_standard,
     apply_changes,
     canonical_bootstrap_hashes,
     desired_files,
@@ -57,6 +58,36 @@ def install(target: Path) -> None:
     config = load_framework_config(repo=target, required=True)
     changes, hashes = plan_changes(target, desired_files(SOURCE, config))
     apply_changes(target, changes, hashes, specification_source(SOURCE))
+
+
+@pytest.mark.parametrize("profile", ["lightweight", "solo", "multi"])
+@pytest.mark.parametrize("mode", ["single-human", "small-team", "multi-human"])
+def test_engineering_review_is_required_for_every_installation(tmp_path, profile, mode):
+    write_config(tmp_path, profile=profile, operator_mode=mode)
+    install(tmp_path)
+    startup = (tmp_path / "docs/coordination/AGENT_STARTUP.md").read_text(encoding="utf-8")
+    required = startup.split("## Read when the task needs it")[0]
+    assert "two materially distinct attempts" in required
+    assert "two correction rounds per assignment" in required
+    standard = required.split("## Engineering review and correction rounds\n", 1)[1].strip()
+    skill = (SOURCE / "skills/agentic-org-git/SKILL.md").read_text(encoding="utf-8")
+    assert standard in skill
+    for phrase in ("independent design review", "root cause", "independent testing",
+                   "architectural reassessment", "active correction time", "earliest limit"):
+        assert phrase in standard
+    if mode == "single-human":
+        assert not (tmp_path / "docs/coordination/GIT_WORK_REGISTRY.md").exists()
+
+
+@pytest.mark.parametrize("case", ["missing", "duplicate", "empty", "unbounded"])
+def test_invalid_review_standard_stops_generation(tmp_path, case):
+    heading = "\n#### Engineering review and correction rounds\n"
+    end = "\n#### Next section\n"
+    source = {"missing": end, "duplicate": heading * 2 + "text" + end,
+              "empty": heading + end, "unbounded": heading + "text\n### Later" + end}
+    (tmp_path / "FRAMEWORK.md").write_text(source[case], encoding="utf-8")
+    with pytest.raises(FrameworkConfigError, match="engineering review standard"):
+        _engineering_standard(tmp_path)
 
 
 def test_scaffold_is_idempotent_and_uses_custom_branches(tmp_path: Path) -> None:
