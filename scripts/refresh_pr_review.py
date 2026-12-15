@@ -18,7 +18,7 @@ _BodyError = ValueError
 
 
 # BEGIN shared PR section parser
-# Edit check_git_governance.py, then run python scripts/tests/test_review_preview.py --sync-parser.
+# Edit check_git_governance.py, then run python scripts/sync_review_parser.py.
 def _normalized_body(text: str) -> str:
     # GitHub renders other splitlines() separators inline.
     return text.replace("\r\n", "\n").replace("\r", "\n")
@@ -62,7 +62,12 @@ def visible_sections(body: str) -> str:
                 raise _BodyError("ambiguous indented HTML comment: fence the example")
             close = body.find("-->", cursor)
             if close < 0 or body.find("<!--", cursor, close) >= 0:
-                raise _BodyError("ambiguous or unclosed HTML comment in pull-request body")
+                # Legacy automation only recognizes inline literals on one
+                # line. Never guess across a potential review boundary.
+                raise _BodyError(
+                    "ambiguous or unclosed HTML comment in pull-request body. "
+                    "Close real comments, or fence multiline examples with ~~~ on separate lines."
+                )
             if _REVIEW_FIELD.search(body, cursor, close):
                 raise _BodyError("ambiguous review field in HTML comment: fence the example")
             cursor = close + 3

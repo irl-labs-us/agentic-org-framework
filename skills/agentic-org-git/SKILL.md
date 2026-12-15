@@ -3,7 +3,7 @@ name: agentic-org-git
 description: "Agentic Organization Framework §III.8: Git and integration discipline by operator mode. Use when branching, committing, opening or updating a pull request, resolving overlap between agent sessions, or merging."
 ---
 
-<!-- Generated from FRAMEWORK.md (a463799d113e) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (ff8372c64daf) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.8 Git and integration discipline (the single-writer rule, instantiated at repository scale)
 
@@ -31,11 +31,23 @@ Keep change classification separate from the provider's assessment. Require Low 
 
 Markdown can explain a decision but cannot grant approval. Use new adapters for comparison only until independent verification and explicit owner adoption. Keep established gates in force. On disagreement, missing expected evidence or rollback, stop and reconcile with the owner before proceeding.
 
+#### Core and optional governance
+
+Keep readiness, customer evidence, independent review, correction limits and risk classification in the core. Classify by actual behavior. Escalate uncertainty to the owner. A provider assessment must be Low or Minimal when required or supplied. Never translate missing coverage, a walkthrough or a tracker state into approval.
+
+Single-human projects link native review evidence on new PRs. Preserve earlier PRs, historical objections and any existing stronger safeguards. The optional comparison is diagnostic and limited to verified clean-start single-human work. Keep governed projects on their established approval workflow.
+
+The small-team and multi-human covenant, its preflight, publisher, manifest synchronization and release helpers are maintenance-only. Preserve required checks. Repair defects affecting existing operation, integrity and security. Build new product features independently of that tooling. Test shared changes against all modes. Only retire a control after checking active consumers and verifying a substitute or an explicitly approved end of use.
+
+Product and framework releases proceed independently. Adopt a verified framework revision selectively, in its own change. Preserve the previous known-good revision, check local customizations, test upgrade and rollback, and obtain explicit approval before changing trust. A defect affecting the product's safety, security or approval integrity still blocks the affected release.
+
+Use the [product workflow](https://github.com/irl-labs-us/agentic-org-framework/blob/main/templates/PRODUCT_WORKFLOW.md) when planning cross-tool handoffs. Prefer one issue or mission. Linear is the default tracker when authorized, ChatPRD is optional for substantial requirements, Magic Patterns is the default for applicable UI exploration and GitHub carries delivery evidence. Respect existing design decisions. Keep offline alternatives available. No connector activation, sync, publication or new spend follows from these defaults.
+
 #### Shared fixes and review boundaries
 
 The framework owns reusable controls and their regression tests. Adopters own their identity, trusted branches, permissions, risk limits, customer behavior and release authority. Separate shared repairs, project adoption and product changes into independently reviewed diffs. Preserve any project-specific safeguards during adoption. Verify rendered policy against the project configuration and test both protected and ordinary changes. Never let a candidate install its own authority.
 
-For work that crosses a wait, bind the initial owner, revision and operation to the result. Check them again before each write, callback or authorization. Exercise reordered responses, changed owners, partial persistence, retry after lost acknowledgement and an unchanged happy path. Retry automatically only with evidence that processing never started and a bounded attempt count. Offer explicit recovery when delivery is uncertain. Keep discarded instructions out of subsequent provider requests.
+For work that crosses a wait, bind the initial owner, revision and operation to the result. Check them again before each write, callback or authorization. Exercise reordered responses, changed owners, partial persistence, retry after lost acknowledgement and an unchanged happy path. For uncertain delivery, retry automatically only with evidence that processing never started. A completed failed check may be rerun once after verifying the failure is superseded, the target revision is unchanged and repetition has no unsafe side effects. Bound all retries and verify the result. Offer explicit recovery when delivery is uncertain. Keep discarded instructions out of subsequent provider requests.
 
 Before declaring a revision ready, record the reviewed base and head, review coverage, excluded files and unresolved observations from threads, summaries and continuation comments. Request one full review on each frozen release candidate when authorized and included in the budget. Stop and triage new findings before another correction round. Compare rework using equivalent coverage, repeated causes, corrective revisions and active effort. Report waiting time separately. Keep approval, authority to install trust and permission to deploy as separate decisions.
 

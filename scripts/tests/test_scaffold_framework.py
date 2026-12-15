@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -385,12 +386,42 @@ def test_agent_sessions_shape_startup_and_matrix(
     assert ("| parallel-sessions |" in matrix) is (agent_sessions == "parallel")
 
 
+def _source_files():
+    # Keep ordinary ownership checks, including a caller's existing config.
+    # Never direct the source read through an inherited Git index or worktree.
+    allowed = {"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
+               "GIT_TEST_ASSUME_DIFFERENT_OWNER"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k in allowed}
+    listing = subprocess.check_output(
+        ["git", "-c", "core.fsmonitor=false", "ls-files", "-z"], cwd=SOURCE, env=env)
+    return os.fsdecode(listing).split("\0")
+
+
+def test_source_read_preserves_only_existing_ownership_trust(tmp_path, monkeypatch):
+    # Simulate a foreign checkout, with and without explicit user trust.
+    config = tmp_path / "global.gitconfig"
+    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "redirect"))
+    config.write_text("[safe]\n    directory = " + str(SOURCE) + "\n")
+    assert "FRAMEWORK.md" in _source_files()
+    config.write_text("[safe]\n    directory = /unrelated\n")
+    with pytest.raises(subprocess.CalledProcessError):
+        _source_files()
+
+
+@pytest.fixture(scope="session")
+def tracked_source_files():
+    # Collect before the function-scoped fixture isolates temporary Git repos.
+    return _source_files()
+
+
 @pytest.mark.parametrize("profile", ["lightweight", "solo", "multi"])
 @pytest.mark.parametrize("mode", ["single-human", "small-team", "multi-human"])
 @pytest.mark.parametrize("custom", [False, True])
-def test_actual_tracked_template_adoption(tmp_path, profile, mode, custom):
+def test_actual_tracked_template_adoption(tmp_path, profile, mode, custom, tracked_source_files):
     import shutil
-    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=SOURCE).decode().split("\0")
+    tracked = tracked_source_files
     for relative in filter(None, tracked):
         source = SOURCE / relative
         if source.is_file():

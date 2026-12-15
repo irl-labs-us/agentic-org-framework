@@ -28,7 +28,7 @@ def inputs(path="feature.py", *, routine=False, governed=False, release=False):
     inv.update(schema="review-inventory/v1", policy=policy_revision(cfg), tier="routine", expires_at=int(time.time()) + 200,
                changed_paths=[path], changed_lines=6, legacy="clear", collector_exit=code,
                risk=None if routine else "Low",
-               observed=dict(checks=True, holds_reconciled=True, scope_reviewed=True))
+               observed=dict(clean_start=True, checks=True, holds_reconciled=True, scope_reviewed=True))
     if not routine:
         inv.update(review_id=10, check_id=20)
         inv["observed"].update(independent_ai_review=True, full_coverage=True, provider_policy=True,
@@ -93,10 +93,10 @@ def test_legacy_deletion_never_clears_a_known_hold():
 
 def test_release_and_governed_requirements_are_additive():
     _, cfg, inv, obs = inputs(governed=True, release=True)
-    expected = {"covenant", "owner_release", "staging_verified", "independent_design", "independent_testing"}
+    expected = {"governed_mode", "covenant", "owner_release", "staging_verified", "independent_design", "independent_testing"}
     assert set(compare(cfg, inv, obs)["unmet"]) == expected
     inv["observed"].update(dict.fromkeys(expected, True))
-    assert compare(cfg, inv, obs)["comparison"] == "consistent"
+    assert compare(cfg, inv, obs)["unmet"] == ["governed_mode"]
     inv["head_ref"] = obs["head_ref"] = "wrong"
     assert "release_source" in compare(cfg, inv, obs)["unmet"]
 
@@ -185,3 +185,39 @@ def test_repository_must_match_trusted_policy_even_when_both_inputs_agree(wrong)
     inv["repository"] = obs["repository"] = wrong
     with pytest.raises(ValueError):
         compare(cfg, inv, obs)
+
+
+@pytest.mark.parametrize("profile", ["solo", "lightweight", "multi"])
+@pytest.mark.parametrize("mode", ["single-human", "small-team", "multi-human"])
+def test_new_templates_isolate_legacy_governance(profile, mode):
+    from scaffold_framework import desired_files
+    from test_review_preview import verifier
+    cfg = parse_framework_config(matrix_config(profile, mode, "default"))
+    files = desired_files(SCRIPTS.parent, cfg)
+    text = files[".github/pull_request_template.md"].decode()
+    single = mode == "single-human"
+    assert verifier.legacy_signal(text) is not single
+    assert ("scripts/refresh_pr_review.py" in files) is not single
+    assert ("scripts/check_git_governance.py" in files) is not single
+    assert ("Review evidence link:" in text) is single
+    assert verifier.legacy_signal("- Independent review, when high risk: block")
+    assert "docs/coordination/PRODUCT_WORKFLOW.md" in files
+    assert "scripts/validate_product_handoff.py" in files
+    assert "templates/product-handoff.example.json" in files
+
+
+def test_governed_config_and_unknown_history_cannot_compare_clean():
+    _, cfg, inv, obs = inputs(governed=True)
+    inv["observed"].update(covenant=True, clean_start=True)
+    assert "governed_mode" in compare(cfg, inv, obs)["unmet"]
+    _, cfg, inv, obs = inputs()
+    inv["observed"].pop("clean_start", None)
+    assert "clean_start" in compare(cfg, inv, obs)["unmet"]
+
+
+def test_policy_is_importable_without_governed_modules(tmp_path):
+    import shutil
+    for name in ("framework_config.py", "review_policy.py"):
+        shutil.copyfile(SCRIPTS / name, tmp_path / name)
+    subprocess.run([sys.executable, "-BI", str(tmp_path / "review_policy.py"), "--help"],
+                   check=True, capture_output=True, timeout=10)

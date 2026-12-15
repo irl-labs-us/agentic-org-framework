@@ -36,7 +36,7 @@ MANDATORY_HIGH_RISK_PATHS = (
     "scripts/framework_doctor.py", "scripts/scaffold_framework.py",
     "scripts/governance_preflight.py", "scripts/refresh_pr_review.py",
     "scripts/verify_review_attestation.py", "scripts/revalidate_covenant.py",
-    "scripts/preview_coderabbit.py", "scripts/review_policy.py", "templates/coderabbit/",
+    "scripts/preview_coderabbit.py", "scripts/review_policy.py", "scripts/sync_review_parser.py", "templates/coderabbit/",
     "scripts/operating_records.py", "scripts/operating_review.py",
     "scripts/run_evaluations.py", "scripts/check_evidence_gate.py", "docs/governance/", "docs/strategy/",
     "docs/operations/", "docs/coordination/GIT_OPERATIONS_COVENANT.md",
@@ -44,6 +44,31 @@ MANDATORY_HIGH_RISK_PATHS = (
 )
 
 DEFAULT_FORBIDDEN_PATHS = (".env", ".idea/", "node_modules/")
+
+
+def _configured_path_match(path: str, rule: str, *, directory_anywhere: bool) -> bool:
+    if rule.endswith("/"):
+        directory = rule.rstrip("/")
+        if directory_anywhere:
+            return directory in path.split("/")[:-1]
+        return path.startswith(rule)
+    if directory_anywhere:
+        return path.split("/")[-1] == rule
+    return path == rule
+
+
+def is_high_risk(
+    path: str,
+    configured_paths: tuple[str, ...] = DEFAULT_HIGH_RISK_PATHS,
+) -> bool:
+    lowered = path.casefold()
+    return (
+        any(
+            _configured_path_match(path, rule, directory_anywhere=False)
+            for rule in (*MANDATORY_HIGH_RISK_PATHS, *configured_paths)
+        )
+        or any(token in lowered for token in ("auth", "security", "billing", "delete"))
+    )
 
 
 class FrameworkConfigError(ValueError):
