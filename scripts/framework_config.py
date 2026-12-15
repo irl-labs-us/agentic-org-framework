@@ -199,6 +199,25 @@ def _boolean(value: Any, field: str) -> bool:
     return value
 
 
+def resolve_operator_mode(operator_value: Any, profile: str | None) -> str:
+    """Share the profile default with tools reading just the review configuration."""
+    if operator_value is None:
+        profile = _string(profile, "profile")
+        if profile not in PROFILES:
+            raise FrameworkConfigError("Unknown framework profile")
+    operator_mode = (
+        _string(operator_value, "git_governance.operator_mode")
+        if operator_value is not None
+        else ("multi-human" if profile == "multi" else "single-human")
+    )
+    if operator_mode not in OPERATOR_MODES:
+        raise FrameworkConfigError(
+            "git_governance.operator_mode must be one of: "
+            + ", ".join(sorted(OPERATOR_MODES))
+        )
+    return operator_mode
+
+
 def _branch(value: Any, field: str) -> str:
     branch = _string(value, field)
     if (
@@ -295,17 +314,7 @@ def parse_framework_config(raw: Any, *, source_path: Path | None = None) -> Fram
         },
         "git_governance",
     )
-    operator_value = governance_raw.get("operator_mode")
-    operator_mode = (
-        _string(operator_value, "git_governance.operator_mode")
-        if operator_value is not None
-        else ("multi-human" if profile == "multi" else "single-human")
-    )
-    if operator_mode not in OPERATOR_MODES:
-        raise FrameworkConfigError(
-            "git_governance.operator_mode must be one of: "
-            + ", ".join(sorted(OPERATOR_MODES))
-        )
+    operator_mode = resolve_operator_mode(governance_raw.get("operator_mode"), profile)
     ledger_value = governance_raw.get("ledger_url")
     ledger_url = None if ledger_value is None else _string(ledger_value, "git_governance.ledger_url")
     if operator_mode == "multi-human":

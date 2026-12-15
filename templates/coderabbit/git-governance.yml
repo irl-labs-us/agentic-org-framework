@@ -97,10 +97,15 @@ jobs:
                   head(direct['head']['sha'],number);head(event.get('before'),number)
                   meta=live(number);head(meta['head']['sha'],number)
               elif issue:
-                  number=event['issue']['number'];meta=live(number);actor=comment.get('user') or {}
+                  # Keep the wake hint through a failed detail lookup. Only
+                  # the trusted live verifier decides whether a record binds.
+                  number=event['issue']['number']
+                  if type(number) is not int or number<=0:raise ValueError('Invalid comment PR identity')
+                  numbers.add(number)
+                  meta=live(number);actor=comment.get('user') or {}
                   if actor.get('id')!=meta['user']['id'] and comment.get('author_association') not in {'OWNER','MEMBER','COLLABORATOR'}:
                       emit([]);raise SystemExit(0)
-                  numbers.add(number);head(meta['head']['sha'],number)
+                  head(meta['head']['sha'],number)
               else:
                   source=event.get('check_run') or event.get('workflow_run') or {}
                   head(source.get('head_sha'),0 if event.get('check_run') else None)
@@ -119,14 +124,12 @@ jobs:
                   number=pr.get('number');value=pr.get('head',{}).get('sha','')
                   if type(number) is not int or number<=0 or number in by_number or pr.get('state')!='open' or not re.fullmatch('[0-9a-f]{40}',value):raise ValueError('Invalid live PR enumeration')
                   by_number[number]=pr
-                  if value in affected:head(value,number)
+                  if value in affected or number in numbers:head(value,number)
               def snapshot(rows):
                   return [(pr['number'],pr['state'],pr['head']['sha']) for pr in rows]
               if len(opened)>=100 and snapshot(opened)!=snapshot(pages('pulls?state=open')):
                   raise ValueError('Open PR census changed during pagination')
               if time.monotonic()>=discovery_deadline:raise ValueError('Discovery deadline exhausted')
-              for number in numbers:
-                  if number in by_number:head(by_number[number]['head']['sha'],number)
               grouped={}
               for pr in opened:
                   if pr['head']['sha'] in affected:grouped.setdefault(pr['head']['sha'],[]).append(pr['number'])
@@ -176,7 +179,7 @@ jobs:
             for attempt in 1 2 3; do
               if timeout 15s gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
                 -f state="$state" -f context="$context" \
-                -f description="Full covenant $state; fresh owner verification required" \
+                -f description="Full covenant $state; advisory only, live owner verification required" \
                 -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null; then
                 published=true; break
               fi
@@ -290,10 +293,11 @@ jobs:
               if not os.path.isfile('trusted-policy/'+policy):raise SystemExit('Trusted-base bootstrap required')
           git('-C','candidate-data','fetch','--no-tags',url,os.environ['BASE_SHA'])
           PYTHON
-      - name: Prove live census after failed Git preparation
+      - name: Recheck original PR after metadata or preparation failure
         id: recovery
-        if: always() && !cancelled() && steps.census.outputs.hold == 'false' && steps.preparation.outcome == 'failure'
+        if: always() && !cancelled() && steps.census.outputs.hold == 'false' && (steps.metadata.outcome == 'failure' || steps.preparation.outcome == 'failure')
         env:
+          PR_NUMBER: ${{ steps.census.outputs.pr }}
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 -I - <<'PY'
@@ -306,7 +310,10 @@ jobs:
               if remaining<=0:raise ValueError('Live census deadline exhausted')
               value=subprocess.run(['gh','api','--method','GET',f'repos/{repo}/{path}'],check=True,capture_output=True,text=True,timeout=min(30,remaining))
               return json.loads(value.stdout)
-          hold=True;selected=''
+          # A failure belongs only to the PR selected before preparation,
+          # even when that PR was missing from the discovery hints.
+          original=int(os.environ['PR_NUMBER'])
+          rc=79
           try:
               # A shrinking earlier page can omit unseen matches without
               # duplicating a number. Compare two bounded multi-page scans.
@@ -327,7 +334,8 @@ jobs:
               # Refresh the discovery anchor AFTER enumeration: a legitimately
               # closed/moved old anchor is not a permanent ghost hold.
               if not isinstance(hints,list) or any(type(hint) is not int or hint<=0 for hint in hints):raise ValueError('Invalid observed anchors')
-              for hint in sorted(set(hints)):
+              # Read the original owner last, after all other anchors.
+              for hint in [*sorted(set(hints)-{original}),original]:
                   anchor=get('pulls/'+str(hint))
                   if (anchor['number'] != hint or anchor['state'] not in {'open', 'closed'}
                           or not re.fullmatch(re.escape(repo), anchor['base']['repo']['full_name'], re.ASCII | re.I)
@@ -337,10 +345,10 @@ jobs:
                       matches=[number for number in matches if number!=hint]
                   elif hint not in matches:raise ValueError('Observed OPEN anchor omitted from census')
               if time.monotonic()>=lookup_deadline:raise ValueError('Live census completed after its deadline')
-              if len(matches)==1:hold=False;selected=str(matches[0])
+              if matches == [original]:rc=1
           except (ValueError,KeyError,TypeError,AttributeError,OSError,subprocess.SubprocessError):
               print('Live head proof incomplete; required contexts remain pending')
-          with open(os.environ['GITHUB_OUTPUT'],'a') as out:out.write('hold='+str(hold).lower()+'\npr='+selected+'\n')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:out.write(f'rc={rc}\n')
           PY
       - name: Enforce full trusted covenant
         if: steps.census.outputs.hold == 'false'
@@ -363,7 +371,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PROOF_DEADLINE: ${{ steps.verdict.outputs.proof_deadline }}
-          RC: ${{ steps.census.outputs.hold == 'true' && '79' || steps.recovery.outputs.hold == 'true' && '79' || steps.verdict.outputs.rc || '1' }}
+          RC: ${{ steps.census.outputs.hold != 'false' && '79' || steps.recovery.outputs.rc || steps.verdict.outputs.rc || '79' }}
         run: |
           # An absent proof is different from a verified no-expiry result.
           proof_valid() {
@@ -377,9 +385,9 @@ jobs:
           }
           publish() {
             local context="$1" state="$2" attempt ack
-            local description="Full covenant $state; fresh owner verification required"
+            local description="Full covenant $state; advisory only, live owner verification required"
             if [[ "$verify" == true && "$PROOF_DEADLINE" != none ]]; then
-              description='Finite review proof; live owner verification required'
+              description='Finite proof pending; advisory only, live owner verification required'
               state=pending
             fi
             for attempt in 1 2 3; do

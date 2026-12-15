@@ -6,6 +6,7 @@ separate administrative control; a CLI result or Actions status cannot enforce i
 """
 from __future__ import annotations
 import argparse
+from contextlib import contextmanager, nullcontext
 from datetime import datetime
 import sys
 import tempfile
@@ -147,13 +148,17 @@ def decision_view(reviews, checks):
 
 
 def app_checks(checks):
-    return [c for c in checks if c.get("app", {}).get("id") == APP_ID
-             and c["app"].get("slug") == SLUG and c.get("name") == "CodeRabbit"]
+    return [c for c in checks if isinstance(c.get("app"), dict) and c["app"].get("id") == APP_ID
+            and c["app"].get("slug") == SLUG and c.get("name") == "CodeRabbit"]
+
+
+def native_reviews(reviews):
+    return [r for r in reviews if isinstance(r.get("user"), dict) and r["user"].get("id") == BOT_ID
+            and r["user"].get("type") == "Bot" and r["user"].get("login") == LOGIN]
 
 
 def native_decision(reviews, checks, head, pr, repository):
-    native = [r for r in reviews if r.get("user", {}).get("id") == BOT_ID
-              and r["user"].get("type") == "Bot" and r["user"].get("login") == LOGIN]
+    native = native_reviews(reviews)
     if not native:
         return 78, "No authenticated CodeRabbit native review"
     if any(type(r.get("id")) is not int for r in native):
@@ -364,7 +369,7 @@ def guard(api, policy, repository, pr, head, base):
         result["reason"] = "Review controls changed; the merge authority must review and bootstrap trusted base policy"
         return (1 if code == 1 else 78), result
     if code == 0:
-        latest = max((r for r in current_reviews if r.get("user", {}).get("id") == BOT_ID), key=submission)
+        latest = max(native_reviews(current_reviews), key=submission)
         result["check_id"] = max(c["id"] for c in app_checks(current_checks))
         result["review_submitted_at"] = latest["submitted_at"]
     return code, result
@@ -376,7 +381,8 @@ def proof_expired(result):
     return bool(deadlines) and min(deadlines) <= time.time()
 
 
-def validation_body(api, args, result, code):
+@contextmanager
+def staged_validation_body(api, args, result, code):
     meta = api.get(f"repos/{args.repository}/pulls/{args.pr}")
     trust = json.loads(args.trust.read_text())
     bind_pr(meta, args.repository, args.pr, args.head, args.base, trust["base_branches"])
@@ -407,9 +413,16 @@ def validation_body(api, args, result, code):
     with tempfile.TemporaryDirectory(dir=destination.parent) as scratch:
         staged = Path(scratch) / "body.md"
         staged.write_text(body)
+        yield staged
+
+
+def validation_body(api, args, result, code):
+    # The covenant consumes its private copy directly. The CLI must also
+    # finish encoding its verdict before it can publish a validation body.
+    with staged_validation_body(api, args, result, code) as staged:
         if proof_expired(result):
             raise ValueError("Review proof expired during validation")
-        staged.replace(destination)
+        staged.replace(args.validation_body)
 
 
 def main():
@@ -427,16 +440,22 @@ def main():
     args = ap.parse_args()
     api = GitHub()
     code, result = guard(api, json.loads(args.trust.read_text()), args.repository, args.pr, args.head, args.base)
+    projection = nullcontext()
     if args.validation_body and code in {0, 78}:
         if not args.framework_policy:
             raise ValueError("Trusted framework policy required for temporary validation body")
-        validation_body(api, args, result, code)
-    encoded = json.dumps(result, sort_keys=True)
-    if code in {0, 78} and proof_expired(result):
-        result.update(approved=False, reason="Independent decision expired before verdict publication")
-        print(json.dumps(result, sort_keys=True))
-        return 1
-    print(encoded)
+        projection = staged_validation_body(api, args, result, code)
+    with projection as staged:
+        encoded = json.dumps(result, sort_keys=True)
+        if code in {0, 78} and proof_expired(result):
+            result.update(approved=False, reason="Independent decision expired before verdict publication")
+            print(json.dumps(result, sort_keys=True))
+            return 1
+        # Keep both outputs adjacent to the last deadline check. Cleanup can
+        # take time and must not intervene between the verdict and its body.
+        if staged is not None:
+            staged.replace(args.validation_body)
+        print(encoded)
     return code
 
 

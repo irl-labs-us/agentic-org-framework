@@ -5,6 +5,11 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
+
+# Also support isolated execution with python -I.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from framework_config import _branch, _string, resolve_operator_mode
 
 SOURCE = Path(__file__).resolve().parents[1] / "templates/coderabbit"
 TOKEN = "'__TRUSTED_BASE_BRANCHES_JSON__'"
@@ -13,24 +18,16 @@ TOKEN = "'__TRUSTED_BASE_BRANCHES_JSON__'"
 def preview(config):
     """Read repository bindings and resolve the operator mode from its profile default."""
     repo = config["repository"]
-    slug = repo["slug"]
+    slug = _string(repo["slug"], "repository.slug")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+", slug):
         raise ValueError("Expected a configured GitHub owner/repository")
-    branches = [repo["integration_branch"], repo["release_branch"]]
+    branches = [_branch(repo[key], f"repository.{key}")
+                for key in ("integration_branch", "release_branch")]
     if branches[0] == branches[1]:
         raise ValueError("Integration and release branches must differ")
     for branch in branches:
-        if not isinstance(branch, str) or not branch or branch.startswith("-"):
-            raise ValueError("Missing or invalid branch")
         subprocess.run(["git", "check-ref-format", "refs/heads/" + branch], check=True)
-    mode = config["git_governance"].get("operator_mode")
-    if mode is None:
-        profile = config.get("profile")
-        if profile not in {"lightweight", "solo", "multi"}:
-            raise ValueError("Expected a configured framework profile")
-        mode = "multi-human" if profile == "multi" else "single-human"
-    if mode not in {"single-human", "small-team", "multi-human"}:
-        raise ValueError("Unknown operator mode")
+    mode = resolve_operator_mode(config["git_governance"].get("operator_mode"), config.get("profile"))
     policy = json.loads((SOURCE / "review-attestation-trust.json").read_text())
     policy.update(repository=slug, base_branches=branches)
     files = {".github/review-attestation-trust.json": (json.dumps(policy, indent=2) + "\n").encode()}
