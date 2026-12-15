@@ -69,7 +69,11 @@ def test_engineering_review_is_required_for_every_installation(tmp_path, profile
     required = startup.split("## Read when the task needs it")[0]
     assert "two materially distinct attempts" in required
     assert "two correction rounds per assignment" in required
-    standard = required.split("## Engineering review and correction rounds\n", 1)[1].strip()
+    standard, separator, tiers = required.split("## Engineering review and correction rounds\n", 1)[1].partition(
+        "## Single-human review requirements\n"
+    )
+    standard = standard.strip()
+    assert bool(separator) == (mode == "single-human")
     skill = (SOURCE / "skills/agentic-org-git/SKILL.md").read_text(encoding="utf-8")
     assert standard in skill
     for phrase in ("independent design review", "root cause", "independent testing",
@@ -79,6 +83,14 @@ def test_engineering_review_is_required_for_every_installation(tmp_path, profile
                    "active correction time", "earliest limit"):
         assert phrase in standard
     if mode == "single-human":
+        assert tiers.strip() in skill
+        for phrase in ("automated checks", "independent AI review", "authenticated AI approval",
+                       "explicit owner approval", "staging verification", "final owner approval",
+                       "Low or Minimal", "human objections", "comparison only"):
+            assert phrase in tiers
+        instructions = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+        assert "Single-human review requirements" in instructions
+        assert "Markdown cannot grant approval" in instructions
         assert not (tmp_path / "docs/coordination/GIT_WORK_REGISTRY.md").exists()
 
 

@@ -356,3 +356,16 @@ def test_refresh_does_not_split_multiline_comments(opening, closing):
         assert governance.declared_manifest(updated) == {"new"}
         assert governance.declared_authorized_scope(updated) == ("new",)
         assert updated.count("<!--") == updated.count("-->")
+
+
+@pytest.mark.parametrize("boundary", [
+    "    ## Example", "\t## Example", " \t## Example", "\u00a0## Example",
+    "\u2028## Example", "<div>\n## Example\n</div>", "## Notes",
+])
+def test_ambiguous_boundary_cannot_hide_a_later_block(tmp_path, boundary):
+    repo, base, head, body = governed_feature_repo(tmp_path)
+    original = body.read_text()
+    governance.validate(args_for(repo, base, head, body))
+    body.write_text(original.replace("## Evidence", f"<!-- end list -->\n\n{boundary}\n\n- Decision: block\n\n## Evidence"))
+    with pytest.raises(governance.GovernanceError, match="review field|malformed line"):
+        governance.validate(args_for(repo, base, head, body))

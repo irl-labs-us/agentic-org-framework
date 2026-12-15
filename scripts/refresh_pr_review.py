@@ -61,10 +61,37 @@ def visible_sections(body: str) -> str:
     return "".join(pieces)
 
 
+def _guard_review_fields(visible: str, headings) -> None:
+    """Keep a boundary in legacy prose from dropping a decision during reads or edits."""
+    # Reserve these labels throughout the body. Examples belong in fences.
+    # A second decision, even after an apparent heading, requires reconciliation.
+    review = [i for i, row in enumerate(headings)
+              if row[0].strip().casefold() == "## risk and review evidence"]
+    if len(review) > 1:
+        raise _BodyError("duplicate section: Risk and review evidence")
+    seen = set()
+    for field in re.finditer(r"^[^\S\n]*[-+*][^\S\n]+(decision|reviewed head sha)[^\S\n]*:", visible, re.M | re.I):
+        key = field[1].casefold()
+        if not review:
+            raise _BodyError("pull-request body is missing '## Risk and review evidence'")
+        if key in seen:
+            raise _BodyError(f"ambiguous review field: {key}")
+        index = review[0]
+        if field.start() < headings[index].end() or (
+            index + 1 < len(headings) and field.start() >= headings[index + 1].start()
+        ):
+            raise _BodyError(f"misplaced review field: {key}")
+        seen.add(key)
+
+
 def _section(body: str, heading: str, *, required=True):
     """Return visible text and edit offsets in the newline-normalized body."""
     visible = visible_sections(body)
-    headings = list(re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M))
+    # Preserve legacy Unicode prefixes and masked comments. A raw leading
+    # tab stop or four spaces starts indented code, never a heading.
+    headings = [row for row in re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M)
+                if not re.match(r" {4}| {0,3}\t", body[row.start():row.start() + 4])]
+    _guard_review_fields(visible, headings)
     matches = [i for i, row in enumerate(headings)
                if row[0].strip().casefold() == f"## {heading}".casefold()]
     if not matches:

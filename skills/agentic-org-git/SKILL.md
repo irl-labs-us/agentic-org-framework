@@ -3,7 +3,7 @@ name: agentic-org-git
 description: "Agentic Organization Framework §III.8: Git and integration discipline by operator mode. Use when branching, committing, opening or updating a pull request, resolving overlap between agent sessions, or merging."
 ---
 
-<!-- Generated from FRAMEWORK.md (de5b0286e1a2) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (ff3603c8c282) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.8 Git and integration discipline (the single-writer rule, instantiated at repository scale)
 
@@ -17,6 +17,20 @@ When repository work can overlap, "which branch is safe to build on" becomes a l
 - If findings persist after round two, stop and escalate. Preserve evidence and report risks, causes, alternatives and estimated effort. Require explicit owner and Strategy Lead reauthorization before further corrections. Keep all release gates in force.
 - In the existing mission, case or PR, record rounds, revisions, repeated causes, comparable review coverage and active correction time separately from waiting. Mark unknowns.
 
+#### Single-human review requirements
+
+Classify the actual change before coding and recheck the whole diff before review. Apply all relevant safeguards and preserve stricter local rules. If classification is uncertain, hold for the owner. Only the owner merges.
+
+- Routine documentation and cosmetic edits with no behavioral or policy effect require automated checks.
+- Standard product changes also require relevant product tests and independent AI review.
+- High-risk changes add independent design review, independent testing and authenticated AI approval. Include changes to identity, stored data, billing, deletion, deployment or policy.
+- Framework and security changes require all high-risk safeguards plus explicit owner approval.
+- Production releases require all applicable safeguards, staging verification and final owner approval on the release revision. Earlier approvals cannot transfer to a release.
+
+Keep change classification separate from the provider's assessment. Require Low or Minimal for every required or supplied assessment. A missing required rating, an unknown equivalent, or a skipped review leaves the decision pending. Check authenticated native review and App evidence against the exact repository, PR, branches and commits. A summary or a successful check alone cannot establish approval. Keep human objections in force until independently reconciled. Preserve them when changing providers. Require owner authorization before any provider change.
+
+Markdown can explain a decision but cannot grant approval. Use new adapters for comparison only until independent verification and explicit owner adoption. Keep established gates in force. On disagreement, missing expected evidence or rollback, stop and reconcile with the owner before proceeding.
+
 #### Shared fixes and review boundaries
 
 The framework owns reusable controls and their regression tests. Adopters own their identity, trusted branches, permissions, risk limits, customer behavior and release authority. Separate shared repairs, project adoption and product changes into independently reviewed diffs. Preserve any project-specific safeguards during adoption. Verify rendered policy against the project configuration and test both protected and ordinary changes. Never let a candidate install its own authority.
@@ -29,7 +43,7 @@ See the [optional authenticated review instructions](https://github.com/irl-labs
 
 **Choose repository operator mode and agent sessions independently from agent profile.** Agent profile describes the organization of work. Operator mode describes the number of humans who can authorize or perform integration. Agent sessions describe how many agent sessions each of those humans runs at once. One human directing many agent sessions remains `single-human`; agents do not become independent grantors of human authority merely because they run concurrently.
 
-- **Single-human mode:** omit the lease ledger, Merge Steward delegation, governance-specific PR sections, hand-maintained changed-file manifests, and governance workflow. Keep a read-only local readiness check for exact target ancestry, branch identity, remote divergence, and worktree cleanliness. Run the product's own tests and lint in the generated `Product checks` workflow, protect the integration branch so `Product checks` (and `Evidence gate`, §II.10) must pass, including for administrators so an agent holding an admin token cannot bypass them, while merging stays the principal's job by agreement, and obtain a fresh independent review for genuinely high-risk changes, recorded on the pull request. The review-record publisher, covenant workflow and local covenant preflight belong to the multi-operator modes; a single-human repository that inherited them can remove them (see `MIGRATIONS.md`).
+- **Single-human mode:** omit the lease ledger, Merge Steward delegation, governance-specific PR sections, hand-maintained changed-file manifests, and governance workflow. Keep a read-only local readiness check for exact target ancestry, branch identity, remote divergence, and worktree cleanliness. Run the product's own tests and lint in the generated `Product checks` workflow, protect the integration branch so `Product checks` (and `Evidence gate`, §II.10) must pass, including for administrators so an agent holding an admin token cannot bypass them, while merging stays the principal's job by agreement, and apply the single-human review requirements above. Link the review evidence on the pull request. The review-record publisher, covenant workflow and local covenant preflight belong to the multi-operator modes; a single-human repository that inherited them can remove them (see `MIGRATIONS.md`).
 - **Small-team mode:** a short, named list of operators (two or more) who each direct agents and each may merge, including their own pull requests. Keep the trusted-base CI, exact changed-file manifest, authorized scope, and candidate-bound review record, because several people can now merge and CI is the fact they share. Drop the lease ledger and the single Merge Steward: the claim is an assigned ticket plus a draft pull request opened at the first commit, and a high-risk pull request needs a fresh agent review (a session with no memory of writing it) or another operator's review before its author merges it. Changes to the operator list need a named approver.
 - **Multi-human mode:** add a real Merge Steward role, live Git-work lease ledger, candidate-bound review record, exact changed-file manifest, and trusted-base CI because more than one human can hold write or merge authority and the team is too large, or the scopes too contested, to coordinate by conversation.
 
@@ -37,7 +51,7 @@ Agent sessions are a second, smaller dial. With `one` session per operator, a si
 
 | | One agent session each | Parallel agent sessions each |
 |---|---|---|
-| **One operator** (`single-human`) | Local readiness, ordinary CI, fresh review for high risk | Adds a worktree per session, an overlap check, and draft-at-first-commit |
+| **One operator** (`single-human`) | Local readiness, ordinary CI, risk-based review as above | Adds a worktree per session, an overlap check, and draft-at-first-commit |
 | **A few named operators** (`small-team`) | Assigned ticket plus draft PR as the claim; governance CI without leases; independent review before a high-risk self-merge | All of that, plus a worktree per session; overlap checks cover your own sessions and your teammates' |
 | **Several operators with contested scope** (`multi-human`) | Merge Steward, lease ledger, governance CI | One lease and worktree per session |
 
