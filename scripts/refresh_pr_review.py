@@ -14,15 +14,28 @@ def run(*args, **kwargs):
     return subprocess.run(args, text=True, check=True, capture_output=True, **kwargs).stdout
 
 
+# Match a literal path before its delimiters can start an HTML comment.
+# Real comments consume all their contents, including apparent path rows.
+_BODY_TOKEN = re.compile(
+    r"(^[ \t]*-[ \t]+(?:Approved path:[ \t]+)?`[^`\r\n]+`)|<!--.*?(?:-->|\Z)",
+    re.I | re.M | re.S,
+)
+
+
+def visible_sections(body: str) -> str:
+    return _BODY_TOKEN.sub(lambda m: m[0] if m[1] else re.sub(r"[^\n]", " ", m[0]), body)
+
+
 def replace_section(body, title, content):
-    boundary = re.compile(r"^## " + re.escape(title) + r"[ \t]*\r?$", re.M | re.I)
-    headings = list(boundary.finditer(body))
+    visible = visible_sections(body)
+    boundary = re.compile(r"^[ \t]*## " + re.escape(title) + r"[ \t]*\r?$", re.M | re.I)
+    headings = list(boundary.finditer(visible))
     if len(headings) > 1:
         raise ValueError(f"Ambiguous duplicate PR section: {title}")
     if not headings:
         return body.rstrip() + f"\n\n## {title}\n\n{content}\n"
     after = headings[0].end()
-    following = re.search(r"^## ", body[after:], re.M)
+    following = re.search(r"^[ \t]*## ", visible[after:], re.M)
     end = after + following.start() if following else len(body)
     return body[:after] + "\n\n" + content + "\n\n" + body[end:]
 
@@ -150,6 +163,20 @@ def settle_governance(repo, approved, live, before_edit, *, timeout=600, pause=t
     raise ValueError("Timed out waiting for GitHub governance; inspect runs and resume with the same review")
 
 
+def review_decision(fields: str, head: str) -> str:
+    """Validate the same single record we are about to publish."""
+    lines = fields.splitlines()
+    if "<!--" in fields or any(line.lstrip().startswith("#") for line in lines):
+        raise ValueError("Review fields cannot introduce headings")
+    decisions = ("approve", "block", "needs-work")
+    for label, choices in (("Reviewed head SHA", (head,)), ("Decision", decisions)):
+        pattern = re.compile(r"\s*[-*+]\s*" + r"\s+".join(label.split()) + r"\s*:", re.I)
+        matches = [line for line in lines if pattern.match(line)]
+        if len(matches) != 1 or matches[0] not in {f"- {label}: {item}" for item in choices}:
+            raise ValueError(f"Supply exactly one canonical {label} for the pushed head")
+    return next(choice for choice in decisions if f"- Decision: {choice}" in lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pr", type=int)
@@ -179,11 +206,7 @@ def main():
     body = replace_section(pr["body"], "Changed-file manifest", manifest)
     if args.review:
         fields = args.review.read_text().strip()
-        shas = re.findall(r"^- Reviewed head SHA: ([0-9a-f]{40})$", fields, re.M)
-        if shas != [args.head] or re.search(r"^#", fields, re.M):
-            raise ValueError("Supply review fields for exactly the pushed head")
-        if not re.search(r"^- Decision: (approve|block|needs-work)$", fields, re.M):
-            raise ValueError("Supply the reviewer's actual decision")
+        decision = review_decision(fields, args.head)
         body = replace_section(body, "Risk and review evidence", fields)
     preflight = live()
     if any(preflight[key] != pr[key] for key in pr if key != "statusCheckRollup"):
@@ -194,7 +217,7 @@ def main():
     if current["headRefOid"] != args.head or current["baseRefOid"] != base or current["body"].strip() != body.strip():
         raise ValueError("PR changed during publication; reconcile the live record")
     print(f"{repo}#{args.pr}: {count} files; base {base}; head {args.head}")
-    if args.review and re.search(r"^- Decision: approve$", fields, re.M):
+    if args.review and decision == "approve":
         # Some scaffold profiles have no hosted covenant. Consult GitHub's
         # registered workflows, including installations active from main.
         workflow_paths = run("gh", "api", "--paginate", f"repos/{repo}/actions/workflows?per_page=100",

@@ -15,6 +15,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from framework_config import (
     DEFAULT_FORBIDDEN_PATHS,
     DEFAULT_HIGH_RISK_PATHS,
@@ -107,8 +109,22 @@ def _lines(text: str) -> list[str]:
     return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
 
 
+# Match a literal path before its delimiters can start an HTML comment.
+# Real comments consume all their contents, including apparent path rows.
+_BODY_TOKEN = re.compile(
+    r"(^[ \t]*-[ \t]+(?:Approved path:[ \t]+)?`[^`\r\n]+`)|<!--.*?(?:-->|\Z)",
+    re.I | re.M | re.S,
+)
+
+
+def visible_sections(body: str) -> str:
+    return _BODY_TOKEN.sub(lambda m: m[0] if m[1] else re.sub(r"[^\n]", " ", m[0]), body)
+
+
 def body_section(body: str, heading: str) -> list[str]:
-    lines = _lines(body)
+    lines = _lines(visible_sections(body))
+    if sum(line.strip().casefold() == f"## {heading}".casefold() for line in lines) > 1:
+        raise GovernanceError(f"duplicate section: {heading}")
     start = None
     for index, line in enumerate(lines):
         if line.strip().casefold() == f"## {heading}".casefold():
@@ -118,7 +134,7 @@ def body_section(body: str, heading: str) -> list[str]:
         raise GovernanceError(f"pull-request body is missing '## {heading}'")
     end = len(lines)
     for index in range(start, len(lines)):
-        if lines[index].startswith("## "):
+        if lines[index].lstrip().startswith("## "):
             end = index
             break
     return lines[start:end]
@@ -131,8 +147,7 @@ def _meaningful(value: str) -> bool:
 
 def require_meaningful_section(body: str, heading: str) -> list[str]:
     lines = body_section(body, heading)
-    cleaned = _lines(re.sub(r"<!--.*?-->", "", "\n".join(lines), flags=re.DOTALL))
-    for raw in cleaned:
+    for raw in lines:
         # The agent attribution footer is not content.
         if ATTRIBUTION_FOOTER.fullmatch(raw.strip()):
             continue
@@ -147,13 +162,7 @@ def require_meaningful_section(body: str, heading: str) -> list[str]:
 
 def _field_lines(body: str, heading: str) -> dict[str, list[str]]:
     fields: dict[str, list[str]] = {}
-    section = re.sub(
-        r"<!--.*?-->",
-        "",
-        "\n".join(body_section(body, heading)),
-        flags=re.DOTALL,
-    )
-    for raw in _lines(section):
+    for raw in body_section(body, heading):
         match = re.fullmatch(r"\s*-\s+([^:]+):\s*(.*?)\s*", raw)
         if not match:
             # Coding agents append an attribution footer to the PR body, which
@@ -334,6 +343,8 @@ def declared_manifest(body: str) -> set[str]:
     for line in section:
         match = re.fullmatch(r"\s*-\s+`([^`]+)`\s*", line)
         if match:
+            if match.group(1) in paths:
+                raise GovernanceError("duplicate changed-file manifest path")
             paths.add(match.group(1))
     if not paths:
         raise GovernanceError(

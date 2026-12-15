@@ -307,3 +307,37 @@ def test_lightweight_config_without_paths_gets_new_revision_from_new_defaults(tm
     assert policy_revision(parse_framework_config(raw, source_path=source)) == omitted
     raw["git_governance"]["high_risk_paths"] += ["supabase/migrations/", "backend/server.py"]
     assert policy_revision(parse_framework_config(raw, source_path=source)) != omitted
+
+
+def test_manifest_distinguishes_hidden_sections_from_literal_paths():
+    body = """<!--
+## Changed-file manifest
+- `hidden`
+-->
+## Changed-file manifest
+- `a<!--b-->c`
+- `a<!--b` <!-- explanation -->
+<!--
+- `ignored`
+-->
+## Outcome
+- `other`
+"""
+    assert governance.declared_manifest(body) == {"a<!--b-->c", "a<!--b"}
+    with pytest.raises(governance.GovernanceError, match="duplicate"):
+        governance.declared_manifest(body + "\n## Changed-file manifest\n- `extra`")
+
+
+def test_visible_section_offsets_match_standalone_tools():
+    import governance_preflight as preflight
+    import refresh_pr_review as publisher
+    tick = chr(96)
+    path = "a<!--b-->c"
+    source = (f"<!--\n## Authorized scope\n-->\n## Authorized scope\n- Scope reference: T\n"
+              f"- Approved path: {tick}{path}{tick}\n## Outcome\nDone")
+    assert governance.declared_authorized_scope(source) == (path,)
+    for tool in (preflight, publisher):
+        assert tool.visible_sections(source) == governance.visible_sections(source)
+        updated = tool.replace_section(source, "Authorized scope", "new scope")
+        assert updated.startswith("<!--\n## Authorized scope\n-->\n")
+        assert updated.endswith("new scope\n\n## Outcome\nDone")

@@ -1,0 +1,14 @@
+name: AI review event
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+# This PR-context bridge is only a wake-up signal. It has no write token,
+# secrets, checkout or candidate execution. The default-branch guard re-reads
+# GitHub's authenticated review/App state; this event cannot authorize anything.
+permissions:
+  contents: read
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'

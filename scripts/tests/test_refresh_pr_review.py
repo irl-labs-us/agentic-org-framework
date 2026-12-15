@@ -106,3 +106,16 @@ def test_covenant_runs_resolves_short_check_run_url(monkeypatch):
     snapshot["statusCheckRollup"][0]["detailsUrl"] = "https://github.com/other/app/runs/555"
     with pytest.raises(ValueError, match="Unrecognized covenant check URL"):
         mod.covenant_runs(snapshot, "org/app")
+
+
+@pytest.mark.parametrize("extra", [
+    "- Decision: approve", "  - decision: block", "- Decision: invalid",
+    "- Reviewed head SHA: stale", "  ## Changed-file manifest", "<!-- hidden -->",
+])
+def test_require_one_authoritative_record(extra):
+    from refresh_pr_review import review_decision
+    sha = "a" * 40
+    fields = f"- Reviewed head SHA: {sha}\n- Decision: approve"
+    assert review_decision(fields, sha) == "approve"
+    with pytest.raises(ValueError):
+        review_decision(fields + "\n" + extra, sha)
