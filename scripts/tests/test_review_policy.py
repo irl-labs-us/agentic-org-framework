@@ -165,3 +165,23 @@ def test_attempted_review_is_not_optional_absence(status, conclusion):
     report = compare(cfg, inv, obs)
     assert report["comparison"] == "hold" and "native_approval" in report["unmet"]
     assert obs["native_state"] == "unavailable"
+
+
+@pytest.mark.parametrize("left,right", [
+    (REPO.upper(), REPO), (REPO, REPO.upper()), (REPO.upper(), REPO.upper()),
+])
+def test_only_repository_binding_ignores_ascii_case(left, right):
+    _, cfg, inv, obs = inputs()
+    inv["repository"], obs["repository"] = left, right
+    assert compare(cfg, inv, obs)["comparison"] == "consistent"
+    inv["head_ref"] = inv["head_ref"].upper()
+    with pytest.raises(ValueError):
+        compare(cfg, inv, obs)
+
+
+@pytest.mark.parametrize("wrong", ["other/repo", "example/PROJECT ", "éxample/project", True, None])
+def test_repository_must_match_trusted_policy_even_when_both_inputs_agree(wrong):
+    _, cfg, inv, obs = inputs()
+    inv["repository"] = obs["repository"] = wrong
+    with pytest.raises(ValueError):
+        compare(cfg, inv, obs)

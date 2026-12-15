@@ -50,8 +50,11 @@ def compare(config, inventory, observation):
     if inventory["policy"] != policy_revision(config):
         raise ValueError("policy mismatch")
     repo = config.repository
-    if (any(inventory[key] != observation[key] for key in BINDING)
-            or inventory["repository"] != repo.slug
+    # GitHub owner/repository names are case-insensitive. Refs and digests are exact.
+    slugs = (inventory["repository"], observation["repository"], repo.slug)
+    if (not all(isinstance(slug, str) and slug.isascii() and slug.lower() == repo.slug.lower()
+                for slug in slugs)
+            or any(inventory[key] != observation[key] for key in BINDING if key != "repository")
             or not all(positive_id(item["pr"]) for item in (inventory, observation))
             or inventory["base_ref"] not in (repo.integration_branch, repo.release_branch)
             or not isinstance(inventory["head_ref"], str) or not inventory["head_ref"].strip()
