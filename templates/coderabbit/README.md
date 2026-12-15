@@ -24,6 +24,8 @@ Wait for the process to finish. Require **both** exit 0 and `evidence_verified: 
 
 The verifier checks a native approval by the pinned CodeRabbit bot and a successful matching App check for the PR and revision. It also checks human change requests and structured holds in the PR body and authorized review records. Separately confirm the provider's effective Low limit and current assessment, outstanding discussions, required CI and any human veto. Governed projects retain their existing covenant and scope checks. Single-human projects need no extra publisher, lease or manifest.
 
+If a reviewer requests changes and approves within the same second, keep the hold. [GitHub can create a pending review before submission](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request). A larger review ID alone cannot establish submission order. Obtain a clearly later approval from the same reviewer on the current head.
+
 GitHub reads are sequential. No read-only command locks a PR. Discard evidence on any change or expiry, including a retarget to a branch at the same commit, a new veto or a withdrawn approval. Recheck immediately before acting. The owner alone decides whether to merge. A staging decision never transfers to a production release.
 
 ## Migration and rollback

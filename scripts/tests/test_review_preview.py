@@ -328,6 +328,40 @@ def test_native_human_veto_requires_same_reviewer_to_withdraw(api):
     assert api.verify()[0] == 0
 
 
+@pytest.mark.parametrize("approval_id", [10_001, 9_999])
+def test_same_second_withdrawal_requires_unambiguous_submission_order(api, approval_id):
+    user = dict(id=77, type="User", login="reviewer")
+    veto = dict(id=10_000, user=user, state="CHANGES_REQUESTED", submitted_at="2026-12-11T15:00:00Z")
+    approval = dict(veto, id=approval_id, state="APPROVED", commit_id=HEAD)
+    api.reviews.extend([veto, approval])
+    assert api.verify()[0] == 1
+    api.reviews[-2:] = [approval, veto]
+    assert api.verify()[0] == 1
+    approval["submitted_at"] = "2026-12-11T15:00:01Z"
+    assert api.verify()[0] == 0
+
+
+@pytest.mark.parametrize("count", [1, 10])
+def test_record_parsing_stops_at_deadline(api, monkeypatch, count):
+    api.deadline = 90
+    api.comments.extend(dict(record("approve"), id=i) for i in range(42, 42 + count))
+    clock = Mock(monotonic=Mock(return_value=89))
+    monkeypatch.setattr(verifier, "time", clock)
+    parse = verifier.visible_sections
+    parsed = []
+
+    def delayed(text):
+        parsed.append(text)
+        if len(parsed) == 2:
+            clock.monotonic.return_value = api.deadline
+        return parse(text)
+
+    monkeypatch.setattr(verifier, "visible_sections", delayed)
+    with pytest.raises(ValueError, match="deadline"):
+        api.verify()
+    assert len(parsed) == 2
+
+
 def record(decision="block", base=BASE, ending="\n", expiry="None"):
     fields = f"- Reviewed head SHA: {HEAD}\n- Decision: {decision}\n- Decision expiry: {expiry}"
     payload = dict(repository=REPO, pr=7, head=HEAD, base=base, review_evidence=fields)

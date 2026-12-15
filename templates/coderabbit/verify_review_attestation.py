@@ -37,23 +37,36 @@ def _normalized_body(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
-# Same-line inline code uses matching runs of backticks. Consume it before
-# looking for comments, including in ordinary prose and literal manifest paths.
-_BODY_TOKEN = re.compile(r"(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)|<!--")
+# Only real line starts can open fences. Match the full run before checking
+# the info string. Inside inline code, literal comment markers remain visible.
+_BODY_TOKEN = re.compile(
+    r"^ {0,3}(?P<fence>`{3,}(?!`)(?=[^`\n]*$)|~{3,}(?!~))[^\n]*$"
+    r"|(?<!`)(?P<inline>`+)(?!`)[^\n]*?(?<!`)(?P=inline)(?!`)|<!--",
+    re.M,
+)
 
 
 def visible_sections(body: str) -> str:
-    """Mask real comments without moving any heading or newline."""
+    """Mask comments and code blocks without moving any heading or newline."""
     pieces = []
     start = cursor = 0
     while token := _BODY_TOKEN.search(body, cursor):
         cursor = token.end()
-        if token[1]:
+        if token["inline"]:
             continue
-        close = body.find("-->", cursor)
-        if close < 0 or body.find("<!--", cursor, close) >= 0:
-            raise _BodyError("ambiguous or unclosed HTML comment in pull-request body")
-        cursor = close + 3
+        if fence := token["fence"]:
+            # Skip the entire block at once. Neither apparent headings nor
+            # comment markers inside it can affect the rest of the body.
+            end = re.compile(r"^ {0,3}" + fence[0] + "{" + str(len(fence)) + r",}[ \t]*$", re.M)
+            closing = end.search(body, cursor)
+            if not closing:
+                raise _BodyError("unclosed code fence in pull-request body")
+            cursor = closing.end()
+        else:
+            close = body.find("-->", cursor)
+            if close < 0 or body.find("<!--", cursor, close) >= 0:
+                raise _BodyError("ambiguous or unclosed HTML comment in pull-request body")
+            cursor = close + 3
         pieces.append(body[start:token.start()])
         pieces.append(re.sub(r"[^\n]", " ", body[token.start():cursor]))
         start = cursor
@@ -178,6 +191,8 @@ def human_holds(reviews, head):
         if row["state"] != "CHANGES_REQUESTED" or is_native(row):
             continue
         actor = (row.get("user") or {}).get("id")
+        # IDs can exist while a review is still pending. A same-second
+        # tie cannot establish that the approval was submitted later.
         if type(actor) is int and any(
             (other.get("user") or {}).get("id") == actor
             and other["state"] == "APPROVED" and other.get("commit_id") == head
@@ -249,10 +264,15 @@ def native_decision(reviews, checks, head, pr, repository, head_ref, base, base_
     return 0, expected_url
 
 
-def independent_holds(meta, comments, repository, pr, head, base):
+def independent_holds(meta, comments, repository, pr, head, base, *, deadline=float("inf")):
     """Human records can deny, never authenticate an approval or clear a hold."""
+    def check_time():
+        if time.monotonic() >= deadline:
+            raise ValueError("Review record parsing exceeded its deadline")
+
     sources = [("body",meta.get("body") or "",True)]
     for comment in comments:
+        check_time()
         actor = comment.get("user") or {}
         if actor.get("id") != meta["user"]["id"] and comment.get("author_association") not in {"OWNER","MEMBER","COLLABORATOR"}:
             continue
@@ -274,6 +294,7 @@ def independent_holds(meta, comments, repository, pr, head, base):
         sources.append((str(comment.get("id")),evidence if isinstance(evidence,str) else "",record.get("base")==base))
     holds,expiries = [],[]
     for source,text,current_base in sources:
+        check_time()
         text = _normalized_body(text)
         try:
             if source == "body":
@@ -342,7 +363,8 @@ def independent_holds(meta, comments, repository, pr, head, base):
                 expiries.append((stamp.timestamp(),value))
             except ValueError:
                 holds.append(source+": invalid expiry")
-    return sorted(holds),min(expiries)[1] if expiries else None
+    check_time()
+    return sorted(holds), min(expiries)[1] if expiries else None
 
 
 def guard(api, policy, repository, pr, head, base, head_ref, base_ref):
@@ -394,7 +416,7 @@ def guard(api, policy, repository, pr, head, base, head_ref, base_ref):
         reviews = pages(api, route + "/reviews")
         for collection in (comments, checks, reviews):
             unique(collection, "id")
-        holds, expiry = independent_holds(meta, comments, repository, pr, head, base)
+        holds, expiry = independent_holds(meta, comments, repository, pr, head, base, deadline=api.deadline)
         return reviews, app_checks(checks), holds + human_holds(reviews, head), expiry
 
     # Finish slow coverage reads first. Two samples detect movement but
