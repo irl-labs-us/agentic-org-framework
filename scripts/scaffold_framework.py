@@ -124,7 +124,19 @@ def _operator_list(config: FrameworkConfig) -> str:
     return ", ".join(operators[:-1]) + " and " + operators[-1]
 
 
-def _startup(config: FrameworkConfig) -> str:
+def _engineering_standard(source: Path) -> str:
+    """Publish the same short standard in startup and the generated Git skill."""
+    spec = (source / "FRAMEWORK.md").read_text(encoding="utf-8")
+    heading = "\n#### Engineering review and correction rounds\n"
+    if spec.count(heading) != 1:
+        raise FrameworkConfigError("Expected one engineering review standard in FRAMEWORK.md")
+    standard, end, _ = spec.split(heading)[1].partition("\n#### ")
+    if not end or not standard.strip() or "\n#" in standard:
+        raise FrameworkConfigError("Missing or incomplete engineering review standard")
+    return standard.strip()
+
+
+def _startup(config: FrameworkConfig, source: Path) -> str:
     lines = [
         "# Agent startup",
         "",
@@ -155,6 +167,10 @@ def _startup(config: FrameworkConfig) -> str:
             "- A blocker gets at most two materially distinct attempts. Before a third, stop and send an escalation packet (`FRAMEWORK.md` Appendix B, §II.3): the failing gate or blocker stated precisely; hypotheses tried in order and why each was rejected; commands and tests run with their outputs; files or state changed; spend entered for every agent, evaluator and retry; remaining options ranked, including disabling or narrowing; and the smallest safe handoff a new owner could pick up.",
             "- No mission starts without a dollar allocation. Checkpoints use the spend a person entered from the agent tool's usage report, never your own estimate: report at 50%, freeze scope at 75%, stop substantive work at 90%; at 100% the phase stops. Sub-agents, retries and rescues draw from the same allocation (§II.1, §II.2).",
             "- Record only real customer observations in `docs/operations/EVIDENCE_LEDGER.md`; build-chat requests and your own ideas go in `docs/operations/DECISIONS.md` (§III.9).",
+            "",
+            "## Engineering review and correction rounds",
+            "",
+            _engineering_standard(source),
             "",
             "## Read when the task needs it",
             "",
@@ -447,7 +463,7 @@ def desired_files(source: Path, config: FrameworkConfig) -> dict[str, bytes]:
             "Owner-maintained index: update links and decisions at each handoff; summaries do not grant authority.\n"
         ).encode(),
         "AGENTS.md": _agent_guidance(config).encode(),
-        "docs/coordination/AGENT_STARTUP.md": _startup(config).encode(),
+        "docs/coordination/AGENT_STARTUP.md": _startup(config, source).encode(),
         "docs/CONTROL_MATRIX.md": _control_matrix(source, config).encode(),
     }
     if config.modules.operating_records:

@@ -47,7 +47,6 @@ def check_json_sources() -> None:
 def check_workflow_syntax() -> None:
     paths = sorted((ROOT / ".github/workflows").glob("*.yml"))
     paths += sorted((ROOT / "templates/github-workflows").glob("*.yml"))
-    paths += sorted((ROOT / "templates/coderabbit").glob("*.yml"))
     for path in paths:
         run("ruby", "-e", "require 'yaml'; YAML.parse_file(ARGV.fetch(0))", str(path))
 

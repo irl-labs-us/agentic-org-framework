@@ -121,24 +121,38 @@ def visible_sections(body: str) -> str:
     return _BODY_TOKEN.sub(lambda m: m[0] if m[1] else re.sub(r"[^\n]", " ", m[0]), body)
 
 
-def body_section(body: str, heading: str) -> list[str]:
-    # Normalize before matching line-anchored literal paths and comments.
-    lines = visible_sections(_normalized_body(body)).split("\n")
-    if sum(line.strip().casefold() == f"## {heading}".casefold() for line in lines) > 1:
-        raise GovernanceError(f"duplicate section: {heading}")
-    start = None
-    for index, line in enumerate(lines):
-        if line.strip().casefold() == f"## {heading}".casefold():
-            start = index + 1
-            break
-    if start is None:
+def _section(body: str, heading: str) -> tuple[str, int, int]:
+    """Visible text and cut points in a newline-normalized body, preserving offsets."""
+    visible = visible_sections(body)
+    headings = list(re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M))
+    matches = [i for i, row in enumerate(headings)
+               if row[0].strip().casefold() == f"## {heading}".casefold()]
+    if not matches:
         raise GovernanceError(f"pull-request body is missing '## {heading}'")
-    end = len(lines)
-    for index in range(start, len(lines)):
-        if lines[index].lstrip().startswith("## "):
-            end = index
-            break
-    return lines[start:end]
+    if len(matches) != 1:
+        raise GovernanceError(f"duplicate section: {heading}")
+    index = matches[0]
+    row = headings[index]
+    # A multiline comment can start after the current heading or end right
+    # before the next one. Never cut through the middle of either comment.
+    start = row.start() + len(row[0].rstrip())
+    end = len(body)
+    if index + 1 < len(headings):
+        following = headings[index + 1]
+        end = visible.index("## ", following.start(), following.end())
+    return visible, start, end
+
+
+def body_section(body: str, heading: str) -> list[str]:
+    visible, start, end = _section(_normalized_body(body), heading)
+    return visible[start:end].split("\n")[1:]
+
+
+def replace_body_section(body: str, heading: str, content: str) -> str:
+    """Use the checker's exact section boundaries for feature and release edits."""
+    body = _normalized_body(body)
+    _, start, end = _section(body, heading)
+    return body[:start] + "\n\n" + content.strip("\n") + "\n\n" + body[end:]
 
 
 def _meaningful(value: str) -> bool:
