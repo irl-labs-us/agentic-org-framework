@@ -150,3 +150,18 @@ def test_size_escalation(count, lines):
         item["changed_lines"] = lines
         item["changed_paths"] = [f"{n}.md" for n in range(count)]
     assert compare(cfg, inv, obs)["tier"] == "high"
+
+
+@pytest.mark.parametrize("status,conclusion", [
+    ("completed", "success"), ("completed", "skipped"), ("completed", "failure"),
+    ("completed", "cancelled"), ("in_progress", None)])
+def test_attempted_review_is_not_optional_absence(status, conclusion):
+    _, cfg, inv, _ = inputs("notes.md", routine=True)
+    api = GitHub()
+    api.files[0]["filename"] = "notes.md"
+    api.reviews.clear()
+    api.checks[0].update(status=status, conclusion=conclusion)
+    inv["collector_exit"], obs = api.verify()
+    report = compare(cfg, inv, obs)
+    assert report["comparison"] == "hold" and "native_approval" in report["unmet"]
+    assert obs["native_state"] == "unavailable"

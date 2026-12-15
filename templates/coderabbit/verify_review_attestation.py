@@ -300,7 +300,7 @@ def guard(api, policy, repository, pr, head, base, head_ref, base_ref):
     native_state = "unavailable"
     if native == 0 and not oversized:
         native_state = "approved"
-    elif code == 78 and not (protected or oversized or holds or native_reviews(reviews)):
+    elif code == 78 and not (checks or protected or oversized or holds or native_reviews(reviews)):
         native_state = "absent"
     result = dict(schema=SCHEMA, provider=PROVIDER, repository=repository, pr=pr, base=base, head=head,
                   base_ref=base_ref, head_ref=head_ref, native_state=native_state, observed_at=int(time.time()),

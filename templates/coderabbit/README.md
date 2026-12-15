@@ -24,7 +24,7 @@ python3 -I templates/coderabbit/verify_review_attestation.py \
 printf 'Collector exit %s\n' "$code"
 ```
 
-3. Compare the independent inventory with the result. Exit 0 means the pinned bot and App furnished matching native evidence. Exit 78 means pending, protected or unavailable. Exit 1 or malformed output stops the comparison. The only optional absence is a routine change with no requested assessment, no native review and no holds. The adapter always reports `evidence_verified: false`. A native approval can coexist with a hold. No exit status from these tools grants approval.
+3. Compare the independent inventory with the result. Exit 0 means the pinned bot and App furnished matching native evidence. Exit 78 means pending, protected or unavailable. Exit 1 or malformed output stops the comparison. The only optional absence is a routine change with no requested assessment, no matching App check, no native review and no holds. The adapter always reports `evidence_verified: false`. A native approval can coexist with a hold. No exit status from these tools grants approval.
 4. Run the comparison in the same trusted framework checkout. Supply the trusted full adopter configuration, not a candidate replacement. Confirm the inventory schema below against independent sources before using the output.
 
 ```sh

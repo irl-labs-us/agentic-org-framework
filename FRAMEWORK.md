@@ -362,7 +362,7 @@ Classify the actual change before coding and recheck the whole diff before revie
 
 - Routine documentation and cosmetic edits with no behavioral or policy effect require automated checks.
 - Standard product changes also require relevant product tests and independent AI review.
-- High-risk changes add independent design review, independent testing and authenticated AI approval. Include changes to identity, stored data, billing, deletion, deployment or policy.
+- High-risk changes add independent design review, independent testing and authenticated AI approval. Include changes to identity, stored data, billing, deletion, deployment or policy. Policy includes `AGENTS.md`, `CLAUDE.md`, `FRAMEWORK.md`, `.agentic-org.json`, `.github/`, `docs/governance/`, `docs/strategy/`, `docs/operations/` and framework scripts.
 - Framework and security changes require all high-risk safeguards plus explicit owner approval.
 - Production releases require all applicable safeguards, staging verification and final owner approval on the release revision. Earlier approvals cannot transfer to a release.
 

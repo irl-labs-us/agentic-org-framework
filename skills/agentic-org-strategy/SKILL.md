@@ -3,7 +3,7 @@ name: agentic-org-strategy
 description: "Agentic Organization Framework, Part I: writing, testing or revising a product's Strategy Constitution. Use when drafting or changing docs/strategy/STRATEGY.md or deciding whether work fits the strategy."
 ---
 
-<!-- Generated from FRAMEWORK.md (e843aed94f02) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (24680f286ad6) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part I — Strategy Development
 

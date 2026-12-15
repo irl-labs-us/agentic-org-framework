@@ -89,9 +89,14 @@ def _section(body: str, heading: str, *, required=True):
     visible = visible_sections(body)
     # Preserve legacy Unicode prefixes and masked comments. A raw leading
     # tab stop or four spaces starts indented code, never a heading.
-    headings = [row for row in re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M)
+    candidates = list(re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M))
+    headings = [row for row in candidates
                 if not re.match(r" {4}| {0,3}\t", body[row.start():row.start() + 4])]
     _guard_review_fields(visible, headings)
+    # Older writers treated indented lines as boundaries. Ignoring one could
+    # erase its contents or append a duplicate. Require unambiguous markup.
+    if len(headings) != len(candidates):
+        raise _BodyError("ambiguous indented heading: unindent the section or fence the example")
     matches = [i for i, row in enumerate(headings)
                if row[0].strip().casefold() == f"## {heading}".casefold()]
     if not matches:

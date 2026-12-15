@@ -475,6 +475,7 @@ def test_pagination_requires_stable_check_totals():
 
 @pytest.mark.parametrize("case", ["clean", "veto", "protected", "oversized", "commented"])
 def test_absence_requires_an_unobstructed_observation(api, case):
+    api.checks.clear()
     if case == "commented":
         api.reviews[0]["state"] = "COMMENTED"
     else:
