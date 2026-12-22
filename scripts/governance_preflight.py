@@ -71,12 +71,23 @@ def _sq(text: str) -> str:
 
 
 def runner_git_env() -> dict[str, str]:
-    caller_safe = subprocess.run(["git", "config", "--get-all", "safe.directory"],
-                                 text=True, capture_output=True).stdout.splitlines()
+    # System and global values are already read by the child. Replaying
+    # repository-local configuration as command options would promote trust.
+    result = subprocess.run(
+        ["git", "config", "--show-scope", "-z", "--get-all", "safe.directory"],
+        capture_output=True,
+    )
+    if result.returncode not in (0, 1) or result.stderr:
+        raise Skip("unable to read scoped Git directory trust")
+    parts = result.stdout.split(b"\0")
+    if parts.pop() or len(parts) % 2:
+        raise Skip("incomplete scoped Git configuration")
+    caller_safe = [os.fsdecode(value) for scope, value in zip(parts[::2], parts[1::2])
+                   if scope == b"command"]
     env = {key: value for key, value in os.environ.items()
            if key not in _CALLER_OVERRIDES and not re.match(r"GIT_CONFIG_(KEY|VALUE)_\d+$", key)}
     entries = [f"{key}={value}" for key, value in PINNED_GIT_CONFIG]
-    entries += [f"safe.directory={value}" for value in caller_safe if value]
+    entries += [f"safe.directory={value}" for value in caller_safe]
     env["GIT_CONFIG_PARAMETERS"] = " ".join(_sq(entry) for entry in entries)
     return env
 
@@ -165,18 +176,135 @@ def diff_files(repo: Path, base_sha: str, head_sha: str) -> list[str]:
     return sorted(line for line in output.splitlines() if line)
 
 
+_BodyError = ValueError
+
+
+# BEGIN shared PR section parser
+# Edit check_git_governance.py, then run python scripts/sync_review_parser.py.
+def _normalized_body(text: str) -> str:
+    # GitHub renders other splitlines() separators inline.
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+# Only real line starts can open fences. Match the full run before checking
+# the info string. Inside inline code, literal comment markers remain visible.
+_BODY_TOKEN = re.compile(
+    r"^ {0,3}(?P<fence>`{3,}(?!`)(?=[^`\n]*$)|~{3,}(?!~))[^\n]*$"
+    r"|(?P<escaped>\\[\\<`])"
+    r"|(?<!`)(?P<inline>`+)(?!`)[^\n]*?(?<!`)(?P=inline)(?!`)|<!--",
+    re.M,
+)
+
+
+_REVIEW_FIELD = re.compile(r"^[^\S\n]*[-+*][^\S\n]+(decision|reviewed head sha)[^\S\n]*:", re.M | re.I)
+
+
+def visible_sections(body: str) -> str:
+    """Mask comments and code blocks without moving any heading or newline."""
+    pieces = []
+    start = cursor = 0
+    while token := _BODY_TOKEN.search(body, cursor):
+        cursor = token.end()
+        # Consume escape pairs left-to-right so only odd runs escape an opener.
+        if token["inline"] or token["escaped"]:
+            continue
+        if fence := token["fence"]:
+            # Skip the entire block at once. Neither apparent headings nor
+            # comment markers inside it can affect the rest of the body.
+            end = re.compile(r"^ {0,3}" + fence[0] + "{" + str(len(fence)) + r",}[ \t]*$", re.M)
+            closing = end.search(body, cursor)
+            if not closing:
+                raise _BodyError("unclosed code fence in pull-request body")
+            cursor = closing.end()
+        else:
+            # Indented code can contain prose before the delimiter. Do not
+            # treat that delimiter as authority to hide later sections.
+            line = body.rfind("\n", 0, token.start()) + 1
+            if re.match(r" {4}| {0,3}\t", body[line:line + 4]):
+                raise _BodyError("ambiguous indented HTML comment: fence the example")
+            close = body.find("-->", cursor)
+            if close < 0 or body.find("<!--", cursor, close) >= 0:
+                # Legacy automation only recognizes inline literals on one
+                # line. Never guess across a potential review boundary.
+                raise _BodyError(
+                    "ambiguous or unclosed HTML comment in pull-request body. "
+                    "Close real comments, or fence multiline examples with ~~~ on separate lines."
+                )
+            if _REVIEW_FIELD.search(body, cursor, close):
+                raise _BodyError("ambiguous review field in HTML comment: fence the example")
+            cursor = close + 3
+        pieces.append(body[start:token.start()])
+        pieces.append(re.sub(r"[^\n]", " ", body[token.start():cursor]))
+        start = cursor
+    pieces.append(body[start:])
+    return "".join(pieces)
+
+
+def _guard_review_fields(visible: str, headings) -> None:
+    """Keep a boundary in legacy prose from dropping a decision during reads or edits."""
+    # Reserve these labels throughout the body. Examples belong in fences.
+    # A second decision, even after an apparent heading, requires reconciliation.
+    review = [i for i, row in enumerate(headings)
+              if row[0].strip().casefold() == "## risk and review evidence"]
+    if len(review) > 1:
+        raise _BodyError("duplicate section: Risk and review evidence")
+    seen = set()
+    for field in _REVIEW_FIELD.finditer(visible):
+        key = field[1].casefold()
+        if not review:
+            raise _BodyError("pull-request body is missing '## Risk and review evidence'")
+        if key in seen:
+            raise _BodyError(f"ambiguous review field: {key}")
+        index = review[0]
+        if field.start() < headings[index].end() or (
+            index + 1 < len(headings) and field.start() >= headings[index + 1].start()
+        ):
+            raise _BodyError(f"misplaced review field: {key}")
+        seen.add(key)
+
+
+def _section(body: str, heading: str, *, required=True):
+    """Return visible text and edit offsets in the newline-normalized body."""
+    visible = visible_sections(body)
+    # Preserve legacy Unicode prefixes and masked comments. A raw leading
+    # tab stop or four spaces starts indented code, never a heading.
+    candidates = list(re.finditer(r"^[^\S\n]*## [^\n]*", visible, re.M))
+    headings = [row for row in candidates
+                if not re.match(r" {4}| {0,3}\t", body[row.start():row.start() + 4])]
+    _guard_review_fields(visible, headings)
+    # Older writers treated indented lines as boundaries. Ignoring one could
+    # erase its contents or append a duplicate. Require unambiguous markup.
+    if len(headings) != len(candidates):
+        raise _BodyError("ambiguous indented heading: unindent the section or fence the example")
+    matches = [i for i, row in enumerate(headings)
+               if row[0].strip().casefold() == f"## {heading}".casefold()]
+    if not matches:
+        if required:
+            raise _BodyError(f"pull-request body is missing '## {heading}'")
+        return None
+    if len(matches) != 1:
+        raise _BodyError(f"duplicate section: {heading}")
+    index = matches[0]
+    row = headings[index]
+    # Cut before any trailing comment. Preserve the next heading's indentation
+    # without leaving a dangling comment closure in front of it.
+    start = row.start() + len(row[0].rstrip())
+    end = len(body)
+    if index + 1 < len(headings):
+        following = headings[index + 1]
+        marker = visible.index("## ", following.start(), following.end())
+        end = following.start() + len(body[following.start():marker].rstrip())
+    return visible, start, end
+# END shared PR section parser
+
+
 def replace_section(body: str, title: str, content: str) -> str:
-    """Same rewrite the review publisher (refresh_pr_review.py) applies after a push."""
-    boundary = re.compile(r"^## " + re.escape(title) + r"[ \t]*\r?$", re.M | re.I)
-    headings = list(boundary.finditer(body))
-    if len(headings) > 1:
-        return body  # the checker reports the ambiguity itself
-    if not headings:
+    body = _normalized_body(body)
+    section = _section(body, title, required=False)
+    if section is None:
         return body.rstrip() + f"\n\n## {title}\n\n{content}\n"
-    after = headings[0].end()
-    following = re.search(r"^## ", body[after:], re.M)
-    end = after + following.start() if following else len(body)
-    return body[:after] + "\n\n" + content + "\n\n" + body[end:]
+    _, start, end = section
+    return body[:start] + "\n\n" + content.strip("\n") + "\n\n" + body[end:]
 
 
 def manifest(files: list[str]) -> str:
@@ -284,7 +412,10 @@ def check_push(repo: Path, config: dict, github: GitHub, branch: str, head_sha: 
         base_ref = pr["baseRefName"]
         base_sha = remote_sha(repo, remote, base_ref)
         files = diff_files(repo, base_sha, head_sha)
-        body = replace_section(pr.get("body") or "", "Changed-file manifest", manifest(files))
+        try:
+            body = replace_section(pr.get("body") or "", "Changed-file manifest", manifest(files))
+        except _BodyError as exc:
+            return f"Cannot safely refresh the PR manifest: {exc}"
         verdict, output = run_checker(
             repo, base_ref=base_ref, head_ref=branch, base_sha=base_sha, head_sha=head_sha,
             body=body, prior_prs=github.prior_prs(branch, pr.get("number")),
@@ -375,9 +506,9 @@ def check_body_text(
     if pr_ref and not pr:
         if not github.available:
             github.note_unavailable("the PR named in the command")
-        return None  # cannot identify the PR; the hosted check decides
+        raise Skip("cannot identify the requested PR")
     if pr and pr.get("state") != "OPEN":
-        return None  # the hosted check never runs on a closed or merged PR
+        raise Skip("PR is closed or merged")
     if pr:
         branch = pr["headRefName"]
         base_ref = base_ref or pr["baseRefName"]
@@ -388,7 +519,7 @@ def check_body_text(
         exclude = pr.get("number")
     else:
         if not branch or branch in {integration, release}:
-            return None
+            raise Skip("no open PR or feature branch to check")
         # A new PR's head is the pushed branch tip; fall back to the local HEAD only
         # for the current branch (gh pushes it when creating the PR).
         git(repo, "fetch", "--quiet", "--no-tags", remote, branch, check=False)
@@ -634,9 +765,15 @@ def main() -> int:
     try:
         return args.func(args)
     except Skip as exc:
+        if args.command == "check-body":
+            warn(f"unchecked: {exc}")
+            return 2
         warn(str(exc))
         return 0
-    except Exception as exc:  # noqa: BLE001 - a broken preflight must never block work
+    except Exception as exc:  # noqa: BLE001 - hooks remain best effort
+        if args.command == "check-body":
+            warn(f"unchecked: {type(exc).__name__}")
+            return 2
         warn(f"skipped after an unexpected error: {type(exc).__name__}: {exc}")
         return 0
 

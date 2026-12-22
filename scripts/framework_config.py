@@ -34,6 +34,9 @@ MANDATORY_HIGH_RISK_PATHS = (
     "scripts/check_pr_readiness.py", "scripts/create_feature_worktree.py",
     "scripts/create_release_pr.py", "scripts/sync_pr_manifest.py",
     "scripts/framework_doctor.py", "scripts/scaffold_framework.py",
+    "scripts/governance_preflight.py", "scripts/refresh_pr_review.py",
+    "scripts/verify_review_attestation.py", "scripts/revalidate_covenant.py",
+    "scripts/preview_coderabbit.py", "scripts/review_policy.py", "scripts/sync_review_parser.py", "templates/coderabbit/",
     "scripts/operating_records.py", "scripts/operating_review.py",
     "scripts/eval_reminders.py", "scripts/run_evaluations.py", "scripts/check_evidence_gate.py", "docs/governance/", "docs/strategy/",
     "docs/operations/", "docs/coordination/GIT_OPERATIONS_COVENANT.md",
@@ -41,6 +44,31 @@ MANDATORY_HIGH_RISK_PATHS = (
 )
 
 DEFAULT_FORBIDDEN_PATHS = (".env", ".idea/", "node_modules/")
+
+
+def _configured_path_match(path: str, rule: str, *, directory_anywhere: bool) -> bool:
+    if rule.endswith("/"):
+        directory = rule.rstrip("/")
+        if directory_anywhere:
+            return directory in path.split("/")[:-1]
+        return path.startswith(rule)
+    if directory_anywhere:
+        return path.split("/")[-1] == rule
+    return path == rule
+
+
+def is_high_risk(
+    path: str,
+    configured_paths: tuple[str, ...] = DEFAULT_HIGH_RISK_PATHS,
+) -> bool:
+    lowered = path.casefold()
+    return (
+        any(
+            _configured_path_match(path, rule, directory_anywhere=False)
+            for rule in (*MANDATORY_HIGH_RISK_PATHS, *configured_paths)
+        )
+        or any(token in lowered for token in ("auth", "security", "billing", "delete"))
+    )
 
 
 class FrameworkConfigError(ValueError):
@@ -196,6 +224,25 @@ def _boolean(value: Any, field: str) -> bool:
     return value
 
 
+def resolve_operator_mode(operator_value: Any, profile: str | None) -> str:
+    """Share the profile default with tools reading just the review configuration."""
+    if operator_value is None:
+        profile = _string(profile, "profile")
+        if profile not in PROFILES:
+            raise FrameworkConfigError("Unknown framework profile")
+    operator_mode = (
+        _string(operator_value, "git_governance.operator_mode")
+        if operator_value is not None
+        else ("multi-human" if profile == "multi" else "single-human")
+    )
+    if operator_mode not in OPERATOR_MODES:
+        raise FrameworkConfigError(
+            "git_governance.operator_mode must be one of: "
+            + ", ".join(sorted(OPERATOR_MODES))
+        )
+    return operator_mode
+
+
 def _branch(value: Any, field: str) -> str:
     branch = _string(value, field)
     if (
@@ -292,17 +339,7 @@ def parse_framework_config(raw: Any, *, source_path: Path | None = None) -> Fram
         },
         "git_governance",
     )
-    operator_value = governance_raw.get("operator_mode")
-    operator_mode = (
-        _string(operator_value, "git_governance.operator_mode")
-        if operator_value is not None
-        else ("multi-human" if profile == "multi" else "single-human")
-    )
-    if operator_mode not in OPERATOR_MODES:
-        raise FrameworkConfigError(
-            "git_governance.operator_mode must be one of: "
-            + ", ".join(sorted(OPERATOR_MODES))
-        )
+    operator_mode = resolve_operator_mode(governance_raw.get("operator_mode"), profile)
     ledger_value = governance_raw.get("ledger_url")
     ledger_url = None if ledger_value is None else _string(ledger_value, "git_governance.ledger_url")
     if operator_mode == "multi-human":

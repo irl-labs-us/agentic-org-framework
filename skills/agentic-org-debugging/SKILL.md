@@ -3,7 +3,7 @@ name: agentic-org-debugging
 description: "Agentic Organization Framework, Part V: debugging and escalation. Use when blocked, triaging an incident, after a second failed attempt on the same blocker, or writing an escalation packet or debug case."
 ---
 
-<!-- Generated from FRAMEWORK.md (aa7a889bdca8) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (e39f4d56dbd5) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part V — Debugging & Escalation Protocol
 
@@ -37,6 +37,8 @@ Each case names exactly one writer and the exact scope they own; everyone else i
 ### V.5 The two-attempt stop rule (restated from II.3, the load-bearing rule of this whole framework)
 
 Before each attempt: record the hypothesis, predicted evidence, exact writer scope, and the test/gate that would confirm or falsify it. A retry that changes syntax/parameters/prompts without changing the causal hypothesis is *the same attempt*. After the second failed attempt: stop all remediation, preserve the branch and failing evidence, set status to `blocked`/`needs_coordination`, and produce the escalation packet (Appendix B). No QA failure or unmet acceptance criterion, by itself, grants a third attempt or more budget. A human, new agent, or external model may investigate only after explicit accountable-owner + Strategy Lead authorization — and that intervention and its cost must be attributed and preserved, not lost, which is the specific traceability gap the postmortem flagged.
+
+Also apply §III.8. If a cause recurs, pause immediately for architectural reassessment. If findings persist after two correction rounds on the assignment, escalate before further corrections, even when individual blockers have attempts left.
 
 ### V.6 Evidence and privacy
 

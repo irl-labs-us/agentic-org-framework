@@ -3,7 +3,7 @@ name: agentic-org-governance
 description: "Agentic Organization Framework §III.11 and §III.13: agent governance and runtime harness requirements. Use before production use of an agent, for a high-risk change, a policy exception, or when the governance summary does not settle a question."
 ---
 
-<!-- Generated from FRAMEWORK.md (aa7a889bdca8) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (e39f4d56dbd5) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.11 Agent governance: policy, process, and monitoring (mandatory before production use)
 

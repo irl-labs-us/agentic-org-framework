@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "provider": "github-coderabbit",
+  "repository": "<org>/<repo>",
+  "bot_id": 136622811,
+  "app_id": 347564,
+  "login": "coderabbitai[bot]",
+  "app_slug": "coderabbitai",
+  "check_name": "CodeRabbit",
+  "base_branches": [
+    "__INTEGRATION_BRANCH__",
+    "__RELEASE_BRANCH__"
+  ]
+}

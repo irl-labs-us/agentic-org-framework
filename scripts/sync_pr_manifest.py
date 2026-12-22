@@ -37,6 +37,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import check_git_governance as covenant
 from framework_config import FrameworkConfigError, load_framework_config
 
 class SyncError(RuntimeError):
@@ -51,52 +52,18 @@ def run(*command: str) -> str:
     return result.stdout.strip()
 
 
-def _section_bounds(lines: list[str], heading: str) -> tuple[int, int]:
-    """
-    Line-index bounds (start, end) of a '## <heading>' section's body --
-    start is the line right after the heading, end is the next '## '
-    heading (or EOF). Was reimplemented identically in body_section() and
-    replace_section() below (a same-file duplication, distinct from -- and
-    safe to fix unlike -- the cross-script body_section() duplication in
-    check_git_governance.py/check_pr_readiness.py/create_release_pr.py,
-    which is a deliberate "stay independently runnable" tradeoff; code-
-    review reuse finding, 2026-09-10).
-    """
-    start = None
-    for index, line in enumerate(lines):
-        if line.strip().casefold() == f"## {heading}".casefold():
-            start = index + 1
-            break
-    if start is None:
-        raise SyncError(f"existing PR body is missing '## {heading}'")
-    end = len(lines)
-    for index in range(start, len(lines)):
-        if lines[index].startswith("## "):
-            end = index
-            break
-    return start, end
-
-
-
-def _lines(text: str) -> list[str]:
-    # Duplicated from check_git_governance.py: split the PR body only on real
-    # newlines, as the covenant does. str.splitlines() also splits on U+2028
-    # and similar characters that GitHub renders inline.
-    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-
-
 def body_section(body: str, heading: str) -> str:
-    """Return a '## <heading>' section's raw text, stripped of surrounding blank lines."""
-    lines = _lines(body)
-    start, end = _section_bounds(lines, heading)
-    return "\n".join(lines[start:end])
+    try:
+        return "\n".join(covenant.body_section(body, heading)).strip("\n")
+    except covenant.GovernanceError as exc:
+        raise SyncError(str(exc)) from exc
 
 
 def replace_section(body: str, heading: str, new_text: str) -> str:
-    """Replace a '## <heading>' section's content in-place, preserving every other section verbatim."""
-    lines = _lines(body)
-    start, end = _section_bounds(lines, heading)
-    return "\n".join(lines[:start]) + "\n\n" + new_text.strip("\n") + "\n\n" + "\n".join(lines[end:])
+    try:
+        return covenant.replace_body_section(body, heading, new_text)
+    except covenant.GovernanceError as exc:
+        raise SyncError(str(exc)) from exc
 
 
 def open_pr_numbers(repo_slug: str, base_branch: str, head_branch: str) -> list[int]:

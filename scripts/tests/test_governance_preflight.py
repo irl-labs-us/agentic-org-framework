@@ -532,3 +532,25 @@ def test_a_checker_fail_that_is_only_a_git_error_does_not_block(env):
     git(repo, "rebase", "-q", "staging")
     commit(repo, "docs/note.md")
     assert pre_push(repo, environ).returncode == 0
+
+
+def test_local_directory_trust_stays_local(env, monkeypatch):
+    repo, _, _ = env
+    monkeypatch.chdir(repo)
+    git(repo, "config", "--local", "safe.directory", "/local-only")
+    monkeypatch.setenv("GIT_CONFIG_PARAMETERS", "'safe.directory=' 'safe.directory=/allowed path'")
+    settings = gp.runner_git_env()["GIT_CONFIG_PARAMETERS"]
+    assert "/local-only" not in settings
+    assert settings.endswith("'safe.directory=' 'safe.directory=/allowed path'")
+
+
+@pytest.mark.parametrize("state", ["MERGED", "CLOSED"])
+def test_explicit_check_requires_a_verdict(env, state):
+    repo, environ, tmp = env
+    view = tmp / "view.json"
+    view.write_text(json.dumps({"state": state}))
+    environ["FAKE_GH_PR_VIEW"] = str(view)
+    result = check_body(repo, environ, "ignored", tmp)
+    assert result.returncode != 0
+    assert "unchecked" in result.stderr.lower()
+    assert "passes" not in result.stdout

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 from framework_config import FrameworkConfigError, load_framework_config  # noqa: E402
 from framework_doctor import diagnose  # noqa: E402
 from scaffold_framework import (  # noqa: E402
+    _engineering_standard,
     apply_changes,
     canonical_bootstrap_hashes,
     desired_files,
@@ -57,6 +59,54 @@ def install(target: Path) -> None:
     config = load_framework_config(repo=target, required=True)
     changes, hashes = plan_changes(target, desired_files(SOURCE, config))
     apply_changes(target, changes, hashes, specification_source(SOURCE))
+
+
+@pytest.mark.parametrize("profile", ["lightweight", "solo", "multi"])
+@pytest.mark.parametrize("mode", ["single-human", "small-team", "multi-human"])
+def test_engineering_review_is_required_for_every_installation(tmp_path, profile, mode):
+    write_config(tmp_path, profile=profile, operator_mode=mode)
+    install(tmp_path)
+    startup = (tmp_path / "docs/coordination/AGENT_STARTUP.md").read_text(encoding="utf-8")
+    required = startup.split("## Read when the task needs it")[0]
+    assert "two materially distinct attempts" in required
+    assert "two correction rounds per assignment" in required
+    standard = required.split("## Engineering review and correction rounds\n", 1)[1].strip()
+    matrix = (tmp_path / "docs/CONTROL_MATRIX.md").read_text(encoding="utf-8")
+    _, separator, tiers = matrix.partition(
+        "## Single-human review requirements\n"
+    )
+    assert bool(separator) == (mode == "single-human")
+    skill = (SOURCE / "skills/agentic-org-git/SKILL.md").read_text(encoding="utf-8")
+    assert standard in skill
+    for phrase in ("independent design review", "root cause", "independent testing",
+                   "If a cause recurs, pause immediately for architectural reassessment.",
+                   "If findings persist after round two, stop and escalate.",
+                   "explicit owner and Strategy Lead reauthorization",
+                   "only the stated additional rounds, at most two",
+                   "An unspecified count means zero.", "Keep cumulative counts",
+                   "active correction time", "earliest limit"):
+        assert phrase in standard
+    if mode == "single-human":
+        assert tiers.strip() in skill
+        for phrase in ("automated checks", "independent AI review", "authenticated AI approval",
+                       "explicit owner approval", "staging verification", "final owner approval",
+                       "Low or Minimal", "human objections", "comparison only"):
+            assert phrase in tiers
+        instructions = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+        assert "Single-human review requirements in `docs/CONTROL_MATRIX.md`" in instructions
+        assert "Markdown cannot grant approval" in instructions
+        assert not (tmp_path / "docs/coordination/GIT_WORK_REGISTRY.md").exists()
+
+
+@pytest.mark.parametrize("case", ["missing", "duplicate", "empty", "unbounded"])
+def test_invalid_review_standard_stops_generation(tmp_path, case):
+    heading = "\n#### Engineering review and correction rounds\n"
+    end = "\n#### Next section\n"
+    source = {"missing": end, "duplicate": heading * 2 + "text" + end,
+              "empty": heading + end, "unbounded": heading + "text\n### Later" + end}
+    (tmp_path / "FRAMEWORK.md").write_text(source[case], encoding="utf-8")
+    with pytest.raises(FrameworkConfigError, match="engineering review standard"):
+        _engineering_standard(tmp_path)
 
 
 def test_scaffold_is_idempotent_and_uses_custom_branches(tmp_path: Path) -> None:
@@ -336,12 +386,42 @@ def test_agent_sessions_shape_startup_and_matrix(
     assert ("| parallel-sessions |" in matrix) is (agent_sessions == "parallel")
 
 
+def _source_files():
+    # Keep ordinary ownership checks, including a caller's existing config.
+    # Never direct the source read through an inherited Git index or worktree.
+    allowed = {"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
+               "GIT_TEST_ASSUME_DIFFERENT_OWNER"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k in allowed}
+    listing = subprocess.check_output(
+        ["git", "-c", "core.fsmonitor=false", "ls-files", "-z"], cwd=SOURCE, env=env)
+    return os.fsdecode(listing).split("\0")
+
+
+def test_source_read_preserves_only_existing_ownership_trust(tmp_path, monkeypatch):
+    # Simulate a foreign checkout, with and without explicit user trust.
+    config = tmp_path / "global.gitconfig"
+    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "redirect"))
+    config.write_text("[safe]\n    directory = " + str(SOURCE) + "\n")
+    assert "FRAMEWORK.md" in _source_files()
+    config.write_text("[safe]\n    directory = /unrelated\n")
+    with pytest.raises(subprocess.CalledProcessError):
+        _source_files()
+
+
+@pytest.fixture(scope="session")
+def tracked_source_files():
+    # Collect before the function-scoped fixture isolates temporary Git repos.
+    return _source_files()
+
+
 @pytest.mark.parametrize("profile", ["lightweight", "solo", "multi"])
 @pytest.mark.parametrize("mode", ["single-human", "small-team", "multi-human"])
 @pytest.mark.parametrize("custom", [False, True])
-def test_actual_tracked_template_adoption(tmp_path, profile, mode, custom):
+def test_actual_tracked_template_adoption(tmp_path, profile, mode, custom, tracked_source_files):
     import shutil
-    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=SOURCE).decode().split("\0")
+    tracked = tracked_source_files
     for relative in filter(None, tracked):
         source = SOURCE / relative
         if source.is_file():

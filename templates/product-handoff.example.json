@@ -1,0 +1,25 @@
+{
+  "source": "linear:DEMO-42",
+  "owner": "Sample product lead",
+  "outcome": "A reader can recover a saved filter after reopening the page.",
+  "brief": "Sample brief v2",
+  "prototype": "Sample filter flow v3",
+  "pull_request": "example/demo#14",
+  "head": "0123456789abcdef0123456789abcdef01234567",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "expected": "A saved filter survives reload.",
+      "evidence": "test_filter_survives_reload",
+      "revision": "0123456789abcdef0123456789abcdef01234567",
+      "result": "pass"
+    },
+    {
+      "id": "AC-2",
+      "expected": "A rejected save preserves the previous filter.",
+      "evidence": "test_rejected_filter_save",
+      "revision": "0123456789abcdef0123456789abcdef01234567",
+      "result": "fail"
+    }
+  ]
+}
