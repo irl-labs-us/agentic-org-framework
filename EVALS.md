@@ -34,16 +34,19 @@ Ask **“What should the customer be able to do, and what would count as a bad r
 
 A trace links the steps in a request. Each span describes one operation. Trace early, including model calls, tools, handoffs, errors and outcomes. Group related turns with an opaque session ID. Check what is captured before using real data.
 
-For a disposable synthetic walkthrough, run [Phoenix](https://github.com/Arize-ai/phoenix) locally with Docker in one terminal. This example uses temporary storage. Save the comparison before stopping the container.
+Choose one setup. The walkthrough was tested with Phoenix 23.2.0, arize-phoenix-otel 0.17.4 and arize-phoenix-client 5.1.1.
+
+- **Shared, hosted or authenticated Phoenix.** Keep authentication enabled. Use the collector URL from Settings and inject an authorized `PHOENIX_API_KEY` from your secret manager into the SDK environment. Check [Phoenix authentication](https://arize.com/docs/phoenix/self-hosting/features/authentication) before exporting. A 401 means the request failed. Check credentials and access before continuing.
+- **Disposable local exercise only.** On a private, single-user machine with no other service on port 6006, start the following isolated [Phoenix](https://github.com/Arize-ai/phoenix) container. It accepts unauthenticated local connections. Use only fictional inputs, no mounts and no credentials. Never use this configuration on a shared host or with real data. Wait for application startup to complete. Save your comparison and stop the container with Ctrl+C when finished.
 
 ```sh
-docker run --rm -p 127.0.0.1:6006:6006 arizephoenix/phoenix
+docker run --rm -p 127.0.0.1:6006:6006 -e PHOENIX_ENABLE_AUTH=false -e PHOENIX_TELEMETRY_ENABLED=false arizephoenix/phoenix@sha256:1da28a01ffc354d504210ba015c8feed2830691ba3b7d7142c55fd803e13aa21
 ```
 
-In an isolated Python environment in another terminal, install the [tracing SDK](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel) and experiment client. For hosted use, substitute the collector URL from Settings and inject PHOENIX_API_KEY from your secret manager.
+In another terminal with an isolated Python environment, install the [tracing SDK](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel) and experiment client. Set this endpoint only for the local exercise.
 
 ```sh
-python3 -m pip install 'arize-phoenix-otel>=0.16' arize-phoenix-client
+python3 -m pip install 'arize-phoenix-otel==0.17.4' 'arize-phoenix-client==5.1.1'
 export PHOENIX_COLLECTOR_ENDPOINT=http://127.0.0.1:6006
 ```
 
@@ -99,10 +102,17 @@ from phoenix.client.experiments import create_evaluator
 
 @create_evaluator(kind="CODE", name="decision")
 def decision(output: dict, expected: dict) -> bool:
+    for row in (output, expected):
+        value = row.get("decision") if isinstance(row, dict) else None
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Expected a nonempty decision string")
     return output["decision"] == expected["decision"]
 
 @create_evaluator(kind="CODE", name="tool-use")
 def tool_use(output: dict, expected: dict) -> bool:
+    for row in (output, expected):
+        if not isinstance(row, dict) or type(row.get("called")) is not bool:
+            raise ValueError("Expected a boolean tool-use flag")
     return output["called"] is expected["called"]
 ```
 
