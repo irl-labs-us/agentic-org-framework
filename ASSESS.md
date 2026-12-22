@@ -16,6 +16,20 @@ For applications, inventory representative journeys and choose a consequential t
 
 For organizations, bound the first review to a selected product portfolio and **two or three consequential workflows**. Use [organization scope](templates/assessment/ORGANIZATION.md). Interview process participants and triangulate their reports with authorized workflow observations or artifacts. Sample roles, handoffs, ordinary cases and exceptions; document missing voices and sampling bias. Inventory products, customer segments/journeys, systems/data, decision rights, capabilities, cost/capacity and owners only where evidence exists. Reference each product's canonical strategy alongside organizational objectives. Product autonomy remains within explicitly established organizational constraints.
 
+### Existing applications with customer-facing agents
+
+Use the current inventory. If unclear, ask whether an agent actually interacts with customers today. A working prototype counts. A planned capability, conventional interface or internal assistant alone does not. For no, record “Not applicable at this time” in the intake. For unknown, record the uncertainty. In either case skip this module, including sample exercises and reminders, and continue the general assessment.
+
+For yes, use [EVALS.md](EVALS.md) within the agreed review contract. Start by asking “Which customer outcome are we evaluating, and what evidence of actual use can we review for this version?” Assessment alone grants no permission to install instrumentation, export data, run experiments or enable reminders.
+
+1. **Map the live journey.** Identify agents, handoffs, deployed revisions, existing traces, feedback, support records, outcome events and previous evaluations. Check coverage and freshness. Confirm permissions separately for inspection, replay and provider processing, including Phoenix and PXI. Store only safe references in the report. Keep raw customer data out of the repository.
+2. **Prefer observed use.** Define the eligible population, unit, window and sampling method. Sample ordinary sessions across journeys and customer groups, including successes, recoveries and sessions without feedback. Investigate complaints, corrections, abandonment and high-impact exceptions separately. Report counts, denominators, exclusions, missing outcomes and bias. A complaint sample cannot establish prevalence. Confirm customer outcomes independently of tool success.
+3. **Reconstruct decisions.** Review authorized conversations and label recurring errors. Have reviewers independently establish expected behavior. Preserve relevant state only through the decision point. Keep a customer’s related sessions in one split and reserve fresh cases for confirmation. Separate observed, reconstructed and synthetic evidence. Use synthetic examples to cover gaps or rare boundaries only.
+4. **Test within scope.** If authorized, compare the deployed version and a candidate on the same frozen cases and rubric with side effects isolated. Report new failures alongside improvements and distinguish replay from actual customer outcomes. Otherwise propose the smallest useful experiment. Name an owner and when to revisit with fresh traffic.
+5. **Handle missing traces.** Seek permitted aggregate outcomes, redacted support examples or an owner walkthrough. State what each can establish. If customer outcomes remain unavailable, leave production performance undetermined and propose the smallest collection step and review trigger. A passing synthetic test cannot establish real performance.
+
+See the [fictional Daybook assessment](EVALS.md#existing-products) for a date-filter example.
+
 ## 3. Assess applicable criteria
 
 | Lens | Application questions | Organization questions |

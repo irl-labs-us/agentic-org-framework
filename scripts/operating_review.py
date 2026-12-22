@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Advisory local review; explicit host scheduling is separate. No external sends."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import math
@@ -122,19 +123,36 @@ def archive_outbox(state_path, archive_path, handoff_ref=None):
                 **handoff}
 
 
-def run_review(config, bundle, state_path, now, force=False):
-    started = time.monotonic()
-    validate_config(config)
-    if not config['enabled']: return {'status': 'disabled', 'notifications': []}
+@contextmanager
+def locked_state(state_path):
     # flock releases automatically on interruption; there is no stale lock to steal.
     import fcntl
     state_path = Path(state_path)
     state_path.parent.mkdir(parents=True, exist_ok=True)
     with open(str(state_path) + '.lock', 'a') as lock:
         try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError: return {'status': 'overlap', 'notifications': []}
+        except BlockingIOError:
+            yield None
+            return
         state = load(state_path) if state_path.exists() else {}
         if not isinstance(state, dict): raise ValueError('invalid state object')
+        yield state
+
+
+def save_state(state_path, result):
+    without_handoff = {key: value for key, value in result.items() if key != 'last_outbox_handoff'}
+    if serialized_size(without_handoff) > MAX_JSON_BYTES - HANDOFF_RESERVE_BYTES:
+        raise ValueError('review state exceeds working capacity reserved for outbox handoff; previous state preserved')
+    atomic_write(state_path, result, max_bytes=MAX_JSON_BYTES)
+
+
+def run_review(config, bundle, state_path, now, force=False):
+    started = time.monotonic()
+    validate_config(config)
+    if not config['enabled']: return {'status': 'disabled', 'notifications': []}
+    with locked_state(state_path) as state:
+        if state is None: return {'status': 'overlap', 'notifications': []}
+        if 'eval_project' in state: raise ValueError('use separate state for customer evals')
         config_digest = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
         if not force and state.get('status') != 'failed' and config_digest == state.get('config_digest') and state.get('next_due') and instant(state['next_due']) > now:
             return {'status': 'not_due', 'notifications': [], 'next_due': state['next_due']}
@@ -183,30 +201,46 @@ def run_review(config, bundle, state_path, now, force=False):
         # Advisory strings can expand far beyond their input size. Keep their
         # count in state; the returned report retains every diagnostic verbatim.
         snapshot = dict(result, diagnostics=[])
-        without_handoff = {key: value for key, value in snapshot.items() if key != 'last_outbox_handoff'}
-        if serialized_size(without_handoff) > MAX_JSON_BYTES - HANDOFF_RESERVE_BYTES:
-            raise ValueError('review state exceeds working capacity reserved for outbox handoff; previous state preserved')
-        atomic_write(state_path, snapshot, max_bytes=MAX_JSON_BYTES)
+        save_state(state_path, snapshot)
         return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--records', default='docs/operations/records.json')
-    parser.add_argument('--config', default='docs/operations/review-config.json')
-    parser.add_argument('--state', default='docs/operations/review-state.json')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--config', default='docs/operations/review-config.json')
+    modes.add_argument('--eval-config')
+    parser.add_argument('--event')
+    parser.add_argument('--event-id')
+    parser.add_argument('--state')
     parser.add_argument('--archive-outbox', type=Path, help='Archive retained notifications to this new file, preserving review metadata; does not run a review')
     parser.add_argument('--handoff-ref', help='Owner attestation/reference that pending notices were handed to their consumer before archival')
     parser.add_argument('--now'); parser.add_argument('--force', action='store_true')
     args = parser.parse_args()
     try:
+        if args.eval_config is None and (args.event is not None or args.event_id is not None):
+            parser.error('events require --eval-config')
         if args.archive_outbox:
-            result = archive_outbox(args.state, args.archive_outbox, args.handoff_ref)
+            if args.eval_config is not None:
+                parser.error('archive with --state only, without --eval-config')
+            result = archive_outbox(args.state or 'docs/operations/review-state.json', args.archive_outbox, args.handoff_ref)
+        elif args.eval_config is not None:
+            from eval_reminders import run_reminders
+            if args.force: parser.error('use --event and --event-id for eval reminders')
+            config = load(args.eval_config)
+            bundle = load(args.records) if isinstance(config, dict) and config.get('enabled') else {}
+            result = run_reminders(config, bundle, args.state or 'docs/operations/eval-review-state.json',
+                                   clock(args.now), args.event, args.event_id)
+            # Keep prior reminders and deduplication keys in private state, out of CLI logs.
+            result.pop('outbox', None)
+            result.pop('events', None)
+            result.pop('last_outbox_handoff', None)
         else:
             config = load(args.config)
             validate_config(config)
             bundle = load(args.records) if config.get('enabled') else {}
-            result = run_review(config, bundle, args.state, clock(args.now), args.force)
+            result = run_review(config, bundle, args.state or 'docs/operations/review-state.json', clock(args.now), args.force)
         print(json.dumps(result, indent=2)); return int(result['status'] == 'failed')
     except (OSError, ValueError, TypeError, KeyError) as exc:
         print(json.dumps({'status': 'failed', 'error': str(exc)})); return 1

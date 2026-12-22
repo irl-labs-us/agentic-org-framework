@@ -205,6 +205,16 @@
       "status": "record checked; authentication and deployment enforcement external"
     },
     {
+      "id": "customer-eval-reminders",
+      "module": "operating_records",
+      "control": "Stage-based review reminders for customer-facing agents",
+      "risk": "Missed reviews after stage or risk changes",
+      "owner": "Configured eval owner",
+      "evidence": "Project stage, separate reminder state and local outbox",
+      "failure": "Check applicability, delivery and cadence before relying on reminders",
+      "status": "opt-in recommendations only"
+    },
+    {
       "id": "scheduled-review",
       "module": "operating_records",
       "control": "Configurable recurring review",

@@ -367,3 +367,94 @@ portable implementation. `operating_records.py gate` defaults to authenticated
 approval and fails closed; `--approval-policy recorded` explicitly selects the
 manual recorded-evidence gate. Production authorization requires an external
 identity and deployment-control implementation with its own evidence.
+
+## Customer agent eval reminders
+
+Use [EVALS.md](EVALS.md) for the guided walkthrough. This optional mode
+writes review requests to a local outbox even when evidence looks healthy.
+It never runs an experiment, reads customer traces or contacts a provider.
+An assessment alone needs no configuration. Skip this section when no
+customer-facing agent exists or applicability is unresolved.
+
+### Configure once
+
+Use the framework checkout for the examples. For an adopter repository, set `modules.operating_records` to `true` and refresh the scaffold before invoking the review script.
+
+1. Assign the reviewer and identify the capability, decision and safe evidence reference. Copy [the disabled example](examples/operations/eval-review-config.json) to `docs/operations/eval-review-config.json` only for a participating project. Replace the example values. Select an IANA timezone, local `HH:MM` and weekday (Monday is 0). Keep `max_cost` at 0, `permitted_actions` at `["recommend"]` and runtime within 300 seconds.
+2. Add the following **top-level field** to the existing records bundle, keeping the rest of the bundle. Substitute the actual stable project ID, product stage and offset-bearing entry time. The project owner records each accepted transition here, including returns to earlier stages. A mission stage, funding change or development branch cannot change the project schedule by itself.
+
+```json
+{
+  "customer_evals": {
+    "project_id": "calendar-demo",
+    "applicable": true,
+    "stage": "Build",
+    "entered_at": "2026-06-01T09:00:00-04:00",
+    "risk_hold": false
+  }
+}
+```
+
+3. Rehearse in a disposable copy first. Set `enabled` to true in that copy and use a private state path per project, separate from ordinary reviews. A disabled config does nothing. For a real activation, enable the selected settings and run from the project root. Exclude `.agentic-org-state/` and `docs/operations/eval-review-state.json*` from version control.
+
+```sh
+python3 scripts/operating_review.py --records docs/operations/records.json \
+  --eval-config docs/operations/eval-review-config.json \
+  --state .agentic-org-state/eval-review.json
+```
+
+The first invocation emits a handoff. Repeat the command to confirm that
+`notifications` is empty before the next due time. In the rehearsal, change
+Build to Launch and advance `entered_at` to a later time no later than the
+test clock. Use `--now 2026-06-02T15:00:00Z` for a fixed clock with the
+example dates. Confirm a Launch handoff and daily cadence without waiting
+for the weekly deadline. Inspect the persisted `outbox`, `reasons` and
+`next_due`. Never mix simulated state with live state.
+
+### How reminders change
+
+| Project stage | Default | Review decision |
+|---|---|---|
+| Discover | Kickoff and problem changes | Which customer outcome merits a test? |
+| Define | Scope approval and criteria changes | Which failures block launch? |
+| Design | Design review | Which context and recovery steps need coverage? |
+| Build | Weekly and affected changes | Which regressions need fixes or new cases? |
+| Launch | Each release and daily for seven local dates starting on entry, then weekly | Continue, repair or roll back? |
+| Iterate | Weekly plus the first local day of each month | Triage new findings and recalibrate cases and judges monthly. |
+
+Each poll checks the project stage before the old deadline. A new entry
+supersedes the old cadence. The launch watch continues through an early
+move to Iterate. Set `risk_hold` to true to keep daily review during elevated
+risk and explicitly set it to false to clear the hold. Owner overrides such
+as `"overrides": {"Build": "daily", "Design": "weekly"}` replace normal
+stage timing with `daily`, `weekly` or `events`. The launch watch, risk
+hold and monthly calibration remain independent. An invalid stage or entry
+time prompts for correction once and keeps the last valid stage if known.
+If the last customer-facing agent is removed, set `applicable` to false.
+Missing applicability pauses reminders too. Preserve historical evidence.
+On reactivation supply a fresh entry timestamp.
+
+To record an event immediately, append e.g. `--event release --event-id release-42`
+to the same command with the same state. Supported events are `kickoff`,
+`approval`, `design`, `release`, `incident`, `change` and `threshold`.
+Use a stable non-sensitive ID per occurrence. Wire these calls into the
+corresponding review or release process. A poll cannot infer an incident
+or a model, prompt, tool, permission, policy or data change. Review affected
+evidence promptly and preserve existing weekly governance and outcome audits.
+
+### Scheduling and limits
+
+After approval, copy the [dedicated workflow template](templates/github-workflows/customer-evals.yml) to `.github/workflows/customer-evals.yml`
+or run the command from an owner-selected host scheduler. Only install after
+configuration and authorization. Use one state store for stage updates, polls
+and event calls. The workflow polls every 15 minutes plus CI delays and uses
+best-effort cache persistence. For immediate transitions run the command on
+each stage update against durable state. A poll sees only the latest saved
+stage. Verify a real automatic invocation and outage detection before claiming
+active scheduling.
+
+The command returns new `notifications`. Inspect historical `outbox` items in state only. Events and scheduled reviews combine when due on the same poll. The outbox and explicit event history
+each retain up to 100 entries. Cache loss may repeat notifications. The
+destination is descriptive. External delivery needs a separate integration.
+CI readers may see the cached state and artifacts (14-day artifact retention).
+Use opaque IDs. Keep customer data, credentials and signed URLs out of these files.

@@ -1,0 +1,41 @@
+name: Customer agent eval reminders
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: customer-evals
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache/restore@v4
+        with:
+          path: .agentic-org-state/eval-review.json
+          key: customer-evals-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: customer-evals-${{ github.ref_name }}-
+      - name: Check project stage and due reminders
+        run: |
+          mkdir -p .agentic-org-state
+          python scripts/operating_review.py --records docs/operations/records.json --eval-config docs/operations/eval-review-config.json --state .agentic-org-state/eval-review.json > "$RUNNER_TEMP/customer-evals-report.json"
+      - uses: actions/cache/save@v4
+        if: success() && hashFiles('.agentic-org-state/eval-review.json') != ''
+        with:
+          path: .agentic-org-state/eval-review.json
+          key: customer-evals-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: customer-evals-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/customer-evals-report.json
+          if-no-files-found: error
+          retention-days: 14

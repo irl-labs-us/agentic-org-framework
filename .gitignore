@@ -3,3 +3,4 @@ __pycache__/
 
 .agentic-org-state/
 docs/operations/review-state.json*
+docs/operations/eval-review-state.json*

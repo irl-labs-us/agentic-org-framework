@@ -51,6 +51,7 @@ advancing a stage does not authorize more spending or waive a gate.
 
 ## Evidence and acceptance
 
+- **Only for an existing customer-facing agent in scope (otherwise omit):** Journey and expected behavior · safe trace or case reference and source · rubric and baseline/candidate results or gaps · decision, owner and next review. One inline case or an existing setup record suffices.
 - **Required evidence:**
 - **Acceptance owner:**
 

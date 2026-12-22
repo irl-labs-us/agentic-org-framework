@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "owner": "Example product owner",
+  "destination": "local eval-review-state.json outbox",
+  "capability": "Customer date filter",
+  "evidence_ref": "examples/operations/customer-evals/suite.json",
+  "required_response": "Review regressions, decide follow-up and record evidence",
+  "timezone": "America/New_York",
+  "time": "09:00",
+  "weekday": 0,
+  "overrides": {},
+  "max_runtime_seconds": 30,
+  "max_cost": 0,
+  "permitted_actions": ["recommend"]
+}

@@ -34,11 +34,13 @@ ADOPTER_MERGED = {".claude/settings.json"}
 
 REPO_URL = "https://github.com/irl-labs-us/agentic-org-framework"
 SPECIFICATION_URL = REPO_URL + "/blob/main/"
-# Optional operating-records module: its scripts and its two workflow templates.
+# Optional operating-records module: its scripts and its inactive workflow templates.
 OPERATING_RECORDS = (
     "scripts/operating_records.py",
     "scripts/operating_review.py",
     "scripts/run_evaluations.py",
+    "scripts/eval_reminders.py",
+    "templates/github-workflows/customer-evals.yml",
     "templates/github-workflows/operating-review.yml",
     "templates/github-workflows/operating-evidence.yml",
 )

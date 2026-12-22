@@ -49,6 +49,7 @@ When a simulation could change the decision, name the owner, compare current pra
 
 ## Evidence plan
 
+- **Only for an existing customer-facing agent in scope (otherwise omit):** Journey and expected behavior · safe trace or case reference and source · rubric and baseline/candidate results or gaps · decision, owner and next review. One inline case or an existing setup record suffices.
 - **Context scope, authorized/excluded sources, tools and freshness/as-of date:** Scope declarations grant no access; see `FRAMEWORK.md` §III.14 and `OPERATIONS.md`
 - **Role activation, responsibilities/non-responsibilities and participation/silence:**
 - **Artifact writer scope, verifier and handoff owner:** One writer per artifact; stop on overlap or circular handoff
