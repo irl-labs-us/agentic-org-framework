@@ -1,3 +1,31 @@
+# Single-human repositories can keep the covenant
+
+A new `git_governance.covenant_workflow` setting lets a single-human
+repository run the trusted-base covenant: the governance workflow and
+scripts, `GIT_OPERATIONS_COVENANT.md`, a single-human covenant PR template
+and the git-governance, authorized-scope and candidate-bound-review
+controls. It defaults to `false` in single-human mode and is always on in
+small-team and multi-human mode.
+
+If your single-human repository kept `.github/workflows/git-governance.yml`
+on purpose, set `covenant_workflow` to `true`: the doctor stops reporting
+"must not install coordination workflow", and the scaffold manages the
+covenant files. Your preserved PR template stays yours. Setting the key
+changes the policy revision; repositories that don't set it keep theirs.
+
+Opting in also:
+
+- makes matching, previously unowned governance files framework-owned, so
+  removing the key later plans their removal;
+- sets `core.hooksPath` on `--apply` so the local governance preflight runs;
+- requires a review record bound to the current head on every pull request,
+  ordinary ones included;
+- calls for branch protection on the integration branch requiring
+  `Git operations covenant` and `Independent review`, as well as
+  `Product checks` and `Evidence gate`.
+
+`modules.manifest_sync` stays unavailable in single-human mode.
+
 # Optional modules are off unless you turn them on
 
 Two new switches in `.agentic-org.json` default to `false`:

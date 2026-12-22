@@ -549,6 +549,12 @@ def diagnose_github(config: FrameworkConfig) -> tuple[list[str], list[str]]:
         notes.append(
             "[manual] small-team operator mode: no lease ledger; the claim is the assigned ticket plus a draft PR"
         )
+    if config.solo_mode:
+        notes.append(
+            "[manual] single-human operator mode with the covenant workflow: no lease ledger; the principal merges"
+        )
+        required = ["Product checks"] + (["Evidence gate"] if config.modules.evidence_gate else [])
+        _require_checks(config, config.repository.integration_branch, required, errors, notes)
     for branch in (config.repository.integration_branch, config.repository.release_branch):
         result = subprocess.run(
             ["gh", "api", f"repos/{config.repository.slug}/branches/{branch}/protection"],

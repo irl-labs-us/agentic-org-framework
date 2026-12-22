@@ -17,7 +17,7 @@ Two settings in `.agentic-org.json` decide how much of this covenant applies. Th
 
 | Mode | Who merges | Claim before work | Lease ledger | Governance CI | High-risk safeguard |
 |---|---|---|---|---|---|
-| `single-human` | The one operator | None | No | No; local readiness only | Fresh independent review |
+| `single-human` | The one operator | None | No | No; local readiness only. Yes, without the lease section, when `covenant_workflow` is true | Fresh independent review |
 | `small-team` | Any named operator, own PRs included | Assigned ticket plus draft PR at the first commit | No | Yes, without the lease section | Fresh agent review or another operator's review before a self-merge |
 | `multi-human` | Only the Merge Steward on duty | Granted lease | Yes | Yes | Independent specialist evidence plus the steward's decision |
 
@@ -28,7 +28,18 @@ Two settings in `.agentic-org.json` decide how much of this covenant applies. Th
 
 That gives six combinations, for example one person with one agent (`single-human` + `one`), one person running several agents (`single-human` + `parallel`), a small team where each person runs one agent (`small-team` + `one`), or a small team where each person runs several (`small-team` + `parallel`). Agents never become operators: however many sessions run, only the humans named for the mode merge, mark a pull request ready, or close the work.
 
-In `single-human` mode the scaffold omits this covenant, the ledger, governance-specific PR sections, hand-maintained manifests, and coordination workflows. It keeps local branch/readiness checks, ordinary product CI, and an explicit high-risk review field in the concise PR template.
+In `single-human` mode the scaffold omits this covenant, the ledger, governance-specific PR sections, hand-maintained manifests, and coordination workflows, unless `git_governance.covenant_workflow` is true. It keeps local branch/readiness checks, ordinary product CI, and an explicit high-risk review field in the concise PR template.
+
+### Single-human mode with the covenant workflow
+
+*(Applies when `git_governance.operator_mode` is `single-human` and `covenant_workflow` is true.)*
+
+One human directs the agents and is the only one who merges. The trusted-base governance check still runs on every pull request, so agents are held to the same PR structure as in governed modes.
+
+- **Who merges.** Only the principal. Wherever this covenant says "Merge Steward", read "the principal". Agents open pull requests as drafts at the first commit and never merge or mark them ready.
+- **Kept:** the trusted-base governance workflow, the exact changed-file manifest, the authorized scope and the candidate-bound review record. Every pull request, ordinary ones included, needs a review record bound to its current head; a high-risk one needs a fresh, independent review, and the reviewer must not be the principal.
+- **Skipped:** the lease ledger, the Authority and Worktree lease sections, and the queue limit that apply only in multi-human mode.
+- **Branch protection:** require `Product checks`, `Evidence gate`, `Git operations covenant` and `Independent review` on the integration branch, administrators included.
 
 ### Small-team mode
 
