@@ -437,7 +437,11 @@ On reactivation supply a fresh entry timestamp.
 To record an event immediately, append e.g. `--event release --event-id release-42`
 to the same command with the same state. Supported events are `kickoff`,
 `approval`, `design`, `release`, `incident`, `change` and `threshold`.
-Use a stable non-sensitive ID per occurrence. Wire these calls into the
+Use a stable non-sensitive ID per occurrence. If an event returns `overlap`
+(exit 75), another writer held the state lock and this call saved nothing.
+Retry with the same event ID after a short delay. Bound retries and alert the
+owner if they run out. Routine polls can wait for the next interval.
+Wire these calls into the
 corresponding review or release process. A poll cannot infer an incident
 or a model, prompt, tool, permission, policy or data change. Review affected
 evidence promptly and preserve existing weekly governance and outcome audits.

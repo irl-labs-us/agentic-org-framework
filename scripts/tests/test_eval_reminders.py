@@ -156,3 +156,25 @@ def test_outbox_handoff_and_state_limit(project, tmp_path):
     with pytest.raises(ValueError, match='capacity'):
         poll(now, 'change', 'version-2')
     assert (tmp_path/'state').read_bytes() == before
+
+
+def test_contended_event_requests_retry_and_deduplicates(project, tmp_path):
+    import fcntl
+
+    cfg, data, _ = project
+    (tmp_path / 'records').write_text(json.dumps({'customer_evals': data}))
+    (tmp_path / 'config').write_text(json.dumps(cfg))
+    args = [sys.executable, str(ROOT / 'scripts/operating_review.py'),
+            '--eval-config', 'config', '--records', 'records', '--state', 'state',
+            '--now', '2026-01-05T15:00:00Z']
+    subprocess.check_output(args, cwd=tmp_path)
+    event = args + ['--event', 'incident', '--event-id', 'incident-42']
+    with (tmp_path / 'state.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert json.loads(subprocess.check_output(args, cwd=tmp_path))['status'] == 'overlap'
+        attempt = subprocess.run(event, cwd=tmp_path, capture_output=True)
+        assert attempt.returncode == 75
+        assert json.loads(attempt.stdout)['status'] == 'overlap'
+    retry = json.loads(subprocess.check_output(event, cwd=tmp_path))
+    assert retry['notifications'][0]['reasons'] == ['incident (incident-42)']
+    assert not json.loads(subprocess.check_output(event, cwd=tmp_path))['notifications']

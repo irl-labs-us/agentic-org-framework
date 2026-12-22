@@ -241,7 +241,10 @@ def main():
             validate_config(config)
             bundle = load(args.records) if config.get('enabled') else {}
             result = run_review(config, bundle, args.state or 'docs/operations/review-state.json', clock(args.now), args.force)
-        print(json.dumps(result, indent=2)); return int(result['status'] == 'failed')
+        print(json.dumps(result, indent=2))
+        if args.event is not None and result['status'] == 'overlap':
+            return os.EX_TEMPFAIL  # The event was not recorded. Retry with the same ID.
+        return int(result['status'] == 'failed')
     except (OSError, ValueError, TypeError, KeyError) as exc:
         print(json.dumps({'status': 'failed', 'error': str(exc)})); return 1
 
