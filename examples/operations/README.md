@@ -36,3 +36,11 @@ does not filter startup output or enforce context access.
 The evaluation adapter consumes supplied actual outputs and never executes product code or model calls. It measures exact-match checks and forbidden-string hard failures separately from optional efficiency metadata. All supplied provenance and outputs remain declarations. Bring-your-own runners must export this contract; their execution, authorization and authenticity need independent verification.
 
 Reviews use local advisory state with an atomic replacement and an OS lock (POSIX `flock`). They check current mission readiness and freshness of configured source dependency closures, including configured overdue decisions. They retain at most 100 local outbox entries, recalculate cadence on configuration changes and deduplicate unchanged issues. No notifications leave the machine. Destination is routing metadata for a separately reviewed consumer, which needs its own delivery idempotency. Threshold supports only the built-in missing/stale/expired/invalid check. Runtime is checked before persistence; use a host timeout to bound filesystem stalls. Inputs are capped at 2 MB. A failed state read or input read exits unsuccessfully without replacing earlier state; host job monitoring must detect such failures and missed invocations.
+
+### Customer-facing agent rehearsal
+
+Follow [the playbook](../../EVALS.md) with `customer-evals/suite.json`.
+The synthetic `baseline.json` gets yesterday wrong near midnight UTC.
+The supplied `candidate.json` accounts for local time. The disabled
+[reminder example](eval-review-config.json) is for eligible projects that
+choose [ongoing review](../../OPERATIONS.md#customer-agent-eval-reminders).

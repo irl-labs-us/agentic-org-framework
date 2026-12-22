@@ -225,6 +225,7 @@ See `FRAMEWORK.md` §III.14 and `OPERATIONS.md` for semantics.
 
 ## Evaluation contract
 
+- **Only for an existing customer-facing agent in scope (otherwise omit):** Journey and expected behavior · safe trace or case reference and source · rubric and baseline/candidate results or gaps · decision, owner and next review. One inline case or an existing setup record suffices.
 - **Tier 1 — strategy, authority, goal, and quality evidence:**
 - **Expected formal reviewers or audits:**
 - **Known error and escape risks:**

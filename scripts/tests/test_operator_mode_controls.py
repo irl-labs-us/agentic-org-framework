@@ -445,12 +445,23 @@ def test_optional_modules_are_off_by_default_and_install_when_enabled(tmp_path: 
     (tmp_path / "default").mkdir()
     target = scaffold(tmp_path / "default", "single-human")
     for name in ("scripts/operating_records.py", "docs/operations/records.json", "scripts/conformance",
-                 "examples", "templates/assessment"):
+                 "examples", "templates/assessment", "scripts/eval_reminders.py",
+                 "templates/github-workflows/customer-evals.yml"):
         assert not (target / name).exists(), name
     enabled = _with_modules(tmp_path / "enabled", operating_records=True, conformance=True)
     for name in ("scripts/operating_records.py", "docs/operations/records.json", "scripts/conformance/protocol.py",
-                 "scripts/tests/test_conformance.py"):
+                 "scripts/tests/test_conformance.py", "scripts/eval_reminders.py",
+                 "templates/github-workflows/customer-evals.yml"):
         assert (enabled / name).exists(), name
+    assert not (enabled / ".github/workflows/customer-evals.yml").exists()
+    assert not (enabled / "docs/operations/eval-review-config.json").exists()
+    result = subprocess.run(
+        [sys.executable, "scripts/operating_review.py", "--eval-config",
+         str(ROOT / "examples/operations/eval-review-config.json")],
+        cwd=enabled, check=True, capture_output=True, text=True,
+    )
+    assert json.loads(result.stdout)["status"] == "disabled"
+    assert not (enabled / "docs/operations/eval-review-state.json").exists()
     assert "PASS" in doctor(enabled)
 
 

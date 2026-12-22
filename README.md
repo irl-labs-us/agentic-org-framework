@@ -13,6 +13,8 @@ See `IMPLEMENTATION_REPORT.md` for current verification and pilot limits, and `M
 - **Existing application:** start with `ASSESS.md`; repository installation is optional. Convert accepted findings into proposed bounded missions.
 - **Organization assessment:** use `ASSESS.md` and `templates/assessment/ORGANIZATION.md` to inspect a selected portfolio and consequential workflows before proposing changes.
 
+**Does the product have an agent that interacts directly with customers?** If so, use the [guided evals playbook](EVALS.md). Start an existing-product review with authorized evidence from real use. For a new capability, capture one trace and compare two runs. The playbook includes Phoenix and PXI, an offline example and [optional stage-based reminders](OPERATIONS.md#customer-agent-eval-reminders). Skip this path for products with no customer-facing agent.
+
 Operational records and reviews are advisory by default. Installation consistency, recorded mission readiness, independently authenticated approval, and deployment enforcement are distinct claims. Review cadence is selected during setup; configuration alone does not install a scheduler.
 
 For scoped context, knowledge effective dates, role participation, architecture

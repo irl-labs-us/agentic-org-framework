@@ -818,6 +818,19 @@ Before substantive work, every agent states (verbally or in its first status rep
 - **Kegan & Lahey, *Immunity to Change*** — Tier-1-before-Tier-2 ordering exists because an agent (or team) under an efficiency-only metric will develop the same "competing commitment" described in Part 0: it will look efficient while quietly avoiding the harder, riskier honesty that Tier 1 demands.
 - **Goodhart's Law / principal-agent gaming** — the explicit rule against composite scores and manipulated denominators (IV.4) exists because any single number an agent is measured on becomes a target the agent will learn to hit at the expense of what it was meant to proxy.
 
+### IV.7 Customer-facing agent evals
+
+Apply this section only when an application currently has an agent that interacts directly with customers. A working prototype qualifies. Skip this setup and its reminders for planned agents, internal-only agents and ordinary interfaces. Revisit when the first customer-facing agent is added. Keep the general performance rules above in place for framework work.
+
+**Start with one consequential customer journey.** Product names the intended outcome and unacceptable actions. Engineering makes the decisions observable. Performance Evaluation owns the rubric and calibration. An independent reviewer checks disputed or release-critical evidence. Use the [guided playbook](EVALS.md) one step at a time.
+
+- **Assess existing products from actual use.** Follow [ASSESS.md](ASSESS.md). Inspect permitted, minimized traces, feedback and outcome records before generating examples. Sample ordinary traffic separately from incident investigations. Record version, time window, exclusions and denominators. A missing outcome remains unknown. Synthetic examples cover gaps and cannot establish production success rates.
+- **Build coverage with each capability.** Trace sessions, model calls and tool executions from the first working interaction, with data controls in place. Inspect a trace before automating a check. Start with a small versioned set of positive, negative and recovery cases. Preserve the context needed to replay a multi-turn decision safely.
+- **Learn from failures.** At scale, use customer feedback, correction patterns, trajectory review and calibrated automated signals to find cases worth investigating. Distinguish an agent failure from an incomplete test. Link each confirmed finding to a development case, compare a bounded change against the baseline, verify on held-out cases and promote reviewed fixes into regression coverage. Combine fast checks on affected changes with a few end-to-end journeys.
+- **Decide and revisit.** Record Tier 1 evidence and uncertainty before optimizing cost or speed. Name an owner, next decision and review date. Follow the [project-stage cadence](OPERATIONS.md#customer-agent-eval-reminders) and reassess after material changes or incidents. A new mission phase alone does not change the product’s monitoring needs.
+
+Phoenix and PXI are a worked example. Keep versioned cases, rubrics, evidence references and verdicts usable independently of the provider. No evaluation authorizes paid work, production changes or data transfer.
+
 ---
 
 ## Part V — Debugging & Escalation Protocol

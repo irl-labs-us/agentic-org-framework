@@ -179,6 +179,10 @@ notification. High-severity incidents block the affected capability until
 independent re-verification. Preserve evidence and respect notification or
 reporting obligations; do not copy raw private content into the incident log.
 
+### Customer-facing agent evaluations (omit if none)
+
+For each active customer-facing agent, reference the journey, owner, authorized trace fields, redaction and deletion rules, permitted reviewers and provider access. Record the observed baseline, known gaps, versioned rubric, independent reviewer and regression response. Keep real outcomes separate from replay and synthetic checks. For enabled reminders name the project stage owner, cadence overrides and escalation path. Stop these reminders on removal of the last customer-facing agent. Preserve applicable audit and incident duties.
+
 ### Outcome audit and review cadence
 
 - **Every release:** reconcile the deployed inventory, approvals, tests,

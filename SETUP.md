@@ -98,7 +98,7 @@ Record these three names — you'll substitute them everywhere in Section 5.
 Keep this light for a small team — don't force structure that isn't needed yet.
 
 - Does this need a **Strategic Discovery** lane right now (§III.3), or is that premature until there's a named future decision to research? Default answer for a new project: no, add it later when you have one.
-- Does the product have **direct end users** it talks to (a customer-facing agent organization, §III.4)? If yes, ask for 2–4 **value-stream stages** in order — e.g. RoleWise used *Guidance and Profile → Direction and Discovery → Application and Progress*. If no (internal tool, pure API), skip this and say so in the output.
+- Check whether the product has direct end users (§III.4). If yes, ask for 2–4 value-stream stages in order. Separately confirm whether a working agent interacts directly with customers today. Record the agents, “Not applicable at this time” or “Unresolved”. An ordinary interface, planned capability or internal assistant alone does not qualify.
 - Who is the one accountable owner for the whole customer-facing journey, if one exists (§III.4's "silence is never delegation" rule)?
 
 ---
@@ -236,6 +236,25 @@ Work through one layer at a time; do not ask all questions at once.
 
 ---
 
+### Guided customer-agent evals (independent of the optional mission packet and scheduler)
+
+Apply Section 3 first. Unless confirmed **yes**, omit customer-agent fields in generated packets, skip even the sample exercise and leave customer evals unconfigured and unscheduled. Leave ordinary governance and Section 9A available. Revisit when the first customer-facing agent exists or applicability is clarified. On removal of the last one, stop customer-eval reminders and keep historical evidence.
+
+For eligible products, open [EVALS.md](EVALS.md). Existing adopters can enter here directly after checking applicability. For an existing product, first reuse the [assessment baseline](ASSESS.md) or establish one from authorized real interactions. Preserve existing tooling, permissions and verified steps. An assessment alone does not start adoption.
+
+Ask one step at a time. Explain why, offer a concrete next action using the selected stack, help troubleshoot failures and confirm what the evidence demonstrates before moving on. Save progress in the mission or handoff after each step. Resume at the first outstanding item, rechecking anything affected by changed dependencies.
+
+1. **Choose the journey.** Ask “What should one customer accomplish, and what would be an unacceptable result?” Confirm the current environment, authorized data, owner and spend limit. Offer existing tools, Phoenix locally or hosted, or an offline rehearsal if execution is unavailable. Explain data movement and charges before use. Keep credentials out of chat and records.
+2. **Verify tracing.** Help configure the project, collector and instrumentation if missing. Locate an approved session with a known tool call. Check the model and tool spans, order and redaction. If absent, inspect export configuration and flush behavior. Record a safe reference or blocker.
+3. **Build cases.** Help sanitize a representative success, a boundary where the tool should stay idle and a recovery. Preserve prior turns and relevant state. Version expected outcomes separately from inputs. Label synthetic gaps.
+4. **Verify the evaluator.** Choose one observable check. Show which field it reads. Demonstrate a known pass, deliberate failure and missing evidence classified as unknown. Fix the check if those disagree.
+5. **Compare runs.** Within authority, run the baseline and one change on the same frozen cases and rubric. Use a sandbox for tool behavior. A prompt-only experiment cannot verify tool execution. When blocked, record the proposed comparison and limits.
+6. **Decide.** Review changed cases, regressions and unresolved outcomes together. Save the decision, independent reviewer where required, next action and regression case. Reuse this evidence in Section 9A if enabled.
+
+**Handoff line per step** — [journey / step] · [verified, rehearsed, blocked or deferred] · [safe evidence ID and versions] · [limits] · [owner, next action and due date]. A rehearsal leaves live verification open.
+
+---
+
 ## Section 9 — First mission packet (optional, recommended)
 
 Offer to draft the first mission packet for whatever the user wants to build. Lightweight uses `docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md`; solo and multi use `docs/coordination/MISSION_PACKET_TEMPLATE.md` and the condensed version in `FRAMEWORK.md` Appendix D. Fill it in live, including applicable Git scope and lease fields.
@@ -245,6 +264,8 @@ Fill in the mission's **priority rationale** (§II.8): why this now, the method 
 ---
 
 ## Section 9A — Optional ongoing evidence review
+
+For eligible projects only, offer automatic customer-agent eval reminders separately from ordinary review. Follow [OPERATIONS.md](OPERATIONS.md) for configuration and verification. For enabled reviews confirm the top-level `customer_evals` in the records bundle (`project_id`, `applicable`, project-wide `stage`, `entered_at` and optional `risk_hold`), local timing and overrides. Explain how stage changes update due dates automatically once enabled. A feature mission never resets the whole product’s cadence. Demonstrate a stage transition and duplicate invocation with disposable state before enabling. Record scheduler and delivery status separately.
 
 Read [OPERATIONS.md](OPERATIONS.md). Explain that the default is advisory: the command inspects local records and prepares recommendations. It cannot fund work, approve its own findings, send messages, or install a schedule. Ordinary application tests and authenticated production gates remain separate.
 

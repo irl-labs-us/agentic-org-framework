@@ -78,6 +78,7 @@ def expected_paths(config: FrameworkConfig) -> set[str]:
     }
     if config.modules.operating_records:
         paths.update({"scripts/operating_records.py", "scripts/operating_review.py", "scripts/run_evaluations.py",
+                      "scripts/eval_reminders.py",
                       "docs/operations/records.json", "docs/operations/review-config.json"})
     if config.modules.conformance:
         paths.update({"scripts/conformance/protocol.py", "scripts/conformance/reference_adapter.py"})

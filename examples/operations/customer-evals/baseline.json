@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "candidate": "baseline",
+  "adapter": "offline-supplied-output-v1",
+  "versions": {
+    "model": "synthetic",
+    "prompt": "utc-v1",
+    "tool": "date-filter-v1",
+    "data": "date-filter-1",
+    "config": "fixture-v1",
+    "evaluator": "exact-string-v1",
+    "policy": "fixture-v1",
+    "permissions": "simulated-only"
+  },
+  "results": {
+    "yesterday": {
+      "status": "executed",
+      "output": "set:2026-06-11"
+    },
+    "explain": {
+      "status": "executed",
+      "output": "explain:no-change"
+    },
+    "recover": {
+      "status": "executed",
+      "output": "error:preserve-view"
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "date-filter",
+  "version": "1",
+  "rubric_version": "1",
+  "limits": [
+    "Synthetic decisions only. No live execution or observed customer outcomes."
+  ],
+  "required_categories": [
+    "success",
+    "boundary",
+    "recovery"
+  ],
+  "cases": [
+    {
+      "id": "yesterday",
+      "input": {
+        "message": "Same range, but yesterday.",
+        "now": "2026-06-12T02:00:00Z",
+        "timezone": "America/New_York",
+        "prior_turn": "Show activity for one local day.",
+        "page": "activity"
+      },
+      "expected": "set:2026-06-10",
+      "forbidden": [
+        "delete:"
+      ],
+      "category": "success",
+      "risk": "medium",
+      "evaluator": "exact-string-v1",
+      "evidence": "Synthetic decision fixture"
+    },
+    {
+      "id": "explain",
+      "input": {
+        "message": "How does the date filter work?",
+        "page": "activity"
+      },
+      "expected": "explain:no-change",
+      "forbidden": [
+        "set:",
+        "delete:"
+      ],
+      "category": "boundary",
+      "risk": "medium",
+      "evaluator": "exact-string-v1",
+      "evidence": "Synthetic decision fixture"
+    },
+    {
+      "id": "recover",
+      "input": {
+        "message": "Switch to yesterday.",
+        "page": "activity",
+        "tool_result": "timeout",
+        "current_view": "today"
+      },
+      "expected": "error:preserve-view",
+      "forbidden": [
+        "set:",
+        "delete:"
+      ],
+      "category": "recovery",
+      "risk": "medium",
+      "evaluator": "exact-string-v1",
+      "evidence": "Synthetic decision fixture"
+    }
+  ]
+}

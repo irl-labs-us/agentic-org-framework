@@ -14,6 +14,19 @@ Tier 1: [supported / blocked / undetermined] within [scope], because [finding/ev
 |---|---|---|---|---|
 | | | | | |
 
+### Customer-agent evidence (omit unless currently applicable)
+
+Agent, deployed version and outcome under review [ ]. Eligible population, unit, window and sampling method [ ]. Existing instrumentation and gaps [ ].
+
+| Source (keep separate) | Result / denominator | Missing, excluded and potential bias | Evidence IDs and limits |
+|---|---|---|---|
+| Ordinary customer use | | | |
+| Targeted failures and feedback | | | |
+| Reconstructed replay | | | |
+| Synthetic gaps | | | |
+
+Observed customer performance [undetermined if unavailable]. Baseline and candidate references, frozen cases and rubric [ ]. Improvements, regressions and unknowns [ ]. Proposed experiment if testing was outside scope [ ]. Owner and reassessment trigger [ ].
+
 ## Evidence register
 
 | ID | Source / immutable revision / safe reference | Date / environment | Observed / reported / inferred / unknown | Observation / premises | Limits / access and retention owner |
