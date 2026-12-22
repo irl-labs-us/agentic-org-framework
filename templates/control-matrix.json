@@ -46,10 +46,7 @@
     },
     {
       "id": "git-governance",
-      "module": [
-        "small-team",
-        "multi-human"
-      ],
+      "module": "covenant",
       "control": "Trusted-base Git operations covenant",
       "risk": "Stale, stacked, reused, or unauthorized integration",
       "owner": "CI and the merging operator or Merge Steward",
@@ -59,10 +56,7 @@
     },
     {
       "id": "authorized-scope",
-      "module": [
-        "small-team",
-        "multi-human"
-      ],
+      "module": "covenant",
       "control": "Changed files remain inside approved scope",
       "risk": "Undeclared scope expansion",
       "owner": "CI and accountable owner",
@@ -72,10 +66,7 @@
     },
     {
       "id": "candidate-bound-review",
-      "module": [
-        "small-team",
-        "multi-human"
-      ],
+      "module": "covenant",
       "control": "Structured review bound to current head",
       "risk": "Stale or incomplete approval evidence",
       "owner": "CI and named reviewer",
@@ -115,7 +106,7 @@
     },
     {
       "id": "runtime-conformance",
-      "module": "agent_governance",
+      "module": "conformance",
       "control": "Bounded runtime state-transition conformance",
       "risk": "Budget, retry, approval, restart, and ancestor-authority violations",
       "owner": "Adapter owner and independent Assurance",
@@ -205,7 +196,7 @@
     },
     {
       "id": "operational-evidence",
-      "module": "always",
+      "module": "operating_records",
       "control": "Strategy, mission and evaluation evidence",
       "risk": "Unsupported or stale readiness claims",
       "owner": "Mission owner and reviewer",
@@ -215,7 +206,7 @@
     },
     {
       "id": "scheduled-review",
-      "module": "always",
+      "module": "operating_records",
       "control": "Configurable recurring review",
       "risk": "Expired decisions and missing evidence unnoticed",
       "owner": "Configured review owner",

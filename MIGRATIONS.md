@@ -1,3 +1,67 @@
+# Single-human repositories can keep the covenant
+
+A new `git_governance.covenant_workflow` setting lets a single-human
+repository run the trusted-base covenant: the governance workflow and
+scripts, `GIT_OPERATIONS_COVENANT.md`, a single-human covenant PR template
+and the git-governance, authorized-scope and candidate-bound-review
+controls. It defaults to `false` in single-human mode and is always on in
+small-team and multi-human mode.
+
+If your single-human repository kept `.github/workflows/git-governance.yml`
+on purpose, set `covenant_workflow` to `true`: the doctor stops reporting
+"must not install coordination workflow", and the scaffold manages the
+covenant files. Your preserved PR template stays yours. Setting the key
+changes the policy revision; repositories that don't set it keep theirs.
+
+Opting in also:
+
+- makes matching, previously unowned governance files framework-owned, so
+  removing the key later plans their removal;
+- sets `core.hooksPath` on `--apply` so the local governance preflight runs;
+- requires a review record bound to the current head on every pull request,
+  ordinary ones included;
+- calls for branch protection on the integration branch requiring
+  `Git operations covenant` and `Independent review`, as well as
+  `Product checks` and `Evidence gate`.
+
+`modules.manifest_sync` stays unavailable in single-human mode.
+
+# Optional modules are off unless you turn them on
+
+Two new switches in `.agentic-org.json` default to `false`:
+
+- `modules.operating_records`: `scripts/operating_records.py`,
+  `scripts/operating_review.py`, `scripts/run_evaluations.py`, the operating
+  workflow templates, and the seed `docs/operations/records.json` and
+  `review-config.json`.
+- `modules.conformance`: `scripts/conformance/` and
+  `scripts/tests/test_conformance.py`.
+
+The scaffold also stops copying `examples/` and `templates/assessment/` into
+product repositories; they stay in the framework as reference.
+
+**Before upgrading**, run the scaffold's dry run. A `BLOCKED` line names a
+script that a workflow, build file, shell script or remaining Python import
+still uses, and `--apply` refuses to proceed while any remain; the doctor
+reports the same. For a module script, set the named switch to `true`. For a
+file the framework no longer ships (such as an in-repository
+`scripts/framework_doctor.py` left from before the clone route), remove the
+reference, or keep the file as your own with `--preserve-existing`. A retired
+framework test (under `scripts/tests/`) depends on framework files the upgrade
+removes, so delete the CI step that runs it rather than keeping it.
+`BLOCKED` lines can appear in rounds: keeping one file can reveal another it
+imports, so rerun the dry run until none remain. Removing an active workflow
+the framework never shipped (one your repository added, even if an earlier
+scaffold recorded it as generated) is also `BLOCKED`, since that can drop a
+required check or gate: keep it with `--preserve-existing PATH`, or confirm removal with
+`--allow-remove PATH`. The scripts a blocked workflow runs stay protected.
+
+Your `records.json` and `review-config.json` are seed-once and never removed,
+though the manifest no longer lists them. `docs/operations/CURRENT_CONTEXT.md`
+is also seed-once, so delete its `operating_review.py` line if you leave the
+module off. The policy revision changes on upgrade even if you edit nothing,
+because the configuration now records the two new switches.
+
 # Dollar budgets and a customer-only evidence ledger
 
 Rerunning the scaffold adds two seed-once files and keeps your `NOW.md`:

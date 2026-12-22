@@ -71,6 +71,7 @@ class GitGovernanceConfig:
     operators_approver: str | None
     high_risk_paths: tuple[str, ...]
     forbidden_paths: tuple[str, ...]
+    covenant_workflow: bool = False
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,8 @@ class ModulesConfig:
     manifest_sync: bool
     agent_governance: bool
     evidence_gate: bool = True
+    operating_records: bool = False
+    conformance: bool = False
 
 
 @dataclass(frozen=True)
@@ -107,8 +110,10 @@ class FrameworkConfig:
 
     @property
     def governed_mode(self) -> bool:
-        """More than one human may merge, so the trusted-base CI check applies."""
-        return self.git_governance.operator_mode in {"small-team", "multi-human"}
+        """The trusted-base CI covenant applies: more than one human may merge, or a single human opted in."""
+        return self.git_governance.operator_mode in {"small-team", "multi-human"} or (
+            self.solo_mode and self.git_governance.covenant_workflow
+        )
 
     @property
     def lease_required(self) -> bool:
@@ -121,6 +126,11 @@ class FrameworkConfig:
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
         result.pop("source_path", None)
+        # Record covenant_workflow only when it differs from the mode's default, so adopters
+        # who never set it keep their policy revision.
+        governance = result["git_governance"]
+        if governance["covenant_workflow"] == (governance["operator_mode"] != "single-human"):
+            governance.pop("covenant_workflow")
         return result
 
 
@@ -150,6 +160,7 @@ def default_config() -> FrameworkConfig:
             operators_approver=None,
             high_risk_paths=DEFAULT_HIGH_RISK_PATHS,
             forbidden_paths=DEFAULT_FORBIDDEN_PATHS,
+            covenant_workflow=True,
         ),
         modules=ModulesConfig(
             customer_feedback=False,
@@ -277,6 +288,7 @@ def parse_framework_config(raw: Any, *, source_path: Path | None = None) -> Fram
             "operators_approver",
             "high_risk_paths",
             "forbidden_paths",
+            "covenant_workflow",
         },
         "git_governance",
     )
@@ -345,12 +357,14 @@ def parse_framework_config(raw: Any, *, source_path: Path | None = None) -> Fram
             else governance_raw.get("forbidden_paths"),
             "git_governance.forbidden_paths",
         ),
+        covenant_workflow=_covenant_workflow(governance_raw, operator_mode),
     )
 
     modules_raw = _object(root.get("modules"), "modules")
     _keys(
         modules_raw,
-        {"customer_feedback", "ai_output_discipline", "manifest_sync", "agent_governance", "evidence_gate"},
+        {"customer_feedback", "ai_output_discipline", "manifest_sync", "agent_governance", "evidence_gate",
+         "operating_records", "conformance"},
         "modules",
     )
     modules = ModulesConfig(
@@ -374,6 +388,8 @@ def parse_framework_config(raw: Any, *, source_path: Path | None = None) -> Fram
             modules_raw.get("evidence_gate", True),
             "modules.evidence_gate",
         ),
+        operating_records=_boolean(modules_raw.get("operating_records", False), "modules.operating_records"),
+        conformance=_boolean(modules_raw.get("conformance", False), "modules.conformance"),
     )
     if not modules.agent_governance:
         raise FrameworkConfigError("modules.agent_governance must remain true")
@@ -430,6 +446,21 @@ def load_framework_config(
             f"config is not valid JSON at line {exc.lineno}, column {exc.colno}"
         ) from exc
     return parse_framework_config(raw, source_path=config_path)
+
+
+def _covenant_workflow(governance_raw: dict, operator_mode: str) -> bool:
+    """Single-human repositories may opt in to the trusted-base covenant; governed modes always run it."""
+
+    value = governance_raw.get("covenant_workflow")
+    if value is None:
+        return operator_mode != "single-human"
+    enabled = _boolean(value, "git_governance.covenant_workflow")
+    if operator_mode != "single-human" and not enabled:
+        raise FrameworkConfigError(
+            f"git_governance.covenant_workflow cannot be false in {operator_mode} operator mode; "
+            "the covenant is required whenever more than one human may merge"
+        )
+    return enabled
 
 
 def policy_revision(config: FrameworkConfig) -> str:
