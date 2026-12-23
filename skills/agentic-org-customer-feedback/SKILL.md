@@ -3,7 +3,7 @@ name: agentic-org-customer-feedback
 description: "Agentic Organization Framework §III.9: customer feedback and happy-path discipline. Use when recording customer evidence, maintaining happy paths, or running the weekly feedback review."
 ---
 
-<!-- Generated from FRAMEWORK.md (532d60e9da76) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (3c517332fb4b) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ### III.9 Customer feedback and happy-path discipline
 

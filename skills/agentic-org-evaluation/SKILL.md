@@ -3,7 +3,7 @@ name: agentic-org-evaluation
 description: "Agentic Organization Framework, Part IV: evaluating agent work. Use for all assessment reports and reassessments, reviewing agent work, or judging whether added complexity is justified."
 ---
 
-<!-- Generated from FRAMEWORK.md (532d60e9da76) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (3c517332fb4b) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part IV — Agent Evaluation
 
@@ -75,4 +75,6 @@ Phoenix and PXI are a worked example. Keep versioned cases, rubrics, evidence re
 
 For every application, organization, agent, repository or follow-up assessment, use the [assessment playbook](https://github.com/irl-labs-us/agentic-org-framework/blob/main/ASSESS.md) and the decision-first report format. Keep evidence registers and governance records as supporting material. Use the reader’s question as the headline, lead with a short scoped answer, show the journey and a concrete comparison, separate owner decisions from prioritized actions, explain what to preserve and how to check the result, then give safe evidence, limits and any bounded agent tasks. Speak directly to a nontechnical reader. Never turn missing evidence into a defect or a clean review into a list of invented fixes.
 
-When using the evaluation skill, read `report/GUIDE.md` beside its SKILL.md. Follow the fictional Shortlist example in `report/shortlist.json` and use `report/render.py` for a standalone HTML report and a matching Markdown version. For other requested formats preserve the same structure and voice. Distinguish supported, blocked and undetermined decisions. Preserve the original evidence on reassessment. Reports are advisory.
+Write the opening as if you were answering the owner in person. Aim for a question of 12 words or fewer, a verdict of six words or fewer and two short paragraphs. State the boundary of the answer immediately. Name one concrete next move and who can take it. Keep measurements, source IDs and specialist terms in the evidence section unless essential to the decision. Omit internal scoring vocabulary and explain uncertainty in everyday words. Keep safety warnings and material qualifications visible.
+
+When using the evaluation skill, read `report/GUIDE.md` beside its SKILL.md and follow `report/shortlist.json`. Use the installed `report/render.py` with `--both` to write and verify HTML and Markdown in a new private directory. Check the opening aloud and return both file links. When writing or running commands is unavailable, follow the guide’s handoff for restricted sessions. Never claim that files exist until verified. For other requested formats preserve the same structure and voice. Distinguish supported, blocked and undetermined decisions. Preserve the original evidence on reassessment. Reports are advisory.
