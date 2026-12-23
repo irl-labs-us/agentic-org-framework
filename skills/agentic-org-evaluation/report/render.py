@@ -85,6 +85,22 @@ def stylesheet():
     return css
 
 
+def print_layout(data):
+    """Use plain text lengths as hints, leaving actual breaks to the browser."""
+    def pairs(key):
+        return sum(len(item["title"]) + len(item["detail"]) for item in data[key])
+
+    opening = pairs("steps") + pairs("sides") + sum(
+        len(data[key]) for key in ("question", "verdict", "lead", "next", "situation", "consequence")
+    )
+    evidence = pairs("sources") + len(data["limits"])
+    # A long comparison needs a tighter map. Short source lists can share
+    # a page with checks and prompts. Group longer notes when they fit.
+    intro = "compact" if opening > 1700 else "open"
+    notes = "brief" if evidence < 1200 else "regular" if evidence < 2400 else "dense"
+    return f"{intro} {notes}"
+
+
 def render(data, markdown=False):
     validate(data)
     parts = []
@@ -113,7 +129,7 @@ def render(data, markdown=False):
         add('<!doctype html><html lang="en"><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="robots" content="noindex,nofollow">'
-            f'<title>{d["title"]} — {d["question"]}</title><style>{stylesheet()}</style><body>')
+            f'<title>{d["title"]} — {d["question"]}</title><style>{stylesheet()}</style><body class="{print_layout(data)}">')
     add(f'<header class="frame"><strong>{d["title"]}</strong><small>{d["byline"]}</small></header>',
         f'{d["title"]} · {d["byline"]}')
     verdict = d["verdict"]

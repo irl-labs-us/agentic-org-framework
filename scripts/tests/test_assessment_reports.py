@@ -202,3 +202,18 @@ def test_installed_writing_and_print_guidance(tmp_path):
     assert "US Letter" in guide and "A4" in guide
     assert "Yes, for this introduction." not in guide
     assert "concrete answer" in guide and "stop conditions" in guide
+
+
+def test_print_spacing_uses_content_without_changing_report_text(sample):
+    assert '<body class="open brief">' in render(sample)
+    sample["sources"][0]["detail"] = "We checked the retry. " * 65
+    assert '<body class="open regular">' in render(sample)
+    sample["sides"][0]["detail"] = "The message stayed visible. " * 70
+    assert '<body class="compact regular">' in render(sample)
+    sample["limits"] = "Only the fictional test was in scope. " * 80
+    html = render(sample)
+    assert '<body class="compact dense">' in html
+    for output in (html, render(sample, True)):
+        assert sample["limits"].strip() in output
+        assert sample["sides"][0]["detail"].strip() in output
+        assert sample["sources"][0]["detail"].strip() in output
