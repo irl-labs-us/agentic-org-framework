@@ -2,6 +2,8 @@
 
 **First check the product inventory.** Does a working agent interact directly with customers, even in a prototype? If no, mark this section *not applicable at this time* in the existing handoff. Skip exercises, setup files and reminders until the first such agent is added. If unclear, resolve applicability before proceeding. Stop these reminders when the last such agent leaves. Preserve historical evidence and ordinary governance reviews.
 
+- **Delivering an assessment?** Use the [shared report format](skills/agentic-org-evaluation/report/GUIDE.md). Lead with the customer outcome and the owner’s decision. Keep observed use, targeted failures, replay and synthetic evidence separate with their own denominators.
+
 - **Assessing an existing product?** Start with [the assessment contract](ASSESS.md) and [real customer evidence](#existing-products). Stop at the agreed decision. Assessment alone grants no installation, data export, experimentation or monitoring authority.
 - **Setting up an eligible project?** Use [the interview](SETUP.md) or resume at [the first unfinished step](#guided-setup). If customers already use the product, first establish the observed baseline below.
 - **Need a rehearsal without a provider?** Try [the offline comparison](#offline-comparison). Record a rehearsal separately from live verification.

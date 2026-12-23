@@ -1,0 +1,3 @@
+commitList(items) returns "stored" or "declined".
+"stored" confirms that one list was persisted.
+"declined" means nothing was written.

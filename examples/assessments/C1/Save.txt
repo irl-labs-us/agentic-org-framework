@@ -1,0 +1,5 @@
+When Save or Retry is pressed:
+  announce "Saving"
+  outcome = await commitList(draft)
+  if outcome == "stored": announce "Saved"
+  otherwise: retain draft, announce "Save failed" and offer Retry

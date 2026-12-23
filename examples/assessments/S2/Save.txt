@@ -1,0 +1,5 @@
+When Save or Retry is pressed:
+  announce "Saving"
+  saved = await saveSelection(selected)
+  if saved: announce "Saved"
+  otherwise: retain selected, announce "Save failed" and offer Retry

@@ -1,5 +1,7 @@
 # Assessment intake
 
+Use the [shared report guide](../../skills/agentic-org-evaluation/report/GUIDE.md) for the reader-facing assessment. Record the reader, the decision in their words and the preferred delivery format at intake.
+
 Status: proposed. Unknown fields remain unknown; this document does not grant implementation authority.
 
 | Field | Agreed value |

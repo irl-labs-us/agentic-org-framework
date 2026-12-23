@@ -1,0 +1,4 @@
+When Save is pressed:
+  announce "Saving"
+  await saveSelection(selected)
+  announce "Saved"

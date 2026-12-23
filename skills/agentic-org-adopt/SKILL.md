@@ -3,7 +3,7 @@ name: agentic-org-adopt
 description: "Agentic Organization Framework, Part VII: adopting or upgrading the framework in a repository. Use when setting up the framework, choosing a profile or operator mode, or running the scaffold and doctor."
 ---
 
-<!-- Generated from FRAMEWORK.md (e39f4d56dbd5) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (532d60e9da76) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part VII — Adoption Guide: Day-0 Checklist
 
@@ -31,7 +31,7 @@ sessions (`one` or `parallel`) separately, as described in III.8.
 
 The executable operating layer is documented in `OPERATIONS.md`. Use `SETUP.md`
 for a new application and `ASSESS.md` for an existing application or organization.
-Assessment does not require adopting repository governance. Findings remain
+For assessment reports, use the evaluation skill’s bundled report guide and renderer described in §IV.8. Assessment does not require adopting repository governance. Findings remain
 advisory until the accountable owner authorizes a bounded mission.
 
 At funding, implementation, release, and observed-use checkpoints, link the

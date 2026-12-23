@@ -1,9 +1,9 @@
 ---
 name: agentic-org-evaluation
-description: "Agentic Organization Framework, Part IV: evaluating agent work. Use when reviewing or scoring an agent's work, or judging whether added complexity is justified."
+description: "Agentic Organization Framework, Part IV: evaluating agent work. Use for all assessment reports and reassessments, reviewing agent work, or judging whether added complexity is justified."
 ---
 
-<!-- Generated from FRAMEWORK.md (e39f4d56dbd5) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (532d60e9da76) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part IV — Agent Evaluation
 
@@ -70,3 +70,9 @@ Apply this section only when an application currently has an agent that interact
 - **Decide and revisit.** Record Tier 1 evidence and uncertainty before optimizing cost or speed. Name an owner, next decision and review date. Follow the [project-stage cadence](https://github.com/irl-labs-us/agentic-org-framework/blob/main/OPERATIONS.md#customer-agent-eval-reminders) and reassess after material changes or incidents. A new mission phase alone does not change the product’s monitoring needs.
 
 Phoenix and PXI are a worked example. Keep versioned cases, rubrics, evidence references and verdicts usable independently of the provider. No evaluation authorizes paid work, production changes or data transfer.
+
+### IV.8 Assessment reports for decision owners
+
+For every application, organization, agent, repository or follow-up assessment, use the [assessment playbook](https://github.com/irl-labs-us/agentic-org-framework/blob/main/ASSESS.md) and the decision-first report format. Keep evidence registers and governance records as supporting material. Use the reader’s question as the headline, lead with a short scoped answer, show the journey and a concrete comparison, separate owner decisions from prioritized actions, explain what to preserve and how to check the result, then give safe evidence, limits and any bounded agent tasks. Speak directly to a nontechnical reader. Never turn missing evidence into a defect or a clean review into a list of invented fixes.
+
+When using the evaluation skill, read `report/GUIDE.md` beside its SKILL.md. Follow the fictional Shortlist example in `report/shortlist.json` and use `report/render.py` for a standalone HTML report and a matching Markdown version. For other requested formats preserve the same structure and voice. Distinguish supported, blocked and undetermined decisions. Preserve the original evidence on reassessment. Reports are advisory.

@@ -75,7 +75,7 @@ SKILLS = (
     ),
     Skill(
         "evaluation",
-        "Agentic Organization Framework, Part IV: evaluating agent work. Use when reviewing or scoring an agent's work, or judging whether added complexity is justified.",
+        "Agentic Organization Framework, Part IV: evaluating agent work. Use for all assessment reports and reassessments, reviewing agent work, or judging whether added complexity is justified.",
         ("## Part IV ",),
     ),
     Skill(
