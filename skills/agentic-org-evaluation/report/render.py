@@ -5,6 +5,7 @@ import base64
 import json
 import os
 import re
+import sys
 from html import escape
 from pathlib import Path
 
@@ -185,17 +186,51 @@ def render(data, markdown=False):
     return "\n\n".join(parts) + "\n"
 
 
+def write_private(path, content):
+    stream = open(path, "xb", opener=lambda name, flags: os.open(name, flags, 0o600))
+    try:
+        with stream:
+            stream.write(content)
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def render_pair(data, folder):
+    """Validate before creating anything. Never reuse a previous delivery."""
+    files = {folder / f"report.{ext}": render(data, ext == "md").encode("utf-8")
+             for ext in ("html", "md")}
+    folder.mkdir(mode=0o700)
+    created = []
+    try:
+        for path, content in files.items():
+            write_private(path, content)
+            created.append(path)
+            require(path.read_bytes() == content, f"Could not verify {path}")
+    except (OSError, ValueError):
+        for path in created:
+            path.unlink(missing_ok=True)
+        folder.rmdir()
+        raise
+    return created
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("source", help="Reviewed JSON file or - for UTF-8 JSON on standard input")
+    parser.add_argument("output", type=Path, help="Unused .html or .md file, or new directory with --both")
+    parser.add_argument("--both", action="store_true", help="Write and verify report.html and report.md together")
     args = parser.parse_args()
     try:
-        require(args.output.suffix in {".html", ".md"}, "Choose .html or .md")
-        result = render(json.loads(args.source.read_text(encoding="utf-8")), args.output.suffix == ".md")
-        with open(args.output, "x", encoding="utf-8",
-                  opener=lambda path, flags: os.open(path, flags, 0o600)) as stream:
-            stream.write(result)
+        raw = sys.stdin.buffer.read() if args.source == "-" else Path(args.source).read_bytes()
+        data = json.loads(raw.decode("utf-8-sig"))
+        if args.both:
+            paths = render_pair(data, args.output)
+            for path in paths:
+                print(path)
+        else:
+            require(args.output.suffix in {".html", ".md"}, "Choose .html or .md")
+            write_private(args.output, render(data, args.output.suffix == ".md").encode("utf-8"))
     except (OSError, ValueError) as error:
         parser.error(str(error))
 

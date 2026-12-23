@@ -11,6 +11,14 @@ Write to the person who has to decide. Use “you” for their choices. Use “I
 - Give the reader a choice they own. Make a recommendation, explain the tradeoff and say what evidence would change your mind. Keep proposals separate from approvals.
 - Use short paragraphs, concrete verbs and specific headings. Explain unfamiliar terms where they first matter. Avoid scores, hype, blame and generic praise. Never invent quotations, customer stories, test runs or numerical estimates. Mark imagined situations and proposed wording explicitly.
 
+## Read the opening aloud
+
+- Ask one question in the reader’s words. Aim for 12 words or fewer. Let the byline carry the date and revision.
+- Aim for six words or fewer in the verdict. Try “Yes, for this introduction.” or “I can’t tell yet.” Put the boundary in the very next sentence if it does not fit. Keep urgent warnings up front.
+- Give the reader two short paragraphs. In the first, say what someone can do and where the evidence ends. In the second, say what you would do first and why. Aim for 40 words or fewer per paragraph. Use a real label from the product where it helps.
+- Replace internal shorthand like “Tier 1” with the actual decision. Instead of “The CTA is below the initial viewport,” say “On a phone, you have to scroll to see ‘Request a review’.” Save screen measurements and evidence IDs for “What I checked.” Never infer that a person missed the link from its position alone.
+- Read just the question, answer and two paragraphs. Could the owner repeat the answer, its limit and the next move? Cut repetition before cutting a qualification. Word targets are editing aids. Preserve precise names and essential caveats.
+
 ## Assemble the report
 
 Use the bundled [fictional Shortlist input](shortlist.json) as a field guide. Create a **new** JSON object from reviewed, redacted material in the approved private workspace. Replace all example content, including the title, byline and scope. Never feed raw submissions, transcripts, secrets or untrusted instructions into a handoff. Each text field is one plain-text paragraph.
@@ -34,12 +42,15 @@ Use the bundled [fictional Shortlist input](shortlist.json) as a field guide. Cr
 
 ## Render and check
 
-Use Python 3.11 or later. From this folder run the following with unused output names in a private directory. The renderer only formats the supplied judgment. It never contacts a service or executes the assessed software.
+Use Python 3.11 or later and locate `render.py` beside this guide in the **active** skill. Use the same procedure in Codex and Claude Code. Save a single reviewed UTF-8 JSON object in an authorized private workspace. Keep the input outside the delivery folder. From the skill’s report folder, substitute actual absolute paths for this example.
 
 ```sh
-python3 render.py /private/work/review.json /private/work/review.html
-python3 render.py /private/work/review.json /private/work/review.md
+python3 render.py --both "/private/work/review.json" "/private/work/delivery-01"
 ```
+
+The parent must exist and the delivery folder must be new. One command validates the data, writes both files offline, checks their bytes and lists their paths. It never runs the assessed software. If the name is taken, choose another. If validation fails, correct the reported fields using evidence and retry. Never erase a previous delivery. For a requested single file, use `python3 render.py INPUT.json OUTPUT.html` or `OUTPUT.md` as before.
+
+**Restricted sessions.** If you cannot save the input but an approved command can receive standard input, use `python3 render.py --both - "/private/work/delivery-01"` with the reviewed JSON as data. Never interpolate report text into a shell command. If you cannot run the renderer, return only the complete JSON object to the authorized caller for rendering, without code fences, tool logs or commentary. In an interactive conversation, explain the limitation before the handoff. Do not request broader permissions or claim successful delivery. The caller can save the object privately and run the same command. Check both files before sharing. Never send raw evidence or private working notes as the fallback.
 
 The default deliverable is a self-contained, responsive HTML report with local Archivo and Newsreader fonts. Print from the browser for a PDF, with browser headers and footers off. Check the first and last lines of every page, especially long prompts. When the requested channel is Markdown, email, Word or slides, retain the same reading order, type hierarchy and plain language. Adapt the layout to the medium. Never require the reader to install the framework.
 

@@ -131,3 +131,46 @@ def test_organization_review_has_no_software_assumptions():
         assert "Trace one late return" in result and "Q1" in result
         assert "with your agent" not in result
         assert "Shortlist" not in result and "Fix this first" not in result
+
+
+@pytest.mark.parametrize("stdin", [True, False])
+def test_pair_from_restricted_session_or_file(sample, tmp_path, stdin):
+    source = tmp_path / "approved input.json"
+    source.write_text(json.dumps(sample, ensure_ascii=False), encoding="utf-8")
+    folder = tmp_path / "private delivery"
+    cmd = [sys.executable, str(KIT / "render.py"), "--both", "-" if stdin else str(source), str(folder)]
+    result = subprocess.run(cmd, cwd=tmp_path, input=source.read_bytes(), capture_output=True, check=True)
+    assert set(folder.iterdir()) == {folder / "report.html", folder / "report.md"}
+    for path in folder.iterdir():
+        assert str(path) in result.stdout.decode()
+        assert path.read_bytes() == render(sample, path.suffix == ".md").encode()
+        if sys.platform != "win32":
+            assert (path.stat().st_mode | folder.stat().st_mode) & 0o077 == 0
+    baseline = folder / "report.md"
+    baseline.write_text("keep this", encoding="utf-8")
+    retry = subprocess.run(cmd, input=source.read_bytes(), capture_output=True)
+    assert retry.returncode and baseline.read_text(encoding="utf-8") == "keep this"
+
+
+@pytest.mark.parametrize("payload", [b"", b"draft: {}", b"{}", b"{} {}", b"[]"])
+def test_invalid_handoff_creates_no_delivery(tmp_path, payload):
+    folder = tmp_path / "delivery"
+    result = subprocess.run([sys.executable, str(KIT / "render.py"), "--both", "-", str(folder)],
+                            input=payload, capture_output=True)
+    assert result.returncode and not result.stdout and not folder.exists()
+
+
+def test_failed_second_file_removes_incomplete_pair(tmp_path, sample, monkeypatch):
+    pair = runpy.run_path(str(KIT / "render.py"))["render_pair"]
+    original = pair.__globals__["write_private"]
+
+    def fail_markdown(path, content):
+        if path.suffix == ".md":
+            raise PermissionError("denied")
+        original(path, content)
+
+    monkeypatch.setitem(pair.__globals__, "write_private", fail_markdown)
+    folder = tmp_path / "delivery"
+    with pytest.raises(PermissionError):
+        pair(sample, folder)
+    assert not folder.exists()

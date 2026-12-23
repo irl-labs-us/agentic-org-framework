@@ -3,7 +3,7 @@ name: agentic-org-debugging
 description: "Agentic Organization Framework, Part V: debugging and escalation. Use when blocked, triaging an incident, after a second failed attempt on the same blocker, or writing an escalation packet or debug case."
 ---
 
-<!-- Generated from FRAMEWORK.md (532d60e9da76) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (3c517332fb4b) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part V — Debugging & Escalation Protocol
 

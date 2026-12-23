@@ -52,7 +52,7 @@ Claude Code plugin and a copy in `~/.claude/skills` shows every skill twice.
 
 Already installed? [Update the plugin](#update-the-plugin).
 
-### Assessment reports in version 0.4.0
+### Assessment reports in version 0.4.1
 
 The evaluation skill includes the report guide, fictional Shortlist example,
 offline renderer, fonts and licenses. After installation, start a new session
@@ -61,6 +61,21 @@ readiness report from the approved evidence. Give me the decision first,
 then the owner’s choices, checks and evidence. Save HTML and Markdown privately.”
 Python 3.11 or newer is needed for the renderer. Open the HTML in your browser
 to print or save a PDF.
+
+For both Codex and Claude Code, the evaluation skill now writes and verifies
+both files in one run. If the agent can only return data, save its reviewed
+JSON privately. From the installed `agentic-org-evaluation/report` folder,
+use a new delivery folder under an existing private directory.
+
+```sh
+python3 render.py --both "/private/work/review.json" "/private/work/delivery-01"
+```
+
+Replace the example paths with yours. The command reports the paths to
+`report.html` and `report.md` on success. For a restricted CLI, pass a single
+JSON object on standard input using `-` in place of the input path.
+See the [report guide](skills/agentic-org-evaluation/report/GUIDE.md)
+for the writing checklist and fallback steps.
 
 ### Update the plugin
 
