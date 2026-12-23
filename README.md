@@ -50,6 +50,8 @@ The skills are generated from `FRAMEWORK.md` by `scripts/build_plugin_skills.py`
 CI fails when they drift from it. Use one route per agent; installing both the
 Claude Code plugin and a copy in `~/.claude/skills` shows every skill twice.
 
+Already installed? [Update the plugin](#update-the-plugin).
+
 ### Assessment reports in version 0.4.0
 
 The evaluation skill includes the report guide, fictional Shortlist example,
@@ -60,11 +62,55 @@ then the owner’s choices, checks and evidence. Save HTML and Markdown privatel
 Python 3.11 or newer is needed for the renderer. Open the HTML in your browser
 to print or save a PDF.
 
-If you already have a copy, refresh your marketplace or local checkout and
-update the plugin through the same installation route. For a direct skills
-installation, rerun the installer from the updated clone after checking for
-local edits. Confirm that `agentic-org-evaluation/report/GUIDE.md` is present
-inside the installed skills directory. Prior reports stay unchanged.
+### Update the plugin
+
+Use the same method you used to install. Run these commands in a terminal.
+You can leave your existing assessment reports in place.
+
+**If you installed from a local copy** (including direct skills), open the
+original `agentic-org-framework` folder, outside your own project. Check
+`git status` first. Continue only on a clean `main` branch. If you have
+local work or Git reports a conflict, stop and preserve your changes.
+
+```sh
+git pull --ff-only origin main
+```
+
+Keep the folder in place. If you registered the GitHub marketplace directly,
+skip the pull and start with your agent below.
+
+**Codex CLI** — For a local copy, run these two commands. The add command
+installs the updated version from the registered marketplace. If you registered
+a Git marketplace directly, run `codex plugin marketplace upgrade irl-labs` first.
+
+```sh
+codex plugin add agentic-org@irl-labs
+codex plugin list
+```
+
+**Claude Code** — For either the GitHub marketplace or a local copy, run these commands.
+
+```sh
+claude plugin marketplace update irl-labs
+claude plugin update agentic-org@irl-labs
+claude plugin list
+```
+
+**Direct skills** — Back up any edits in the installed skill folders first.
+The installer replaces framework-managed folders. From the updated clone,
+rerun the installer with the same destination. The default is `~/.agents/skills`.
+If you used a custom folder, append `--dest "/path/to/your/skills"`.
+
+```sh
+python3 scripts/install_skills.py
+```
+
+**Check the update.** For plugins, look for `agentic-org@irl-labs` installed
+and enabled in the list. Restart your agent and open a new session. To check
+for the report format added in 0.4.0, ask the agent to locate
+`agentic-org-evaluation/report/GUIDE.md` in its installed skills and describe
+the first section. If it’s missing, check that you updated the original
+marketplace folder or skills destination.
 
 ## Quick start
 
