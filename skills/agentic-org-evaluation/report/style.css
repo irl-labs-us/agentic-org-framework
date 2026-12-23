@@ -58,29 +58,42 @@ footer{border-top:1px solid;padding:26px 0}
   .pair{grid-template-columns:1fr}
   .pair div+div{border-left:none;border-top:1px solid #f7f4ec66;padding-left:0}
 }
-@page{margin:13mm}
+@page{
+  margin:13mm 13mm 16mm;
+  @bottom-right{content:counter(page) " / " counter(pages);font:9pt sans-serif;color:#474942}
+}
 @media print{
   body{font-size:10pt;line-height:1.3;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .frame{width:100%}
   header,footer{padding:8pt 0}
   header strong{font-size:16pt}
   .lead,small,dt,.tag,.prompt{font-size:10pt}
-  section,aside,.prompt,.map{padding:10pt}
+  section,aside,.prompt,.map{padding:8pt}
   .intro{padding:15pt 0}
   h1{margin:12pt 0}
   h1 em,h2{font-size:22pt}
-  h1 span{font-size:45pt}
+  h1 span{font-size:32pt}
   h3,.map h2{font-size:13pt}
   .number,dd{font-size:18pt}
   .map li{padding-bottom:9pt}
   .pair{margin:12pt 0}
   .pair div{padding-block:9pt}
-  .split{grid-template-columns:26fr 70fr;gap:4%}
-  .details{grid-template-columns:44fr 52fr;gap:4%}
+  /* Let sections share a page and let long evidence and prompts use its full width. */
+  .split,.details{display:block}
+  p{max-width:none}
+  p+p,.lead,aside,blockquote,.details .prompt{margin-top:6pt}
+  .source b{display:block;break-after:avoid}
+  footer{break-before:avoid;break-inside:avoid}
+  .dark,.coral{break-inside:avoid}
+  .priority:not(:has(.row+.row)){break-inside:avoid}
+  .priority .lead{break-before:avoid}
+  /* Keep the closing note in the same print flow as the final evidence or task. */
+  main,.evidence,.evidence .frame,.evidence .frame>div{display:contents}
+  .evidence h2{margin-top:10pt}
+  footer{margin-top:8pt}
   .row{padding-top:6pt;gap:6pt;grid-template-columns:minmax(25pt,auto) 1fr}
   .row+.row,.decision+.decision,.source+.source,.prompt+.prompt{margin-top:8pt}
-  .priority{break-before:page}
   h1,h2,h3,dt{break-after:avoid}
   .row,.prompt,.pair,.decision,.source,.map li,aside{break-inside:avoid}
-  p{orphans:3;widows:3}
+  p,blockquote{orphans:3;widows:3}
 }
