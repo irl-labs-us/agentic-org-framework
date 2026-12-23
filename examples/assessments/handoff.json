@@ -1,0 +1,41 @@
+{
+  "title": "Fictional review · Lending library",
+  "byline": "IRL Labs · 23 December 2026 · Exercise L1",
+  "question": "Can we promise a Friday pickup when a tool comes back late?",
+  "verdict": "Too soon to say.",
+  "state": "undetermined",
+  "lead": "The desk team knows who’s next in line for the drill. What I can’t tell is who calls that person if the drill is still out on Friday.",
+  "next": "Before you promise a pickup time, ask the two shift leads to walk through one late return together.",
+  "journey": "Where the handoff gets hard to see",
+  "steps": [
+    {"title": "A neighbor reserves a drill.", "detail": "The desk adds the request to the queue."},
+    {"title": "The drill is overdue.", "detail": "The returns team marks it late."},
+    {"title": "The next shift starts.", "detail": "Who tells the neighbor to wait?", "ref": "Q1"}
+  ],
+  "comparison": "One trip you could save",
+  "situation": "Imagine walking across town on your lunch break for a drill that hasn’t come back yet.",
+  "sides": [
+    {"title": "What the records show", "detail": "The team knows the drill is late."},
+    {"title": "What I couldn’t verify", "detail": "Did the neighbor find out before leaving home?"}
+  ],
+  "consequence": "The call might already happen. Neither record tells us.",
+  "decisions": [
+    {"title": "What time should the desk promise?", "detail": "I’d give a time for an update until you know the drill is back."},
+    {"title": "Who should check the handoff?", "detail": "Ask the desk lead and returns lead to agree on who follows up across shifts."}
+  ],
+  "priorities": [
+    {"id": "Q1", "kind": "investigate", "title": "Trace one late return", "owner": "Proposed desk lead", "action": "Use one approved, anonymized handoff. Stop if checking it would expose a member’s contact details.", "impact": "A missed call could cost a neighbor a trip.", "confidence": "The records leave a gap. They don’t tell us that anybody missed a call.", "evidence": ["E1", "E2"]}
+  ],
+  "preserve": "Keep the queue order visible to the desk team.",
+  "checks": [
+    {"title": "When the drill comes back on time", "detail": "Check who confirms the pickup."},
+    {"title": "When it’s late", "detail": "Find out who sends an update and when."},
+    {"title": "When the shift changes", "detail": "Ask the next person how they know which calls are still open."}
+  ],
+  "sources": [
+    {"id": "E1", "title": "L1 · Fictional reservation card", "detail": "The card shows the queue position and the requested pickup day."},
+    {"id": "E2", "title": "L1 · Fictional return slip", "detail": "The slip marks the drill overdue. It has no field for a call."}
+  ],
+  "limits": "I compared two fictional records. I haven’t observed a shift or spoken with either team. Another log might record the call.",
+  "followup": "Bring one redacted handoff to the next review and ask about Q1. Leave names and phone numbers out."
+}

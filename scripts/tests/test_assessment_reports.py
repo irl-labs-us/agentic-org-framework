@@ -1,0 +1,133 @@
+"""Check the report kit as a reader and as an installed skill."""
+
+import json
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SKILL = Path("agentic-org-evaluation")
+KIT = ROOT / "skills" / SKILL / "report"
+render = runpy.run_path(str(KIT / "render.py"))["render"]
+
+
+@pytest.fixture
+def sample():
+    return json.loads((KIT / "shortlist.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("markdown", [False, True])
+def test_reading_order_and_prompt(sample, markdown):
+    result = render(sample, markdown)
+    headings = [sample["question"], sample["verdict"], sample["journey"],
+                sample["comparison"], "Your call", "Fix this first", "How to check",
+                "What I checked", sample["priorities"][0]["prompt"], sample["followup"]]
+    for heading in headings:
+        if not markdown:
+            heading = heading.replace("Not yet.", "Not yet<i>.</i>")
+        assert heading in result
+        result = result.split(heading, 1)[1]
+
+
+def test_offline_print_and_untrusted_text(sample):
+    sample["question"] = '<img src="https://example.org/tracker">'
+    sample["limits"] = "</p><script>alert(1)</script>"
+    sample["priorities"][0]["prompt"] = "![remote](https://example.org/pixel)"
+    html = render(sample)
+    assert "<script" not in html and "<img" not in html
+    assert "&lt;script&gt;" in html and "@media print" in html
+    assert html.count("url(data:font/woff2;base64,") == 2
+    assert "url(http" not in html and "SIL OPEN FONT LICENSE" in html
+    md = render(sample, True)
+    assert "<script>" not in md and "![remote]" not in md
+
+
+def test_clean_review_without_a_task(sample):
+    sample.update(state="supported", verdict="Yes.", priorities=[],
+                  steps=[dict(title="Save", detail="The message matches the result.")])
+    html = render(sample)
+    assert "What to keep" in html and "Fix this first" not in html
+    assert "<blockquote>" not in html
+
+
+def test_reassessment_preserves_prior_id(sample):
+    sample.update(state="supported", verdict="Improved.", comparison="Before and after")
+    item = sample["priorities"][0]
+    item.update(kind="preserve", title="F1 now checks the response")
+    del item["prompt"]
+    html = render(sample)
+    assert "Before and after" in html and "F1 now checks" in html
+    assert "repair F1" not in html
+
+
+def test_missing_evidence_gets_investigation(sample):
+    sample.update(state="undetermined", verdict="I can’t tell yet.")
+    item = sample["priorities"][0]
+    item.update(kind="investigate", prompt="Request the response contract. Stop without edits.")
+    html = render(sample)
+    assert "Investigate F1" in html and "What to find out" in html
+    assert "Fix this first" not in html
+
+
+def test_multiple_priorities_and_human_decision(sample):
+    sample["decisions"].append(dict(title="Who may accept an exception?", detail="Ask the owner."))
+    sample["priorities"].append(dict(sample["priorities"][0], id="F2", kind="investigate"))
+    del sample["priorities"][1]["prompt"]
+    md = render(sample, True)
+    assert "Ask the owner." in md and "F2" in md
+    assert md.count("\n> ") == 1
+
+
+@pytest.mark.parametrize("bad", ["ref", "duplicate", "unknown", "missing", "repair", "sides",
+                                  "unexpected", "empty", "status"])
+def test_reject_incomplete_or_inconsistent_report(sample, bad):
+    if bad == "ref":
+        sample["steps"][0]["ref"] = "F99"
+    elif bad == "duplicate":
+        sample["sources"][1]["id"] = "E1"
+    elif bad == "unknown":
+        sample["priorities"][0]["evidence"] = ["E99"]
+    elif bad == "missing":
+        sample["priorities"][0]["evidence"] = []
+    elif bad == "repair":
+        sample["state"] = "undetermined"
+    elif bad == "sides":
+        sample["sides"].pop()
+    elif bad == "unexpected":
+        sample["privateNotes"] = "exclude"
+    elif bad == "empty":
+        sample["checks"] = []
+    else:
+        sample["state"] = "scored"
+    with pytest.raises(ValueError):
+        render(sample)
+
+
+def test_installed_renderer_is_portable_and_preserves_baseline(tmp_path):
+    dest = tmp_path / "skills"
+    subprocess.run([sys.executable, str(ROOT / "scripts/install_skills.py"), "--dest", str(dest)],
+                   cwd=tmp_path, check=True)
+    bundle = dest / SKILL / "report"
+    assert "report/GUIDE.md" in (bundle.parent / "SKILL.md").read_text(encoding="utf-8")
+    assert (bundle / "GUIDE.md").is_file()
+    for extension in ("html", "md"):
+        output = tmp_path / f"review.{extension}"
+        cmd = [sys.executable, str(bundle / "render.py"), str(bundle / "shortlist.json"), str(output)]
+        subprocess.run(cmd, cwd=tmp_path, check=True)
+        assert "Fictional sample" in output.read_text(encoding="utf-8")
+        output.write_text("prior report", encoding="utf-8")
+        assert subprocess.run(cmd, cwd=tmp_path, capture_output=True).returncode != 0
+        assert output.read_text(encoding="utf-8") == "prior report"
+
+
+def test_organization_review_has_no_software_assumptions():
+    data = json.loads((ROOT / "examples/assessments/handoff.json").read_text(encoding="utf-8"))
+    for markdown in (True, False):
+        result = render(data, markdown)
+        assert "What to find out" in result
+        assert "Trace one late return" in result and "Q1" in result
+        assert "with your agent" not in result
+        assert "Shortlist" not in result and "Fix this first" not in result

@@ -877,6 +877,12 @@ Apply this section only when an application currently has an agent that interact
 
 Phoenix and PXI are a worked example. Keep versioned cases, rubrics, evidence references and verdicts usable independently of the provider. No evaluation authorizes paid work, production changes or data transfer.
 
+### IV.8 Assessment reports for decision owners
+
+For every application, organization, agent, repository or follow-up assessment, use the [assessment playbook](ASSESS.md) and the decision-first report format. Keep evidence registers and governance records as supporting material. Use the reader’s question as the headline, lead with a short scoped answer, show the journey and a concrete comparison, separate owner decisions from prioritized actions, explain what to preserve and how to check the result, then give safe evidence, limits and any bounded agent tasks. Speak directly to a nontechnical reader. Never turn missing evidence into a defect or a clean review into a list of invented fixes.
+
+When using the evaluation skill, read `report/GUIDE.md` beside its SKILL.md. Follow the fictional Shortlist example in `report/shortlist.json` and use `report/render.py` for a standalone HTML report and a matching Markdown version. For other requested formats preserve the same structure and voice. Distinguish supported, blocked and undetermined decisions. Preserve the original evidence on reassessment. Reports are advisory.
+
 ---
 
 ## Part V — Debugging & Escalation Protocol
@@ -1161,7 +1167,7 @@ since it demonstrates the packet template against a real, if small, case
 
 The executable operating layer is documented in `OPERATIONS.md`. Use `SETUP.md`
 for a new application and `ASSESS.md` for an existing application or organization.
-Assessment does not require adopting repository governance. Findings remain
+For assessment reports, use the evaluation skill’s bundled report guide and renderer described in §IV.8. Assessment does not require adopting repository governance. Findings remain
 advisory until the accountable owner authorizes a bounded mission.
 
 At funding, implementation, release, and observed-use checkpoints, link the

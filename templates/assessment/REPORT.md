@@ -1,5 +1,16 @@
 # Assessment report — [scope]
 
+Use the [shared report guide](../../skills/agentic-org-evaluation/report/GUIDE.md) for the reader-facing assessment. Keep the fields below as the supporting record. Deliver the following reading order in HTML, print or Markdown.
+
+1. **The reader’s question.** Give the scoped verdict, a strength and one next action in plain language.
+2. **What happens.** Map the journey and show the consequential difference side by side. Label illustrations and unknowns.
+3. **Your call.** What decision belongs to the owner? What would you recommend and why?
+4. **What comes first.** Prioritize confirmed fixes, investigations or preservation checks according to the evidence. Give owners and stop conditions.
+5. **How to check.** Describe success, failure and recovery in terms the reader can observe.
+6. **What I checked.** Cite sources, limits and confidence. Include only appropriate agent tasks. End with a way to correct or revisit the finding.
+
+## Supporting record
+
 Contract: [intake reference]. Baseline: [date, environment, candidate/configuration, method/framework version]. Status: advisory.
 
 ## Decision brief

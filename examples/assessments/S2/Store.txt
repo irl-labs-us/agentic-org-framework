@@ -1,0 +1,3 @@
+saveSelection(items) returns a boolean.
+true means the service persisted the list.
+false means the service rejected the request without saving.

@@ -1,5 +1,7 @@
 # Bounded organization assessment
 
+Use the [shared report guide](../../skills/agentic-org-evaluation/report/GUIDE.md) for the reader-facing assessment. Record the reader, the decision in their words and the preferred delivery format at intake.
+
 Organization: [ ]. Decision: [unknown until agreed]. Decision owner: [ ]. Selected products: [ ]. Consequential workflows (two or three): [ ]. Out of scope: [ ].
 
 ## Portfolio and workflow evidence

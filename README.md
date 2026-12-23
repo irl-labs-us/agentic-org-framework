@@ -11,6 +11,8 @@ See `IMPLEMENTATION_REPORT.md` for current verification and pilot limits, and `M
 - **Client proposal.** Start with the [proposal assignment](FRAMEWORK.md#proposal-assignments). A standalone proposal can use this path directly.
 - **New application:** use `SETUP.md` for adoption, then `OPERATIONS.md` to connect strategy, missions, evidence, evaluations, and reviews.
 - **Existing application:** start with `ASSESS.md`; repository installation is optional. Convert accepted findings into proposed bounded missions.
+- **One task in a public repository.** Use the [read-only review](ASSESS.md#one-task-in-a-public-repository) to prepare a short brief and a task for the owner's agent. Try the [fictional cases](examples/assessments/README.md) offline first.
+- **Deliver an assessment.** Use the [report guide](skills/agentic-org-evaluation/report/GUIDE.md) for the decision, journey, owner choices, prioritized steps, evidence and a safe handoff. Try the offline sample with `python3 skills/agentic-org-evaluation/report/render.py skills/agentic-org-evaluation/report/shortlist.json shortlist.html`. Open the file in a browser to read or print it.
 - **Organization assessment:** use `ASSESS.md` and `templates/assessment/ORGANIZATION.md` to inspect a selected portfolio and consequential workflows before proposing changes.
 
 **Does the product have an agent that interacts directly with customers?** If so, use the [guided evals playbook](EVALS.md). Start an existing-product review with authorized evidence from real use. For a new capability, capture one trace and compare two runs. The playbook includes Phoenix and PXI, an offline example and [optional stage-based reminders](OPERATIONS.md#customer-agent-eval-reminders). Skip this path for products with no customer-facing agent.
@@ -33,11 +35,11 @@ agent:
 
 - **Claude Code:** `/plugin marketplace add irl-labs-us/agentic-org-framework`,
   then `/plugin install agentic-org@irl-labs`.
-- **Codex:** `python3 scripts/install_skills.py` installs the skills into
-  `~/.agents/skills`, which Codex reads. A Codex plugin manifest
-  (`.codex-plugin/plugin.json`) and marketplace
-  (`.agents/plugins/marketplace.json`) are included but not yet tested with
-  `codex plugin marketplace add`.
+- **Codex CLI:** from the directory containing your fresh clone, run
+  `codex plugin marketplace add ./agentic-org-framework`, then
+  `codex plugin add agentic-org@irl-labs`. Alternatively, from inside the
+  clone, `python3 scripts/install_skills.py` installs the skills directly
+  into `~/.agents/skills`.
 - **Any other agent that reads a skills folder:**
   `python3 scripts/install_skills.py --dest <its skills folder>`.
 - **Agents without skills:** nothing to install. The generated
@@ -47,6 +49,22 @@ agent:
 The skills are generated from `FRAMEWORK.md` by `scripts/build_plugin_skills.py`;
 CI fails when they drift from it. Use one route per agent; installing both the
 Claude Code plugin and a copy in `~/.claude/skills` shows every skill twice.
+
+### Assessment reports in version 0.4.0
+
+The evaluation skill includes the report guide, fictional Shortlist example,
+offline renderer, fonts and licenses. After installation, start a new session
+and ask your agent to “Use the agentic-org evaluation skill to prepare a
+readiness report from the approved evidence. Give me the decision first,
+then the owner’s choices, checks and evidence. Save HTML and Markdown privately.”
+Python 3.11 or newer is needed for the renderer. Open the HTML in your browser
+to print or save a PDF.
+
+If you already have a copy, refresh your marketplace or local checkout and
+update the plugin through the same installation route. For a direct skills
+installation, rerun the installer from the updated clone after checking for
+local edits. Confirm that `agentic-org-evaluation/report/GUIDE.md` is present
+inside the installed skills directory. Prior reports stay unchanged.
 
 ## Quick start
 
