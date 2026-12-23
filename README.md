@@ -52,7 +52,7 @@ Claude Code plugin and a copy in `~/.claude/skills` shows every skill twice.
 
 Already installed? [Update the plugin](#update-the-plugin).
 
-### Assessment reports in version 0.4.2
+### Assessment reports in version 0.4.3
 
 The evaluation skill includes the report guide, fictional Shortlist example,
 offline renderer, fonts and licenses. After installation, start a new session
@@ -61,8 +61,9 @@ readiness report from the approved evidence. Give me the decision first,
 then the owner’s choices, checks and evidence. Save HTML and Markdown privately.”
 Python 3.11 or newer is needed for the renderer. Open the HTML in your browser
 to print or save a PDF. Turn off browser headers and footers. The print
-layout lets sections share space and adds page numbers in browsers that
-support them. Check the last page before sending.
+layout adjusts spacing to the length of the opening and evidence, lets
+sections share space and adds page numbers in browsers that support them.
+Check each page in print preview before sending.
 
 For both Codex and Claude Code, the evaluation skill now writes and verifies
 both files in one run. If the agent can only return data, save its reviewed

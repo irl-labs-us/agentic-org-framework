@@ -63,9 +63,9 @@ footer{border-top:1px solid;padding:26px 0}
   @bottom-right{content:counter(page) " / " counter(pages);font:9pt sans-serif;color:#474942}
 }
 @media print{
-  body{font-size:10pt;line-height:1.3;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body{background:white;font-size:10pt;line-height:1.3;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .frame{width:100%}
-  header,footer{padding:8pt 0}
+  header,footer{padding:6pt 0}
   header strong{font-size:16pt}
   .lead,small,dt,.tag,.prompt{font-size:10pt}
   section,aside,.prompt,.map{padding:8pt}
@@ -96,4 +96,38 @@ footer{border-top:1px solid;padding:26px 0}
   h1,h2,h3,dt{break-after:avoid}
   .row,.prompt,.pair,.decision,.source,.map li,aside{break-inside:avoid}
   p,blockquote{orphans:3;widows:3}
+  /* Leave room for the side-by-side comparison on the opening page. */
+  .intro{gap:3%;grid-template-columns:45fr 52fr}
+  .map li{padding-left:21pt}
+  .map h2{margin-bottom:9pt}
+  .map li:before{width:12pt;height:12pt}
+  .map li:not(:last-child):after{left:5.5pt}
+  .compact .intro{padding:9pt 0}
+  .compact .map li:not(:last-child){padding-bottom:7pt}
+  .compact .pair{margin:14pt 0}
+  .compact .pair div{padding-block:7pt}
+  .compact dd{font-size:16pt}
+  .open .intro,.open .dark,.open .lead{font-size:11pt;line-height:1.4}
+  .open .map li:not(:last-child){padding-bottom:14pt}
+  .open .dark{padding:22pt 16pt}
+  .open .pair{margin:21pt 0}
+  .open .pair div{padding-block:12pt}
+  .open dd{font-size:19pt}
+  .coral{padding-block:14pt}
+  /* Keep substantial evidence together if it fits. Oversized groups can flow. */
+  :is(.regular,.dense) .evidence .frame>div:first-child{display:block;break-inside:avoid}
+  .source b{margin-bottom:2pt}
+  .regular .source{font-size:12pt;line-height:1.55}
+  .regular .source+.source{margin-top:20pt}
+  .regular footer{margin-top:14pt}
+  .brief.open .intro{padding-block:23pt}
+  .brief.open .dark{padding-block:28pt}
+  .brief:not(:has(.prompt)) :is(.row,.source){font-size:11pt;line-height:1.4}
+  .brief:not(:has(.prompt)) .row{padding-top:12pt}
+  .brief:not(:has(.prompt)) :is(.row+.row,.source+.source){margin-top:15pt}
+  .regular :is(.priority,.sage,.coral){font-size:10.5pt}
+  .dense .source{font-size:10.5pt;line-height:1.34}
+  .dense .source+.source{margin-top:10pt}
+  .dense .row{padding-top:12pt}
+  .dense .row+.row{margin-top:15pt}
 }
