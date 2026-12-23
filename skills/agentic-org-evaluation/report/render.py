@@ -166,7 +166,7 @@ def render(data, markdown=False):
     end()
     prompts = [p for p in data["priorities"] if "prompt" in p]
     layout = "details" if prompts else ""
-    add(f'<section><div class="frame {layout}"><div><h2>What I checked</h2>', "## What I checked")
+    add(f'<section class="evidence"><div class="frame {layout}"><div><h2>What I checked</h2>', "## What I checked")
     for source in data["sources"]:
         title, detail = pair(source)
         label = text(source["id"]) + " · " + title

@@ -3,7 +3,7 @@ name: agentic-org-evaluation
 description: "Agentic Organization Framework, Part IV: evaluating agent work. Use for all assessment reports and reassessments, reviewing agent work, or judging whether added complexity is justified."
 ---
 
-<!-- Generated from FRAMEWORK.md (3c517332fb4b) by scripts/build_plugin_skills.py. Do not edit. -->
+<!-- Generated from FRAMEWORK.md (9e38df17a911) by scripts/build_plugin_skills.py. Do not edit. -->
 
 ## Part IV — Agent Evaluation
 
@@ -77,4 +77,6 @@ For every application, organization, agent, repository or follow-up assessment, 
 
 Write the opening as if you were answering the owner in person. Aim for a question of 12 words or fewer, a verdict of six words or fewer and two short paragraphs. State the boundary of the answer immediately. Name one concrete next move and who can take it. Keep measurements, source IDs and specialist terms in the evidence section unless essential to the decision. Omit internal scoring vocabulary and explain uncertainty in everyday words. Keep safety warnings and material qualifications visible.
 
-When using the evaluation skill, read `report/GUIDE.md` beside its SKILL.md and follow `report/shortlist.json`. Use the installed `report/render.py` with `--both` to write and verify HTML and Markdown in a new private directory. Check the opening aloud and return both file links. When writing or running commands is unavailable, follow the guide’s handoff for restricted sessions. Never claim that files exist until verified. For other requested formats preserve the same structure and voice. Distinguish supported, blocked and undetermined decisions. Preserve the original evidence on reassessment. Reports are advisory.
+Carry that voice through the whole report. Picture one person asking you for advice. Answer in their language, point to something they can see and say what you’d try next. Write “I’d…” for advice and reserve “I saw…” for direct observations. Use contractions where they sound natural. Explain what you couldn’t check once, where it affects the decision. Keep evidence precise. Cut repeated verdicts, process commentary and stock disclaimers. End with a specific invitation to follow up. Read each section aloud and rewrite anything you wouldn’t say to this reader.
+
+When using the evaluation skill, read `report/GUIDE.md` beside its SKILL.md and follow `report/shortlist.json`. Use the installed `report/render.py` with `--both` to write and verify HTML and Markdown in a new private directory. Review both files and return both links. Before delivering a PDF, check print preview at the requested paper size for split headings, clipped text and a closing note alone on a page. When writing or running commands is unavailable, follow the guide’s handoff for restricted sessions. Never claim that files exist until verified. For other requested formats preserve the same structure and voice. Distinguish supported, blocked and undetermined decisions. Preserve the original evidence on reassessment. Reports are advisory.

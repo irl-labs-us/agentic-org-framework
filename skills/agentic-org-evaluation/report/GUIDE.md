@@ -14,10 +14,29 @@ Write to the person who has to decide. Use “you” for their choices. Use “I
 ## Read the opening aloud
 
 - Ask one question in the reader’s words. Aim for 12 words or fewer. Let the byline carry the date and revision.
-- Aim for six words or fewer in the verdict. Try “Yes, for this introduction.” or “I can’t tell yet.” Put the boundary in the very next sentence if it does not fit. Keep urgent warnings up front.
+- Aim for six words or fewer in the verdict. Answer the actual question. Choose your own words each time. Put the boundary in the very next sentence if it does not fit. Keep urgent warnings up front.
 - Give the reader two short paragraphs. In the first, say what someone can do and where the evidence ends. In the second, say what you would do first and why. Aim for 40 words or fewer per paragraph. Use a real label from the product where it helps.
 - Replace internal shorthand like “Tier 1” with the actual decision. Instead of “The CTA is below the initial viewport,” say “On a phone, you have to scroll to see ‘Request a review’.” Save screen measurements and evidence IDs for “What I checked.” Never infer that a person missed the link from its position alone.
 - Read just the question, answer and two paragraphs. Could the owner repeat the answer, its limit and the next move? Cut repetition before cutting a qualification. Word targets are editing aids. Preserve precise names and essential caveats.
+
+## Sound like a person throughout
+
+Imagine the reader sitting across from you. What would they ask next? Use that question to choose the next sentence. Keep the tone direct, kind and candid. Match the stakes. A simple “I’d wait” can be more helpful than a long list of qualifications.
+
+| Where | If the draft says… | Try a concrete answer… |
+| --- | --- | --- |
+| Opening | “The supplied evidence supports a scoped rollout.” | “I’d invite the first five readers. We haven’t tried a larger group yet.” |
+| Choice | “The owner should prioritize discoverability.” | “I’d put ‘Join the list’ beside the date. That gives readers a place to sign up while they’re looking at the event.” |
+| Check | “Validate persistence after a state transition.” | “Close the list and open it again. Is the book still there?” |
+| Limits | “Downstream delivery remains unverified.” | “I stopped before sending, so I can’t tell you whether the email arrived.” |
+| Follow-up | “Reassess after material changes.” | “When you change the message, send me the new wording and I’ll check it against the same example.” |
+
+These are writing examples only. Keep the actual evidence, owner, scope and commitments accurate. Use “you” for the reader and “I’d” for your recommendation. Identify the AI reviewer. If someone else ran the test, say what their record shows. Never imply personal experience, invent a quote or promise work you cannot do.
+
+- Start with the person and a verb. Use the name on the button or the words someone hears. Explain an unfamiliar term once if the reader needs it.
+- Let each section earn its space. Give one reason for your advice, one meaningful tradeoff and what would change your mind. Keep optional ideas separate from work that must happen first.
+- Keep the evidence easy to read too. Name the source and what it shows. Say what is unknown where it matters. Avoid repeating the full scope, date and method in every paragraph. Keep critical warnings, consent boundaries and stop conditions explicit.
+- Read the opening, one check and the final note together. Replace any sentence that could fit every report with something specific to this reader. Leave out commentary about the framework or the act of writing a report.
 
 ## Assemble the report
 
@@ -54,4 +73,8 @@ The parent must exist and the delivery folder must be new. One command validates
 
 The default deliverable is a self-contained, responsive HTML report with local Archivo and Newsreader fonts. Print from the browser for a PDF, with browser headers and footers off. Check the first and last lines of every page, especially long prompts. When the requested channel is Markdown, email, Word or slides, retain the same reading order, type hierarchy and plain language. Adapt the layout to the medium. Never require the reader to install the framework.
 
-Before sharing, read the opening without the technical notes. Can the recipient say what matters, who decides and what to do first? Trace each claim back to its source, check that the verdict agrees with the evidence, verify prompt boundaries and remove private material. Check mobile width and print. Keep prior versions and the private evidence record separate. Deliver only to the authorized audience.
+Before sharing, read the opening without the technical notes. Can the recipient say what matters, who decides and what to do first? Trace each claim back to its source, check that the verdict agrees with the evidence, verify prompt boundaries and remove private material. Check a narrow screen and print preview. For a PDF, use the requested paper size, or check both US Letter and A4 when the audience is mixed. Use normal scale with browser headers and footers off. Enable background graphics to keep the color bands. Page numbers depend on browser support.
+
+Scan each page boundary. Keep the heading with the first example, the comparison together when it fits and the closing note with the last task or evidence. If a page has only a few lines, trim repetition or shorten an unwieldy heading and render a new copy. Keep meaningful limitations and every required check. For long tasks, verify the first and last instruction and the stop condition in print. Never shrink the whole report or hide content to hit a page count.
+
+Keep prior versions and the private evidence record separate. Deliver only to the authorized audience.

@@ -174,3 +174,31 @@ def test_failed_second_file_removes_incomplete_pair(tmp_path, sample, monkeypatc
     with pytest.raises(PermissionError):
         pair(sample, folder)
     assert not folder.exists()
+
+
+def test_print_flow_keeps_content_and_avoids_forced_priority_pages(sample):
+    # A short owner decision used to occupy a page by itself.
+    sample["decisions"] = [{"title": "Send it?", "detail": "Wait until the save works."}]
+    sample["priorities"][0]["prompt"] = "Check each saved item. " * 120 + "Stop on disagreement."
+    html = render(sample)
+    css = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    print_css = css.split("@media print", 1)[1]
+    assert "break-before:page" not in print_css
+    assert "counter(page)" in css and "counter(pages)" in css
+    assert "break-after:avoid" in print_css and "break-before:avoid" in print_css
+    assert ".evidence" in print_css and '<section class="evidence">' in html
+    for result in (html, render(sample, True)):
+        assert result.count("Check each saved item.") == 120
+        assert "Stop on disagreement." in result and sample["followup"] in result
+
+
+def test_installed_writing_and_print_guidance(tmp_path):
+    subprocess.run([sys.executable, str(ROOT / "scripts/install_skills.py"), "--dest", str(tmp_path)],
+                   check=True)
+    skill = tmp_path / SKILL
+    instructions = (skill / "SKILL.md").read_text(encoding="utf-8")
+    guide = (skill / "report/GUIDE.md").read_text(encoding="utf-8")
+    assert "whole report" in instructions and "print preview" in instructions
+    assert "US Letter" in guide and "A4" in guide
+    assert "Yes, for this introduction." not in guide
+    assert "concrete answer" in guide and "stop conditions" in guide
